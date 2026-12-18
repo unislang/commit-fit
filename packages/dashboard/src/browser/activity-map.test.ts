@@ -83,3 +83,60 @@ test('deduplicates within each group and respects measures and linked records', 
     expect(map(g).ranked[0]?.total).toBe(1)
   expect(totals(rows)).toEqual([2, 1, 5, 1])
 })
+
+test('attributes churn only to the selected files and preserves that scope when drilling down', () => {
+  const commit = analyze({
+    id: 'import',
+    subject: 'feat: import',
+    name: 'Alex',
+    email: 'a',
+    date: '2025-02-02',
+    parents: [],
+    message: '',
+    diff: '',
+    files: [
+      { path: '.github/ci.yml', added: 25, deleted: 0, binary: false },
+      { path: 'packages/a.ts', added: 30, deleted: 2, binary: false },
+      { path: 'packages/b.ts', added: 7, deleted: 1, binary: false },
+      { path: 'assets/icon.png', added: 0, deleted: 0, binary: true },
+    ],
+  })
+  commit.files = commit.files.map((file) =>
+    file.path.endsWith('.ts')
+      ? { ...file, project: 'lib', language: 'TypeScript' }
+      : file,
+  )
+  const labels = associations({
+    repo: 'example',
+    head: commit.id,
+    generated: '',
+    provider: 'offline',
+    profiles: [],
+    commits: [commit],
+  })
+  /**
+   * Project the selected change into line totals by dimension.
+   * @param group - Requested activity dimension.
+   * @param rows - Optional previous selection.
+   * @returns Ranked rows for this measure.
+   */
+  const aggregate = (group: string, rows = [commit]) =>
+    activityMap(rows, group, 'Lines changed', labels).ranked
+  const folders = aggregate('Folder')
+  expect(folders.map((g) => [g.label, g.total])).toEqual([
+    ['packages', 40],
+    ['.github', 25],
+    ['assets', 0],
+  ])
+  const selection = folders[0]?.rows ?? []
+  expect(totals(selection)).toEqual([1, 1, 40, 1])
+  expect(aggregate('File', selection).map((g) => g.total)).toEqual([32, 8])
+  expect(aggregate('Author', selection)[0]?.total).toBe(40)
+  expect(aggregate('Project').map((g) => [g.label, g.total])).toEqual([
+    ['lib', 40],
+    ['.', 25],
+  ])
+  expect(aggregate('Language').map((g) => g.total)).toEqual([40])
+  expect(aggregate('Author')[0]?.total).toBe(65)
+  expect(commit.files).toHaveLength(4)
+})

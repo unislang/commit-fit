@@ -65,6 +65,52 @@ export function totals(rows: Commit[]) {
     new Set(rows.map((c) => c.author)).size,
   ]
 }
+type ChangedFile = Commit['files'][number]
+const fileGroups = new Map<string, (file: ChangedFile) => string | undefined>([
+  ['Folder', (file) => file.folder],
+  ['File', (file) => file.path],
+  ['Project', (file) => file.project ?? '.'],
+  ['Language', (file) => file.language],
+])
+
+/**
+ * Partition each change once so a drill-down retains only files from the selected group.
+ * @param commit - Source revision or an already scoped selection.
+ * @param group - Requested activity dimension.
+ * @param groupsFor - Resolver for dimensions that apply to whole commits.
+ * @returns One selection per distinct label with scoped line counts and original revision IDs.
+ * @throws For an unknown dimension.
+ */
+function selections(
+  commit: Commit,
+  group: string,
+  groupsFor: ReturnType<typeof associations>,
+): [string, Commit][] {
+  const labelFor = fileGroups.get(group)
+  if (!labelFor)
+    return Array.from(new Set(groupsFor(commit, group)), (label) => [
+      label,
+      commit,
+    ])
+  const groups = new Map<string, ChangedFile[]>()
+  for (const file of commit.files) {
+    const label = labelFor(file)
+    if (!label) continue
+    const subset = groups.get(label) ?? []
+    subset.push(file)
+    groups.set(label, subset)
+  }
+  return Array.from(groups, ([label, files]) => [
+    label,
+    {
+      ...commit,
+      files,
+      added: files.reduce((total, file) => total + file.added, 0),
+      deleted: files.reduce((total, file) => total + file.deleted, 0),
+    },
+  ])
+}
+
 /**
  * Filter by measure and rank deduplicated groups for the heatmap.
  * @param rows - Visible commits.
@@ -98,9 +144,9 @@ export function activityMap(
       : items.length
   for (const c of accepted) {
     months.add(c.date.slice(0, 7))
-    for (const label of new Set(groupsFor(c, group))) {
+    for (const [label, scoped] of selections(c, group, groupsFor)) {
       const list = labels.get(label) ?? []
-      list.push(c)
+      list.push(scoped)
       labels.set(label, list)
     }
   }

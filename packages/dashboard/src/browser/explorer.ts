@@ -226,7 +226,7 @@ export function explorer(
       metric.value.toLowerCase() +
       ' on this page. Peak ' +
       format(maximum) +
-      '. Months use the author date (MM/YY). Counts include the entire commit.'
+      '. Months use the author date (MM/YY). File, folder, language and project totals count only matching lines. Flags apply to commits.'
     /**
      * Attach a selection action to the grid.
      * @param parent - Cell container.
