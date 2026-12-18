@@ -429,6 +429,47 @@ test('health criteria, actions and evidence bind to their own expanded row', asy
   }
 })
 
+test('map line totals, native controls and file drill-down use only the selected folder', async ({
+  page,
+}) => {
+  const map = page.locator('#exploreHome')
+  const folders = new Map<string, number>()
+  for (const c of report.commits)
+    for (const file of c.files)
+      folders.set(
+        file.folder,
+        (folders.get(file.folder) ?? 0) + file.added + file.deleted,
+      )
+  test.skip(!folders.size, 'The report has no files')
+  await map.getByRole('combobox', { name: 'Group by' }).selectOption('Folder')
+  await map
+    .getByRole('combobox', { name: 'Measure' })
+    .selectOption('Lines changed')
+  const label = await map.locator('.inspector h3').innerText()
+  const count = folders.get(label)
+  if (count === undefined)
+    throw Error('Selected folder is absent from Git data')
+  expect(count).toBe(
+    [...folders.values()].reduce((largest, n) => Math.max(largest, n), 0),
+  )
+  await expect(map.locator('.inspector dd').nth(2)).toHaveText(fmt(count))
+  await expect(
+    map.getByRole('button', {
+      name: label + ' · ' + fmt(count) + ' Lines changed',
+      exact: true,
+    }),
+  ).toHaveCount(1)
+  await map.getByRole('button', { name: 'Break down' }).click()
+  const path = await map.locator('.inspector h3').innerText()
+  const files = report.commits.flatMap((c) =>
+    c.files.filter((file) => file.path === path && file.folder === label),
+  )
+  expect(files.length).toBeGreaterThan(0)
+  await expect(map.locator('.inspector dd').nth(2)).toHaveText(
+    fmt(files.reduce((sum, file) => sum + file.added + file.deleted, 0)),
+  )
+})
+
 test('review evidence links to the correct change and shows net file deltas alongside reductions', async ({
   page,
 }) => {
