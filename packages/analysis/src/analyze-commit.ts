@@ -2,6 +2,12 @@
 
 import { types, type Commit, type Patch } from '@commit-fit/domain'
 import { defaults, inferenceDefaults, type Review } from '@commit-fit/domain'
+import {
+  collectSignal,
+  patchSignals,
+  type Candidates,
+  type ReadSources,
+} from './patch-signals.js'
 import { Minimatch } from 'minimatch'
 /**
  * Cache compiled globs for one commit.
@@ -77,9 +83,8 @@ export function patchReader(raw: Patch['files'], limit: number) {
   )
   let diff = ''
   const symbols: string[] = []
-  let file = -1,
-    dynamic: string | undefined,
-    skipped: string | undefined
+  let file = -1
+  const candidates: Candidates = new Map()
   let before = 0,
     after = 0,
     inHunk = false
@@ -125,13 +130,11 @@ export function patchReader(raw: Patch['files'], limit: number) {
       range.deleted++
     } else {
       range.added++
-      const at = current.path + ':' + String(after++)
+      collectSignal(candidates, current.path, after++, row)
       const symbol = row.match(
         /\b(?:function|class|def|fn|func|interface|const)\s+(\w+)/,
       )?.[1]
       if (symbol && symbols.length < 5) symbols.push(symbol)
-      if (/\b(eval|execSync)\s*\(|\.innerHTML\s*=/.test(row)) dynamic ??= at
-      if (/\.skip\s*\(|@Disabled|@pytest\.mark\.skip/.test(row)) skipped ??= at
     }
   }
   return {
@@ -140,7 +143,7 @@ export function patchReader(raw: Patch['files'], limit: number) {
      * Expose the accumulated patch once streaming completes.
      * @returns Changed ranges, bounded review text and detected evidence.
      */
-    result: () => ({ symbols, dynamic, skipped, files, diff }),
+    result: () => ({ symbols, candidates, files, diff }),
   }
 }
 
@@ -204,7 +207,8 @@ function commonScope(paths: string[], matches: Matches, policy: Policy) {
     ),
   )
   const [component] = components
-  if (components.size === 1 && component) return component
+  if (components.size === 1 && component)
+    return { scope: component.scope, configured: component.feature }
   const roots = new Set(
     paths.map((path) => {
       const parts = path.split('/')
@@ -232,7 +236,7 @@ function commonScope(paths: string[], matches: Matches, policy: Policy) {
 function describe(
   input: Patch,
   files: Commit['files'],
-  shared: { scope: string; feature?: string | undefined },
+  shared: ReturnType<typeof commonScope>,
   ai?: Review | null,
 ) {
   const { message } = input
@@ -249,7 +253,11 @@ function describe(
       .replace(/[^a-z0-9._-]/g, '')
       .slice(0, 20) || 'repo'
   const feature =
-    match?.[2] || shared.feature || clean(ai?.feature || '') || scope
+    shared.configured ||
+    clean(ai?.feature || '') ||
+    match?.[2] ||
+    shared.feature ||
+    scope
   const description =
     clean(ai?.description || '') ||
     clean(
@@ -328,6 +336,7 @@ function summarize(c: Commit, symbols: string[]) {
  * @param matches - Compiled path matcher.
  * @param policy - Enabled checks and thresholds.
  * @param scanned - Evidence from the diff.
+ * @param load - Optional post-image reader for syntax checks.
  * @param ai - Optional model findings.
  * @returns Findings in rule order.
  */
@@ -336,10 +345,10 @@ function changeFindings(
   matches: Matches,
   policy: Policy,
   scanned: Scanned,
+  load: ReadSources | undefined,
   ai?: Review | null,
 ) {
   const paths = c.files.map((f) => f.path)
-  const { dynamic, skipped } = scanned
   const findings: Commit['findings'] = []
   /**
    * Append a rule finding to the new commit.
@@ -370,19 +379,14 @@ function changeFindings(
         'Test gap',
         'No test path changed. Check for existing coverage or add a reproduction.',
       )
-    if (dynamic && policy.dynamicExecution)
-      flag(
-        'Dynamic execution',
-        dynamic +
-          ' — Trace input trust and verify escaping before execution or HTML insertion.',
-        'high',
-      )
-    if (skipped && policy.disabledChecks)
-      flag(
-        'Disabled checks',
-        skipped +
-          ' — Verify why this check is disabled and when it will be restored.',
-      )
+    for (const signal of patchSignals(
+      c.files,
+      scanned.candidates,
+      policy,
+      matches,
+      load,
+    ))
+      findings.push(signal)
     if (['regression', 'defect'].includes(c.type))
       flag('Defect signal', 'Confirm reproduction and regression coverage.')
     for (const f of ai?.findings || [])
@@ -402,6 +406,7 @@ function changeFindings(
  * @param policy - Analysis rules.
  * @param maxDiffChars - Review truncation threshold.
  * @param scanned - Optional precomputed patch ranges.
+ * @param load - Optional batched reader for complete source evidence.
  * @returns A normalized commit with title, classification, findings and ranges.
  * @throws If the patch and file statistics disagree.
  */
@@ -411,6 +416,7 @@ export function analyze(
   policy = defaults.analysis,
   maxDiffChars = inferenceDefaults.maxDiffChars,
   scanned?: Scanned,
+  load?: ReadSources,
 ): Commit {
   const { message, diff, files: raw, ...metadata } = input
   const matches = matchRules()
@@ -442,7 +448,7 @@ export function analyze(
     target.ranges = file.ranges.map((range) => ({ ...range }))
   }
   c.summary = ai?.summary || summarize(c, scanned.symbols)
-  c.findings = changeFindings(c, matches, policy, scanned, ai)
+  c.findings = changeFindings(c, matches, policy, scanned, load, ai)
   c.links = Array.from(
     message.matchAll(
       /^(This reverts commit|Fixes:|Reverts:)\s+([a-f0-9]{7,64})\b/gim,

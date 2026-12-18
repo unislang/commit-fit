@@ -50,6 +50,17 @@ export type Patch = z.infer<typeof metadata> & {
   diff: string
 }
 const finding = z.object({
+  location: z
+    .object({
+      path: text,
+      line: count.optional(),
+      symbol: text.optional(),
+      basis: z.enum(['syntax', 'pattern', 'measurement']),
+      test: z.boolean().optional(),
+      before: count.optional(),
+      after: count.optional(),
+    })
+    .optional(),
   rule: text,
   detail: text,
   severity: z.enum(['medium', 'high']),
@@ -164,7 +175,7 @@ export const reviewSchema = z.object({
   summary: z.string().min(1).max(900),
   findings: z
     .array(
-      finding.omit({ rule: true }).extend({
+      finding.omit({ rule: true, location: true }).extend({
         detail: z.string().min(1).max(500),
         category: z.enum(['defect', 'other']).optional(),
       }),

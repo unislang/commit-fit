@@ -111,13 +111,27 @@ async function collect(
           ? await store.review(source, review)
           : await review(source)
         : null
-    const c = analyze(source, ai, settings.analysis, opts.maxDiffChars, patch)
+    /**
+     * Load only bounded before and after images for syntax and complexity measurements.
+     * @param paths - Ordered paths in a source batch.
+     * @returns Available file pairs by path.
+     * @throws If Git cannot supply a valid batch.
+     */
+    const readSources = (paths: string[]) =>
+      repo.sources(input, paths, settings.analysis.complexity.maxBytes)
+    const c = analyze(
+      source,
+      ai,
+      settings.analysis,
+      opts.maxDiffChars,
+      patch,
+      readSources,
+    )
     const enriched = enrich(c, input.message, scanned)
     if (id === repo.head) projects = enriched.projects()
     const measured = measureComplexity(
       enriched.commit,
-      (paths) =>
-        repo.sources(input, paths, settings.analysis.complexity.maxBytes),
+      readSources,
       settings.analysis.complexity,
     )
     store?.save(measured, scanned)

@@ -14,6 +14,7 @@ Compute per-change measurements and aggregate them using the scanned revision gr
 - [health.ts](health.ts) Measure repository diagnostics and apply configured JSON rules.
 - [index.ts](index.ts) Export the repository analysis pipeline and diagnostic extension types.
 - [inventory.ts](inventory.ts) Discover project roots and associate changes with historical tooling and language metadata.
+- [patch-signals.ts](patch-signals.ts) Verify added operations against bounded post-images and retain evidence locations.
 - [sbom.ts](sbom.ts) Normalize SPDX package relationships and inventory quality indicators.
 - [structure.ts](structure.ts) Track structural risk indicators inside individual function scopes.
 
