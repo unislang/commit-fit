@@ -1,0 +1,92 @@
+// @vitest-environment jsdom
+/** @file Verify ranked evidence navigation, paging, empty selections and change comparisons. */
+
+import { test, expect, vi } from 'vitest'
+import { analyze } from '@commit-fit/analysis'
+import { reviewQueue } from './review-queue.js'
+
+test('pages historical findings and links to both sides of a repeat and measured improvements', () => {
+  const root = document.createElement('section')
+  document.body.replaceChildren(root)
+  const open = vi.fn()
+  const report = {
+    head: 'abc',
+    provider: 'offline',
+    generated: 'now',
+    repo: 'example',
+    profiles: [],
+    commits: [],
+  }
+  reviewQueue(root, report, open)
+  expect(root.children).toHaveLength(0)
+  const first = analyze({
+    id: 'first',
+    date: 'now',
+    parents: [],
+    name: 'A',
+    email: '',
+    subject: 'fix',
+    message: '',
+    diff: '',
+    files: [{ path: 'file.ts', binary: false, added: 1, deleted: 0 }],
+  })
+  const finding = {
+    rule: 'Long Method',
+    severity: 'medium' as const,
+    detail: 'line count rose',
+    location: { path: 'file.ts', basis: 'measurement' as const },
+  }
+  first.findings = [finding]
+  const file = first.files[0]
+  if (!file) throw Error('missing test file')
+  const score = { before: 11, after: 7, delta: -4 }
+  const second = {
+    ...first,
+    id: 'abc',
+    parents: ['first'],
+    files: [
+      {
+        ...file,
+        complexity: { ...score, functions: [{ ...score, name: 'run' }] },
+      },
+    ],
+    findings: [
+      finding,
+      ...Array.from({ length: 15 }, () => ({
+        rule: 'test',
+        severity: 'medium' as const,
+        detail: 'sample',
+      })),
+    ],
+  }
+  reviewQueue(root, { ...report, commits: [first, second] }, open)
+  const select = root.querySelector('select')
+  const [prev, next] = root.querySelectorAll('button')
+  if (!select || !prev || !next) throw Error('missing paging controls')
+  expect(root.querySelectorAll('li')).toHaveLength(5)
+  expect(root.querySelector('li')?.textContent).toContain('Elevated')
+  root
+    .querySelectorAll('li:first-child button')
+    .forEach((b) => b.dispatchEvent(new Event('click')))
+  expect(open.mock.calls).toEqual([['abc'], ['first']])
+  next.click()
+  next.click()
+  next.click()
+  expect(document.activeElement).toBe(prev)
+  prev.click()
+  prev.click()
+  prev.click()
+  expect(document.activeElement).toBe(next)
+  for (const value of ['Elevated', 'improved']) {
+    select.value = value
+    select.dispatchEvent(new Event('change'))
+    expect(root.querySelectorAll('li')).toHaveLength(1)
+  }
+  expect(root.textContent).toContain('11 → 7')
+  expect(root.textContent).toContain('Net file change -4')
+  first.findings = []
+  first.baseline = { findings: [finding] }
+  root.replaceChildren()
+  reviewQueue(root, { ...report, commits: [first] }, open)
+  expect(root.textContent).toContain('No matching evidence')
+})

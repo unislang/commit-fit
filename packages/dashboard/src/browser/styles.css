@@ -2299,3 +2299,43 @@ details[open] {
     }
   }
 }
+.review-queue ol {
+  padding-left: 1.6rem;
+  margin-bottom: 0;
+}
+.review-queue li {
+  padding: 14px 0 10px 5px;
+  border-top: 1px solid var(--line);
+}
+.review-queue li p {
+  margin: 6px 0;
+  max-width: 100ch;
+}
+.review-queue .level {
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: var(--soft);
+  color: var(--ink);
+}
+.review-queue .level-High {
+  background: #8e231d;
+  color: white;
+}
+.review-queue .level-Elevated {
+  background: #ffebce;
+  color: #743100;
+}
+.review-queue .level-reduced {
+  background: #d7f6ea;
+  color: #00503d;
+}
+.review-queue .level-Review {
+  background: #ddeaff;
+  color: #143c86;
+}
+.review-queue .inline > b {
+  min-width: 0;
+}
+.review-queue select {
+  max-width: 100%;
+}

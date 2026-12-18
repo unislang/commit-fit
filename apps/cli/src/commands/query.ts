@@ -4,6 +4,7 @@ import type { Command } from 'commander'
 import { paths } from '../options.js'
 import { clean } from '@commit-fit/analysis'
 import { matchesSearch } from '@commit-fit/domain'
+import { reviewHistory } from '@commit-fit/reporting'
 import { load } from '../report-store.js'
 /**
  * Install the local knowledge search command.
@@ -14,19 +15,66 @@ export function registerQuery(cli: Command) {
     .command('query [text]')
     .description('Search commit records, authors, paths and review findings')
     .option('--alerts', 'show flagged changes only')
+    .option(
+      '--priorities',
+      'rank findings with history and show measured improvements',
+    )
     .option('--tag <label>', 'match an exact change tag')
     .option('--json', 'emit matching records')
     .action(
       (
         text: string = '',
-        opts: { alerts?: boolean; json?: boolean; tag?: string },
+        opts: {
+          priorities?: boolean
+          alerts?: boolean
+          json?: boolean
+          tag?: string
+        },
       ) => {
-        const rows = load(paths(cli).out).commits.filter(
+        const report = load(paths(cli).out)
+        const rows = report.commits.filter(
           (c) =>
             (!opts.alerts || c.findings.length) &&
             (!opts.tag || c.tags?.includes(opts.tag)) &&
             matchesSearch(c, text),
         )
+        if (opts.priorities) {
+          const review = reviewHistory(
+            rows,
+            report.reporting?.functionComplexity,
+          )
+          if (opts.json) console.log(JSON.stringify(review, null, 2))
+          else {
+            console.log('Baseline observations · ' + String(review.inventory))
+            for (const item of review.queue)
+              console.log(
+                clean(
+                  [
+                    item.priority,
+                    item.id.slice(0, 9),
+                    item.rule,
+                    item.detail,
+                    item.reason,
+                    'Occurrences',
+                    String(item.occurrences),
+                  ].join(' · '),
+                ),
+              )
+            for (const row of review.improved)
+              console.log(
+                clean(
+                  [
+                    'Reduced',
+                    row.id.slice(0, 9),
+                    row.path,
+                    row.symbol,
+                    String(row.before) + ' → ' + String(row.after),
+                  ].join(' · '),
+                ),
+              )
+          }
+          return
+        }
         if (opts.json) console.log(JSON.stringify(rows, null, 2))
         else
           for (const c of rows)

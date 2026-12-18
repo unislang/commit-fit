@@ -8,6 +8,7 @@ Group changes for role-based views, compute entropy and coupling and expose qual
 
 - [index.ts](index.ts) Build role-specific insight data shared by exports and the interactive dashboard.
 - [quality.ts](quality.ts) Aggregate chronological quality observations into calendar periods and moving averages.
+- [review-history.ts](review-history.ts) Rank first-parent evidence, keep fork histories separate and identify measured function reductions.
 - [signals.ts](signals.ts) Detect dispersed changes, frequently co-edited files and concentrated churn.
 - [summary.ts](summary.ts) Compute counts for filtered dashboard selections and limit portfolio exports to repository summaries.
 - [views.ts](views.ts) Define the default role views and human-readable panel labels.

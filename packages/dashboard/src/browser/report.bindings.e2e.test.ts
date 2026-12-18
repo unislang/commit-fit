@@ -429,6 +429,53 @@ test('health criteria, actions and evidence bind to their own expanded row', asy
   }
 })
 
+test('review evidence links to the correct change and shows net file deltas alongside reductions', async ({
+  page,
+}) => {
+  const count = report.commits.reduce((sum, c) => sum + c.findings.length, 0)
+  test.skip(!count, 'The scan has no review findings')
+  await page.locator('#healthLink').click()
+  const panel = page.locator('.review-queue')
+  const choice = panel.getByRole('combobox')
+  await expect(choice.locator('option:checked')).toHaveText(
+    'All findings · ' + String(count),
+  )
+  await choice.selectOption('improved')
+  const threshold =
+    report.reporting?.functionComplexity ??
+    defaults.reporting.functionComplexity
+  const changes = report.commits
+    .filter((c) => c.parents.length === 1)
+    .flatMap((c) =>
+      c.files.flatMap((f) =>
+        (f.complexity?.functions ?? [])
+          .filter(
+            (fn) => fn.before >= threshold && fn.delta < 0 && fn.after > 0,
+          )
+          .map((fn) => ({
+            ...fn,
+            file: f.path,
+            id: c.id,
+            net: f.complexity?.delta ?? 0,
+          })),
+      ),
+    )
+    .sort((a, b) => a.delta - b.delta)
+  const first = changes[0]
+  if (first) {
+    const item = panel.locator('li').first()
+    await expect(item).toContainText(first.file)
+    await expect(item).toContainText(first.name)
+    await expect(item).toContainText(
+      'Net file change ' + (first.net > 0 ? '+' : '') + String(first.net),
+    )
+    await item.getByRole('button').click()
+    await expect(page.locator('#log > details[open]')).toContainText(first.id)
+  } else {
+    await expect(panel).toContainText('No matching evidence')
+  }
+})
+
 test('project cards display the manifest inventory and drill into unique matching commits', async ({
   page,
 }) => {
