@@ -196,6 +196,12 @@ test('links only contiguous decreases on the tip branch, excluding removals, gap
     priority: 'Context',
     later: { id: 'b', after: 5 },
   })
+  const partial = reviewHistory([earlier, change('b', 'a', 11, 10)]).queue[1]
+  expect(partial).toMatchObject({
+    priority: 'Elevated',
+    later: { id: 'b', after: 10 },
+  })
+  expect(partial?.reason).toContain('still meets')
   expect(earlier.findings[0]).toEqual(growth)
   for (const tip of [
     change('b', 'a', 11, 0),

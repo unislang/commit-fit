@@ -226,6 +226,48 @@ function commonScope(paths: string[], matches: Matches, policy: Policy) {
 }
 
 /**
+ * Select a valid scope and feature using explicit labels and the shared path analysis.
+ * @param shared - Repository-wide scope or component inferred from the changed paths.
+ * @param explicit - Scope written in the original subject.
+ * @param suggested - Optional model feature.
+ * @returns Sanitized scope and feature for the report.
+ */
+function dimensions(
+  shared: ReturnType<typeof commonScope>,
+  explicit: string | undefined,
+  suggested: string | undefined,
+) {
+  const area = explicit || shared.scope
+  const scope =
+    area
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]/g, '')
+      .slice(0, 20) || 'repo'
+  const feature =
+    shared.configured ||
+    clean(suggested || '') ||
+    explicit ||
+    shared.feature ||
+    scope
+  return { scope, feature }
+}
+
+/**
+ * Identify supported prefixes and retain the remainder of the original subject.
+ * @param input - Git metadata containing a subject and breaking-change trailers.
+ * @returns Recognized type, explicit scope, title text and breaking marker.
+ */
+function subjectParts(input: Patch) {
+  const match = prefix.exec(input.subject)
+  const conventional = types.find((t) => t === match?.[1]?.toLowerCase())
+  const text =
+    conventional && match ? input.subject.slice(match[0].length) : input.subject
+  const marker =
+    match?.[3] || (/^BREAKING CHANGE:/m.test(input.message) ? '!' : '')
+  return { conventional, explicit: match?.[2], text, marker }
+}
+
+/**
  * Build a conventional title while preserving explicit scope and breaking-change markers.
  * @param input - Commit subject, message and parents.
  * @param files - Classified paths for the fallback type.
@@ -239,42 +281,15 @@ function describe(
   shared: ReturnType<typeof commonScope>,
   ai?: Review | null,
 ) {
-  const { message } = input
-  const match = prefix.exec(input.subject)
-  const conventional = types.find((t) => t === match?.[1]?.toLowerCase())
+  const { conventional, explicit, text, marker } = subjectParts(input)
   const type =
     input.parents.length > 1
       ? 'merge'
       : (conventional ?? ai?.type ?? classify(input.subject, files))
-  const area = match?.[2] || shared.scope
-  const scope =
-    area
-      .toLowerCase()
-      .replace(/[^a-z0-9._-]/g, '')
-      .slice(0, 20) || 'repo'
-  const feature =
-    shared.configured ||
-    clean(ai?.feature || '') ||
-    match?.[2] ||
-    shared.feature ||
-    scope
+  const { scope, feature } = dimensions(shared, explicit, ai?.feature)
   const description =
-    clean(ai?.description || '') ||
-    clean(
-      conventional && match
-        ? input.subject.slice(match[0].length)
-        : input.subject,
-    ) ||
-    'update ' + scope
-  const title =
-    type +
-    '(' +
-    scope +
-    ')' +
-    (match?.[3] || (/^BREAKING CHANGE:/m.test(message) ? '!' : '')) +
-    ': ' +
-    description
-
+    clean(ai?.description || '') || clean(text) || 'update ' + scope
+  const title = type + '(' + scope + ')' + marker + ': ' + description
   return {
     type,
     scope,
