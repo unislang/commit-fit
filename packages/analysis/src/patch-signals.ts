@@ -11,6 +11,12 @@ type Evidence = { call?: number; html?: number; skip?: number }
 export type Candidates = Map<string, Evidence>
 export type ReadSources = (paths: string[]) => Map<string, SourcePair>
 
+const patterns: readonly [keyof Evidence, RegExp][] = [
+  ['call', /\b(?:eval|execSync)\s*(?:\?\.)?\s*\(/],
+  ['html', /\.innerHTML\s*=(?!=)/],
+  ['skip', /\.skip\s*\(|@Disabled|@pytest\.mark\.skip/],
+]
+
 /**
  * Retain the first matching position per check and path without retaining the patch.
  * @param targets - Candidate index for the current revision.
@@ -24,15 +30,12 @@ export function collectSignal(
   line: number,
   row: string,
 ) {
-  const call = /\b(?:eval|execSync)\s*(?:\?\.)?\s*\(/.test(row)
-  const html = /\.innerHTML\s*=(?!=)/.test(row)
-  const skip = /\.skip\s*\(|@Disabled|@pytest\.mark\.skip/.test(row)
-  if (!call && !html && !skip) return
-  const target = targets.get(path) ?? {}
-  if (call) target.call ??= line
-  if (html) target.html ??= line
-  if (skip) target.skip ??= line
-  targets.set(path, target)
+  for (const [kind, pattern] of patterns) {
+    if (!pattern.test(row)) continue
+    const target = targets.get(path) ?? {}
+    target[kind] ??= line
+    targets.set(path, target)
+  }
 }
 
 /**
@@ -48,7 +51,17 @@ function operation(node: ast.Node): [keyof Evidence, number] | undefined {
   )
     return ['html', Number(node.left.property.loc?.start.line)]
   if (!ast.isCallExpression(node) && !ast.isOptionalCallExpression(node)) return
-  const callee = node.callee
+  return callEvidence(node.callee)
+}
+
+/**
+ * Locate a direct or member call for execution and skipped-test checks.
+ * @param callee - Called syntax, including optional chains.
+ * @returns Matched operation and the line containing its identifier, if recognized.
+ */
+function callEvidence(
+  callee: ast.CallExpression['callee'] | ast.OptionalCallExpression['callee'],
+): [keyof Evidence, number] | undefined {
   const member =
     ast.isMemberExpression(callee) || ast.isOptionalMemberExpression(callee)
   const name = member ? callee.property : callee

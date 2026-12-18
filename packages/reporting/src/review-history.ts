@@ -23,6 +23,31 @@ type Reduction = {
   delta: number
 }
 
+const defects = new Set(['DIFF defect signal', 'Defect signal', 'Follow-up'])
+
+/**
+ * Explain whether evidence warrants attention ahead of routine review.
+ * @param finding - Production finding and optional measurement.
+ * @param prior - Previous occurrence of the same rule and location.
+ * @param threshold - Configured complexity threshold.
+ * @returns Reason for elevating the item, when applicable.
+ */
+function elevatedReason(
+  finding: Finding,
+  prior: Occurrence | undefined,
+  threshold: number,
+) {
+  if (prior) return 'The same rule was observed here on an earlier revision.'
+  if (defects.has(finding.rule))
+    return 'Check the defect or follow-up evidence against the diff.'
+  if (
+    finding.rule === 'Complexity increase' &&
+    (finding.location?.after ?? 0) >= threshold
+  )
+    return 'Complexity increased to or above the configured threshold.'
+  return undefined
+}
+
 /**
  * Explain the most important reason for reviewing an observation.
  * @param finding - Measurement or review evidence.
@@ -45,25 +70,8 @@ function classify(
       'Review',
       'Check whether the added lines also introduced more decisions.',
     ]
-  if (prior)
-    return [
-      'Elevated',
-      'The same rule was observed here on an earlier revision.',
-    ]
-  if (
-    rule === 'DIFF defect signal' ||
-    rule === 'Defect signal' ||
-    rule === 'Follow-up'
-  )
-    return [
-      'Elevated',
-      'Check the defect or follow-up evidence against the diff.',
-    ]
-  if (rule === 'Complexity increase' && (location?.after ?? 0) >= threshold)
-    return [
-      'Elevated',
-      'Complexity increased to or above the configured threshold.',
-    ]
+  const reason = elevatedReason(finding, prior, threshold)
+  if (reason) return ['Elevated', reason]
   if (location?.basis === 'pattern')
     return ['Review', 'Only a text match was available. Verify the source.']
   return ['Review', 'Inspect the change and its test coverage.']
@@ -83,14 +91,11 @@ function identity(finding: Finding) {
 }
 
 /**
- * Walk parent-first revisions without sharing evidence between sibling branches.
- * @param commits - Selected changes in Git topological order, parents first.
- * @param visit - Callback seeing only earlier observations on this first-parent chain.
+ * Separate each revision's first-parent children from roots and incomplete scan boundaries.
+ * @param commits - Parent-first revisions.
+ * @returns Forest indexed by the first parent of each child.
  */
-function walk(
-  commits: readonly Commit[],
-  visit: (c: Commit, prior: ReadonlyMap<string, Occurrence>) => void,
-) {
+function firstParents(commits: readonly Commit[]) {
   const children = new Map<string, Commit[]>()
   const roots: Commit[] = []
   for (const c of commits) {
@@ -101,6 +106,19 @@ function walk(
     else roots.push(c)
     children.set(c.id, [])
   }
+  return { children, roots }
+}
+
+/**
+ * Walk parent-first revisions without sharing evidence between sibling branches.
+ * @param commits - Selected changes in Git topological order, parents first.
+ * @param visit - Callback seeing only earlier observations on this first-parent chain.
+ */
+function walk(
+  commits: readonly Commit[],
+  visit: (c: Commit, prior: ReadonlyMap<string, Occurrence>) => void,
+) {
+  const { children, roots } = firstParents(commits)
   const prior = new Map<string, Occurrence>()
   const stack: (Commit | (() => void))[] = [...roots]
   for (let current = stack.pop(); current; current = stack.pop()) {
@@ -243,11 +261,13 @@ function followups(commits: readonly Commit[]) {
  * Link a previous complexity increase to a subsequent reduction without altering gate severity.
  * @param item - Ranked historical finding.
  * @param later - Index of directly observed reductions.
+ * @param threshold - Keep increases visible if the subsequent result remains at or above this score.
  * @returns A finding with supporting evidence when a later decrease can be established.
  */
 function withOutcome(
   item: ReviewItem,
   later: ReturnType<typeof followups>,
+  threshold: number,
 ): ReviewItem {
   if (
     item.rule !== 'Complexity increase' ||
@@ -261,14 +281,16 @@ function withOutcome(
   if (!change) return item
   return {
     ...item,
-    priority: 'Context',
+    priority: change.after < threshold ? 'Context' : item.priority,
     later: change,
     reason:
       'The next measurement fell to ' +
       String(change.after) +
       ' in ' +
       change.id.slice(0, 9) +
-      '. Check the latest revision.',
+      (change.after < threshold
+        ? '. Check the latest revision.'
+        : '. This still meets the review threshold.'),
   }
 }
 
@@ -306,6 +328,7 @@ export function reviewHistory(
             ...(previous ? { previous: previous.id } : {}),
           },
           later,
+          threshold,
         ),
       )
     }
@@ -316,7 +339,9 @@ export function reviewHistory(
    * @returns Complexity after an increase, or zero for a different measurement.
    */
   const complexityScore = (item: ReviewItem) =>
-    item.rule === 'Complexity increase' ? (item.location?.after ?? 0) : 0
+    item.rule === 'Complexity increase'
+      ? (item.later?.after ?? item.location?.after ?? 0)
+      : 0
   queue.sort(
     (a, b) =>
       priorities.indexOf(a.priority) - priorities.indexOf(b.priority) ||

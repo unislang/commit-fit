@@ -21,11 +21,11 @@ node apps/cli/dist/index.js --out .commit-fit/before query --priorities --json
 | High | Check the impact of high-severity findings first. Trace inputs for executable code and verify any text-only matches manually. |
 | Elevated | Inspect defect and follow-up signals, repeated source findings, and complexity growth reaching the configured threshold. |
 | Review | Check coverage and inspect new changes. Method length alone stays here even if it increased several times. |
-| Context | Verify test setup and examine complexity increases followed by a measured decrease. High-severity test findings still come first. |
+| Context | Verify test setup and examine complexity increases followed by a measured decrease below the configured threshold. High-severity test findings still come first. |
 
 The count is the number of matching revisions. Each ancestor counts once per rule, path and optional function. A match can include the initial inventory. Different branches do not lend evidence to one another. The count stops at missing first parents. Filtering changes the visible rows, retaining comparisons from the scanned history. Ties use occurrence count, then complexity after an increase, then reverse scan order.
 
-The reductions list requires a single parent and a surviving named function with a previous score at least `reporting.functionComplexity` (default 10). The parser uses lexical names. Anonymous callbacks and numbered duplicates are unstable and excluded. A later link uses the next observed score change on the linear history ending at the scan tip. Missing measurements for that file, mismatched scores, deletions and merge boundaries break the comparison. A link documents a decrease, which can still leave a difficult function. Verify renames and moves in Git.
+The reductions list requires a single parent and a surviving named function with a previous score at least `reporting.functionComplexity` (default 10). The parser uses lexical names. Anonymous callbacks and numbered duplicates are unstable and excluded. A later link uses the next observed score change on the linear history ending at the scan tip. Missing measurements for that file, mismatched scores, deletions and merge boundaries break the comparison. A decrease that still meets the threshold retains its previous priority. Verify renames and moves in Git.
 
 ## Policy and exports
 
