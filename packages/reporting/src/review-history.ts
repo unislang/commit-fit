@@ -110,6 +110,32 @@ function firstParents(commits: readonly Commit[]) {
 }
 
 /**
+ * Apply one revision's distinct evidence and retain the prior values needed at a fork.
+ * @param current - Revision to record after visiting its findings.
+ * @param prior - Active lookup for the current traversal path.
+ * @returns An undo operation to run before visiting any siblings.
+ */
+function recordRevision(current: Commit, prior: Map<string, Occurrence>) {
+  const restore = new Map<string, Occurrence | undefined>()
+  for (const item of [
+    ...(current.baseline?.findings ?? []),
+    ...current.findings,
+  ]) {
+    const key = identity(item)
+    if (!key || restore.has(key)) continue
+    const prev = prior.get(key)
+    restore.set(key, prev)
+    prior.set(key, { id: current.id, count: (prev?.count ?? 0) + 1 })
+  }
+  return () => {
+    for (const [key, previous] of restore) {
+      if (previous) prior.set(key, previous)
+      else prior.delete(key)
+    }
+  }
+}
+
+/**
  * Walk parent-first revisions without sharing evidence between sibling branches.
  * @param commits - Selected changes in Git topological order, parents first.
  * @param visit - Callback seeing only earlier observations on this first-parent chain.
@@ -127,23 +153,8 @@ function walk(
       continue
     }
     visit(current, prior)
-    const restore = new Map<string, Occurrence | undefined>()
-    for (const item of [
-      ...(current.baseline?.findings ?? []),
-      ...current.findings,
-    ]) {
-      const key = identity(item)
-      if (!key || restore.has(key)) continue
-      const prev = prior.get(key)
-      restore.set(key, prev)
-      prior.set(key, { id: current.id, count: (prev?.count ?? 0) + 1 })
-    }
-    stack.push(() => {
-      for (const [key, previous] of restore) {
-        if (previous) prior.set(key, previous)
-        else prior.delete(key)
-      }
-    })
+    const undo = recordRevision(current, prior)
+    if (stack.length) stack.push(undo)
     for (const child of children.get(current.id) ?? []) stack.push(child)
   }
 }
