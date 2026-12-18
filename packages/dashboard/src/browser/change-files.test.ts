@@ -52,7 +52,15 @@ test('bounds rows for 5,001 files, 201 hunks, alerts and functions and finds the
     detail: 'x',
     severity: 'medium',
   }))
+  c.baseline = {
+    findings: [
+      { rule: 'Initial measurement', detail: 'initial', severity: 'medium' },
+    ],
+  }
   changeFiles(root, c, (v) => String(v.delta))
+  expect(root.querySelector('.baseline')?.textContent).toContain(
+    'Initial measurement',
+  )
   expect(showDiagram).not.toHaveBeenCalled()
   expect(root.querySelectorAll('.fileChange')).toHaveLength(20)
   expect(root.querySelectorAll('.warn')).toHaveLength(20)

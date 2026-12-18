@@ -102,6 +102,8 @@ test('charts, search, contributor history, pagination and expanded ranges stay i
         ),
     )
   commits[9]?.files.pop()
+  const root = commits[0]
+  if (root) root.baseline = { findings: [] }
   const last = commits.at(-1)
   if (last) {
     last.trailers = ['Refs: TASK-1']

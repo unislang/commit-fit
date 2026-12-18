@@ -46,6 +46,7 @@ test('keeps intra-month increases and decreases, ignores merges and distinguishe
   const series = qualitySeries(
     [
       change('2025-01-02', -9),
+      { ...change('2025-01-03', 4000), baseline: { findings: [] } },
       merge,
       change('2025-01-01', 10),
       change('2025-02-01', 4),

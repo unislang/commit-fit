@@ -237,6 +237,15 @@ export function measureComplexity(
       for (const o of file.complexity.observations ?? [])
         commit.findings.push({
           rule: o.kind,
+          location: {
+            path: file.path,
+            line: o.line,
+            symbol: o.name,
+            basis: 'measurement',
+            before: o.before,
+            after: o.after,
+            test: file.area === 'Tests',
+          },
           severity: 'medium',
           detail:
             file.path +
@@ -258,6 +267,14 @@ export function measureComplexity(
       if (fn.delta >= policy.warnIncrease && commit.parents.length < 2) {
         commit.findings.push({
           rule: 'Complexity increase',
+          location: {
+            path: file.path,
+            symbol: fn.name,
+            basis: 'measurement',
+            before: fn.before,
+            after: fn.after,
+            test: file.area === 'Tests',
+          },
           severity: 'medium',
           detail:
             file.path +

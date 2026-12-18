@@ -76,7 +76,14 @@ export function changeLog(
       'mono',
     )
     if (c.complexity)
-      el(stats, 'span', 'ΔCC ' + signed(c.complexity.delta), 'mono')
+      el(
+        stats,
+        'span',
+        c.baseline
+          ? 'Baseline CC ' + fmt(c.complexity.after)
+          : 'ΔCC ' + signed(c.complexity.delta),
+        'mono',
+      )
     if (c.findings.length)
       el(
         stats,
@@ -92,7 +99,9 @@ export function changeLog(
           d,
           'p',
           'Cyclomatic complexity ' +
-            change(c.complexity) +
+            (c.baseline
+              ? 'baseline ' + fmt(c.complexity.after)
+              : change(c.complexity)) +
             ' · ' +
             fmt(c.complexity.measured) +
             ' of ' +

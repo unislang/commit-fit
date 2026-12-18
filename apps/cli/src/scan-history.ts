@@ -5,7 +5,12 @@ import { results, type Results } from './cache/results.js'
 import { fingerprint } from './fingerprint.js'
 import { basename, resolve } from 'node:path'
 import { repository } from '@commit-fit/git'
-import { compile, inventory, automationInventory } from '@commit-fit/analysis'
+import {
+  baseline,
+  compile,
+  inventory,
+  automationInventory,
+} from '@commit-fit/analysis'
 import { analyze, measureComplexity, patchReader } from '@commit-fit/analysis'
 import {
   defaults,
@@ -139,6 +144,8 @@ async function collect(
     if (review || commits.length % 100 === 0)
       progress(commits.length, ids.length, id)
   }
+  const inventoryRoots =
+    settings.analysis.rootPolicy === 'inventory' && !repo.shallow()
   const generated = new Date().toISOString()
   const report: Report = {
     reuse: store?.reuse,
@@ -158,7 +165,10 @@ async function collect(
     provider: opts.provider,
     model: opts.model,
     ranges: settings.ranges,
-    ...compile(commits, settings.analysis.pairing),
+    ...compile(
+      inventoryRoots ? commits.map(baseline) : commits,
+      settings.analysis.pairing,
+    ),
   }
 
   return report

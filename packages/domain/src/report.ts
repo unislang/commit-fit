@@ -87,7 +87,9 @@ const complexity = change.extend({
 })
 export type Complexity = z.infer<typeof complexity>
 export type SourcePair = { before: string; after: string }
+export type Finding = z.infer<typeof finding>
 const commit = metadata.extend({
+  baseline: z.object({ findings: z.array(finding) }).optional(),
   complexity: change.extend({ measured: count }).optional(),
   files: z.array(
     file.extend({

@@ -136,3 +136,24 @@ export function compile(
   }
   return { commits, profiles }
 }
+
+/**
+ * Separate initial structural inventory from review alerts while preserving executable risks.
+ * @param commit - Measured revision from the selected history.
+ * @returns A detached baseline record for a repository root, or the unchanged non-root revision.
+ */
+export function baseline(commit: Commit): Commit {
+  if (commit.parents.length || commit.baseline) return commit
+  const inventory: Commit['findings'] = []
+  const findings: Commit['findings'] = []
+  for (const finding of commit.findings) {
+    if (
+      finding.location?.basis === 'measurement' ||
+      finding.rule === 'Large patch' ||
+      finding.rule === 'Test gap'
+    )
+      inventory.push(finding)
+    else findings.push(finding)
+  }
+  return { ...commit, findings, baseline: { findings: inventory } }
+}

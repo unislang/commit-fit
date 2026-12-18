@@ -139,6 +139,24 @@ export function changeFiles(
       el(row, 'p', f.severity + ' · ' + f.rule + ' — ' + f.detail, 'warn')
     })
   }
+  if (c.baseline) {
+    const inventory = el(parent, 'details', undefined, 'baseline')
+    el(
+      inventory,
+      'summary',
+      'Initial inventory · ' +
+        fmt(c.baseline.findings.length) +
+        ' observations',
+    )
+    el(
+      inventory,
+      'p',
+      'This revision has no parent. Structural measurements establish a starting point and are excluded from review gates.',
+    )
+    pages(inventory, c.baseline.findings, 'observations', (row, f) => {
+      el(row, 'p', f.rule + ' · ' + f.detail)
+    })
+  }
   const root = el(parent, 'section', '', 'fileBrowser')
   const search = document.createElement('input')
   let folder = ''

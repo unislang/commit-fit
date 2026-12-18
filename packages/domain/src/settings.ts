@@ -52,6 +52,7 @@ export const rangesSchema = z.strictObject({
 })
 export const analysisSchema = z.strictObject({
   discovery: discoverySchema.prefault({}),
+  rootPolicy: z.enum(['inventory', 'review']).default('inventory'),
   activityDays: positive.max(36500).default(30),
   tagRules: z.record(name, patterns).default({
     'Node manifest': ['**/package.json'],
