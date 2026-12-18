@@ -280,3 +280,31 @@ test('uses all paths for scope and describes large changes using the dominant fo
   assert.equal(local.feature, 'cli')
   assert.equal(analyze({ ...patch, files: [] }).scope, 'repo')
 })
+test('keeps a meaningful title ending and never splits a surrogate in a long token', () => {
+  const base = {
+    id: 'a',
+    email: '',
+    name: 'User',
+    parents: [],
+    date: 'today',
+    message: '',
+    diff: '',
+    files: [],
+  }
+  const subject =
+    'refactor(analysis): simplify top findings and retain elevated residual risk'
+  const title = analyze({ ...base, subject }).title
+  assert.match(title, /^refactor\(analysis\): simplify .* … residual risk$/)
+  assert.ok(title.length <= 72)
+  assert.equal(analyze({ ...base, subject: title }).title, title)
+  const heading = 'feat(web)!: '
+  const exact = heading + 'x'.repeat(72 - heading.length)
+  assert.equal(analyze({ ...base, subject: exact }).title, exact)
+  const long = analyze({ ...base, subject: heading + '🚀'.repeat(60) }).title
+  assert.ok(long.length <= 72)
+  assert.match(long, /^feat\(web\)!: (🚀)+…$/u)
+  assert.match(
+    analyze({ ...base, subject: 'fix(app): avoid ' + 'x'.repeat(90) }).title,
+    /avoid…$/,
+  )
+})

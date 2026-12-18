@@ -268,6 +268,47 @@ function subjectParts(input: Patch) {
 }
 
 /**
+ * Fit a title into the 72-unit convention, preserving its last words where possible.
+ * @param heading - Conventional type, scope, marker and separator.
+ * @param description - Nonempty normalized subject without its prefix.
+ * @returns An unmodified short title or a visibly abbreviated one with intact UTF-16 pairs.
+ */
+function fitTitle(heading: string, description: string) {
+  const available = 72 - heading.length
+  if (description.length <= available) return heading + description
+  const suffix = description
+    .slice(-Math.floor(available / 3))
+    .replace(/^\S*\s?/, '')
+  const separator = suffix ? ' … ' : '…'
+  const first = description.slice(
+    0,
+    available - suffix.length - separator.length,
+  )
+  const boundary = first.lastIndexOf(' ')
+  if (boundary > 0)
+    return heading + first.slice(0, boundary) + separator + suffix
+  return (
+    heading +
+    description
+      .slice(0, available - 1)
+      .replace(/[\uD800-\uDBFF]$/, '')
+      .trimEnd() +
+    '…'
+  )
+}
+
+/**
+ * Select the model description or a cleaned Git subject, falling back to the scope.
+ * @param text - Original description with any recognized prefix removed.
+ * @param scope - Validated title scope.
+ * @param ai - Optional model review.
+ * @returns Nonempty description text.
+ */
+function descriptionFor(text: string, scope: string, ai?: Review | null) {
+  return clean(ai?.description || '') || clean(text) || 'update ' + scope
+}
+
+/**
  * Build a conventional title while preserving explicit scope and breaking-change markers.
  * @param input - Commit subject, message and parents.
  * @param files - Classified paths for the fallback type.
@@ -287,18 +328,9 @@ function describe(
       ? 'merge'
       : (conventional ?? ai?.type ?? classify(input.subject, files))
   const { scope, feature } = dimensions(shared, explicit, ai?.feature)
-  const description =
-    clean(ai?.description || '') || clean(text) || 'update ' + scope
-  const title = type + '(' + scope + ')' + marker + ': ' + description
-  return {
-    type,
-    scope,
-    feature,
-    title: title
-      .slice(0, 72)
-      .replace(/[\uD800-\uDBFF]$/, '')
-      .trim(),
-  }
+  const heading = type + '(' + scope + ')' + marker + ': '
+  const title = fitTitle(heading, descriptionFor(text, scope, ai))
+  return { type, scope, feature, title }
 }
 
 /**
@@ -346,6 +378,24 @@ function summarize(c: Commit, symbols: string[]) {
 }
 
 /**
+ * Check for substantive production changes without a corresponding test path.
+ * @param commit - Normalized change and volume measurements.
+ * @param matches - Configured path matcher.
+ * @param policy - File classifications and volume threshold.
+ * @returns Whether a reviewer should verify existing coverage.
+ */
+function needsTestReview(commit: Commit, matches: Matches, policy: Policy) {
+  const substantive =
+    ['fix', 'regression', 'defect', 'feat'].includes(commit.type) ||
+    commit.added + commit.deleted >= policy.testGap
+  return (
+    substantive &&
+    !commit.files.some((f) => matches(f.path, policy.tests)) &&
+    commit.files.some((f) => matches(f.path, policy.code))
+  )
+}
+
+/**
  * Collect change-level signals without mutating the source commit.
  * @param c - Normalized change and volume measurements.
  * @param matches - Compiled path matcher.
@@ -363,7 +413,6 @@ function changeFindings(
   load: ReadSources | undefined,
   ai?: Review | null,
 ) {
-  const paths = c.files.map((f) => f.path)
   const findings: Commit['findings'] = []
   /**
    * Append a rule finding to the new commit.
@@ -384,12 +433,7 @@ function changeFindings(
         'Large patch',
         'Review in smaller sections and check rollback coverage.',
       )
-    if (
-      paths.some((p) => matches(p, policy.code) && !matches(p, policy.tests)) &&
-      !paths.some((p) => matches(p, policy.tests)) &&
-      (['fix', 'regression', 'defect', 'feat'].includes(c.type) ||
-        c.added + c.deleted >= policy.testGap)
-    )
+    if (needsTestReview(c, matches, policy))
       flag(
         'Test gap',
         'No test path changed. Check for existing coverage or add a reproduction.',
