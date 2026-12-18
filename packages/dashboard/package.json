@@ -1,0 +1,26 @@
+{
+  "name": "@commit-fit/dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && tsc -p src/browser && tsx scripts/build.ts",
+    "typecheck": "tsc --noEmit && tsc -p src/browser && tsc -p scripts"
+  },
+  "dependencies": {
+    "@commit-fit/domain": "workspace:*",
+    "@commit-fit/reporting": "workspace:*"
+  },
+  "devDependencies": {
+    "echarts": "^6.1.0",
+    "esbuild": "^0.28.2",
+    "mermaid": "^11.17.2",
+    "tsx": "^4.23.16"
+  }
+}

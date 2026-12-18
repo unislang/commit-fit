@@ -1,0 +1,261 @@
+/** @file Explore one period’s changed paths with a navigable treemap and text controls. */
+
+import type { Commit } from '@commit-fit/domain'
+import type { TreemapSeriesOption } from 'echarts'
+import { init, use } from 'echarts/core'
+import { TreemapChart } from 'echarts/charts'
+import { CanvasRenderer } from 'echarts/renderers'
+import { el } from './element.js'
+import { colors } from './palette.js'
+import { number, type OpenCommits } from './time-inspector.js'
+
+use([TreemapChart, CanvasRenderer])
+
+interface Tile {
+  name: string
+  added: number
+  deleted: number
+  commits: Set<string>
+}
+/**
+ * Measure the area assigned to a file or folder.
+ * @param t - Aggregated tile.
+ * @returns Total changed lines.
+ */
+const size = (t: Tile) => t.added + t.deleted
+/**
+ * Describe both sides of a tile’s diff.
+ * @param t - Aggregated tile.
+ * @returns Formatted additions and deletions.
+ */
+const totals = (t: Tile) => '+' + number(t.added) + '   −' + number(t.deleted)
+const pageSize = 24
+
+/**
+ * Aggregate immediate descendants without expanding deeper folders.
+ * @param rows - Period commits.
+ * @param folder - Current directory prefix.
+ * @returns Ranked child tiles with supporting revision IDs.
+ */
+function children(rows: Commit[], folder: string) {
+  const entries = new Map<string, Tile>()
+  for (const c of rows)
+    for (const file of c.files) {
+      if (!file.path.startsWith(folder)) continue
+      const rest = file.path.slice(folder.length)
+      const name = rest.slice(0, rest.indexOf('/') + 1) || rest
+      const tile = entries.get(name) ?? {
+        name,
+        added: 0,
+        deleted: 0,
+        commits: new Set<string>(),
+      }
+      tile.added += file.added
+      tile.deleted += file.deleted
+      tile.commits.add(c.id)
+      entries.set(name, tile)
+    }
+  return [...entries.values()].sort(
+    (a, b) => size(b) - size(a) || a.name.localeCompare(b.name),
+  )
+}
+/**
+ * Prepare a bounded treemap with readable labels.
+ * @param tiles - Tiles on this page.
+ * @returns ECharts treemap series.
+ */
+function seriesFor(tiles: Tile[]): TreemapSeriesOption {
+  return {
+    type: 'treemap',
+    animation: false,
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    roam: false,
+    nodeClick: false,
+    breadcrumb: { show: false },
+    visibleMin: 0,
+    itemStyle: { gapWidth: 3, borderWidth: 0, borderColor: '#fff' },
+    label: {
+      show: true,
+      color: '#fff',
+      fontWeight: 600,
+      fontSize: 15,
+      lineHeight: 22,
+      align: 'left',
+      position: 'insideTopLeft',
+      distance: 10,
+      overflow: 'truncate',
+    },
+    emphasis: { itemStyle: { borderWidth: 3, borderColor: colors.ink } },
+    data: tiles.map((t) => ({
+      name: t.name,
+      id: t.name,
+      value: Math.max(1, size(t)),
+      label: {
+        /**
+         * Label the tile with its name and line changes.
+         * @returns Multiline tile text.
+         */
+        formatter: () => t.name + '\n' + totals(t),
+      },
+      tooltip: {
+        /**
+         * Describe the hovered file or folder.
+         * @returns Detailed tooltip text.
+         */
+        formatter: () =>
+          t.name + '\n' + totals(t) + '\nCommits · ' + number(t.commits.size),
+      },
+      itemStyle: {
+        color:
+          t.added > t.deleted
+            ? colors.positive
+            : t.added < t.deleted
+              ? colors.warning
+              : colors.cobalt,
+      },
+    })),
+  }
+}
+
+/**
+ * Create a time-aware file navigator that can pause playback.
+ * @param frame - Timeline frame.
+ * @param open - Callback opening matching commits.
+ * @param pause - Playback pause handler.
+ * @returns An updater accepting a period’s commits.
+ */
+export function fileMap(
+  frame: HTMLElement,
+  open: OpenCommits,
+  pause: () => void,
+) {
+  const root = el(frame, 'div', undefined, 'file-map')
+  root.hidden = true
+  const bar = el(root, 'div', undefined, 'file-tools')
+  const parent = el(bar, 'button', 'Up a folder')
+  const location = el(bar, 'b', undefined, 'mono')
+  location.tabIndex = -1
+  const prev = el(bar, 'button', '‹')
+  prev.setAttribute('aria-label', 'Previous paths')
+  const status = el(bar, 'small')
+  status.setAttribute('role', 'status')
+  const next = el(bar, 'button', '›')
+  next.setAttribute('aria-label', 'Next paths')
+  const plot = el(root, 'div', undefined, 'file-plot')
+  plot.setAttribute('aria-hidden', 'true')
+  const key = el(root, 'div', undefined, 'quality-key')
+  el(key, 'span', 'More added', 'key-added')
+  el(key, 'span', 'More deleted', 'key-deleted')
+  el(key, 'span', 'Balanced')
+  const detail = el(root, 'details')
+  el(detail, 'summary', 'Browse paths and line counts')
+  const list = el(detail, 'div', undefined, 'file-list')
+  let chart: ReturnType<typeof init> | undefined
+  let folder = ''
+  let rows: Commit[] = []
+  let page = 0
+  let entries: Tile[] = []
+  let tiles: Tile[] = []
+  /**
+   * Drill into a folder or open a file’s revisions.
+   * @param t - Selected tile.
+   */
+  function choose(t: Tile) {
+    pause()
+    const path = folder + t.name
+    if (t.name.endsWith('/')) navigate(path)
+    else open(path, [...t.commits])
+  }
+  /**
+   * Switch directory scope and return to its first page.
+   * @param path - Repository-relative directory prefix.
+   */
+  function navigate(path: string) {
+    folder = path
+    entries = children(rows, folder)
+    draw(0)
+    location.focus({ preventScroll: true })
+  }
+  /**
+   * Refresh treemap tiles, breadcrumbs and equivalent text controls.
+   * @param offset - First tile to display.
+   */
+  function draw(offset: number) {
+    page = offset
+    tiles = entries.slice(page, page + pageSize)
+    location.textContent = folder || 'Repository root'
+    parent.disabled = !folder
+    prev.hidden = next.hidden = entries.length <= pageSize
+    prev.disabled = page === 0
+    next.disabled = page + pageSize >= entries.length
+    status.textContent = tiles.length
+      ? number(page + 1) +
+        '–' +
+        number(page + tiles.length) +
+        ' of ' +
+        number(entries.length)
+      : 'No changes here in this period'
+    plot.hidden = key.hidden = detail.hidden = !tiles.length
+    list.replaceChildren()
+    if (!tiles.length) return
+    for (const t of tiles) {
+      const btn = el(list, 'button')
+      el(btn, 'span', t.name)
+      el(btn, 'b', totals(t))
+      btn.onclick = () => {
+        choose(t)
+      }
+    }
+    if (!chart) {
+      chart = init(plot, undefined, { renderer: 'canvas' })
+      chart.on('click', (p) => {
+        const t = tiles.find((item) => item.name === p.name)
+        if (t) choose(t)
+      })
+      new ResizeObserver(() => chart?.resize()).observe(plot)
+    }
+    chart.clear()
+    chart.resize()
+    chart.setOption(
+      {
+        animation: false,
+        tooltip: { renderMode: 'richText', confine: true },
+        series: [seriesFor(tiles)],
+      },
+      true,
+    )
+  }
+  parent.onclick = () => {
+    pause()
+    navigate(folder.slice(0, folder.lastIndexOf('/', folder.length - 2) + 1))
+  }
+  prev.onclick = () => {
+    pause()
+    draw(page - pageSize)
+  }
+  next.onclick = () => {
+    pause()
+    draw(page + pageSize)
+  }
+  detail.ontoggle = () => {
+    pause()
+  }
+  return {
+    root,
+    /**
+     * Refresh the map when the active period changes.
+     * @param items - New period commits.
+     */
+    update(items: Commit[]) {
+      if (items !== rows) {
+        rows = items
+        entries = children(rows, folder)
+        page = 0
+      }
+      draw(page)
+    },
+  }
+}

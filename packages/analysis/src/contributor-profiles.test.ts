@@ -1,0 +1,86 @@
+/** @file Test ancestry evidence and contributor aggregation. */
+
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import { analyze } from '@commit-fit/analysis'
+import { compile } from '@commit-fit/analysis'
+
+/**
+ * Build an analyzed history node.
+ * @param id - Commit ID.
+ * @param parents - Parent IDs.
+ * @param message - Link-bearing message.
+ * @returns Commit fixture.
+ */
+function commit(id: string, parents: string[], message = '') {
+  return analyze({
+    id,
+    parents,
+    message,
+    subject: 'Review',
+    diff: '',
+    files: [],
+    name: 'Alex',
+    email: 'alex@example.com',
+    date: '2026-01-01',
+  })
+}
+
+test('counts even rule names inherited from Object without modifying findings', () => {
+  const source = commit('a', [])
+  const findings = ['constructor', '__proto__', '__proto__'].map((rule) => ({
+    rule,
+    detail: 'a',
+    severity: 'medium' as const,
+  }))
+  const result = compile([{ ...source, findings }])
+  assert.equal(result.profiles[0]?.patterns['constructor'], 1)
+  assert.equal(result.profiles[0].patterns['__proto__'], 1)
+  assert.equal(findings.length, 3)
+})
+test('unrelated branches, missing commits and ambiguous hashes are excluded', () => {
+  const root = commit('aaa00001', [])
+  const side = commit('aaa00002', [root.id])
+  const main = commit(
+    'bbb00001',
+    [root.id],
+    'Fixes: aaa00002\nFixes: aaa0000\nFixes: 0000000',
+  )
+  const result = compile([root, side, main])
+  assert.deepEqual(result.profiles[0]?.signals, [])
+  assert.ok(result.commits.every((c) => !c.findings.length))
+})
+
+test('follow-ups count unique ancestors across merges and compilation is idempotent', () => {
+  const a = commit('a0000000', [])
+  const b = commit('b0000000', [a.id])
+  const c = commit('c0000000', [a.id])
+  const merge = commit('d0000000', [b.id, c.id])
+  const d = commit('e0000000', [merge.id], 'Fixes: b000000\nFixes: b0000000')
+  const e = commit('f0000000', [d.id], 'Reverts: b0000000\nFixes: c0000000')
+  const input = [a, b, c, merge, d, e]
+  const result = compile(input)
+  assert.ok(input.every((x) => !x.findings.length))
+  assert.deepEqual(compile(result.commits), result)
+  assert.equal(result.profiles[0]?.count, 5)
+  assert.equal(result.profiles[0].signals.length, 2)
+  assert.equal(result.profiles[0].review, true)
+  assert.equal(result.commits[1]?.findings.length, 2)
+})
+test('counts repeated patterns once per change and skips missing history', () => {
+  const a = commit('aaaaaaaa', ['missing'])
+  const b = commit('bbbbbbbb', [a.id])
+  for (const c of [a, b])
+    c.findings.push({ rule: 'Test', severity: 'medium', detail: 'x' })
+  const outside = commit('cccccccc', [])
+  const merge = commit('dddddddd', [a.id, b.id])
+  const last = commit(
+    'eeeeeeee',
+    [merge.id],
+    'Fixes: cccccccc\nFixes: deadbeef11111',
+  )
+  assert.equal(
+    compile([a, b, outside, merge, last]).profiles[0]?.patterns.Test,
+    2,
+  )
+})

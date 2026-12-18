@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+/** @file Test activity labels and sampling caveats. */
+
+import { expect, test } from 'vitest'
+import { summarizeActivity } from '@commit-fit/domain'
+import { showActivity } from './activity-banner.js'
+test('snapshot age, scope and activity remain legible with sparse history', () => {
+  const el = document.createElement('section')
+  const report = {
+    generated: '2025-04-15',
+    provider: 'offline',
+    head: 'a',
+    repo: 'demo',
+    commits: [],
+    profiles: [],
+  }
+  showActivity(el, {
+    ...report,
+    activity: summarizeActivity(
+      [{ date: 'bad' }, { date: 'future' }],
+      report.generated,
+    ),
+  })
+  expect(el.textContent).toContain('2 dates excluded')
+  showActivity(el, report)
+  expect(el.textContent).toContain('unknown')
+  for (const [date, text] of [
+    ['2025-04-15', 'under a day'],
+    ['2025-04-14', '1 day ago'],
+    ['2025-04-11', '4 days ago'],
+  ] as const) {
+    const activity = summarizeActivity(
+      [{ date }, { date: 'bad' }],
+      report.generated,
+      1,
+      true,
+    )
+    showActivity(el, { ...report, activity })
+    expect(el.textContent).toContain(text)
+    expect(el.textContent).toContain('Limited scan')
+    expect(el.textContent).toContain('1 date excluded')
+  }
+  showActivity(el, {
+    ...report,
+    activity: summarizeActivity([{ date: '2025-04-01' }], report.generated),
+  })
+  expect(el.textContent).toContain('1 commit in the last 30 days')
+})

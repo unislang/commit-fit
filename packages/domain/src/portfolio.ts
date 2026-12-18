@@ -1,0 +1,57 @@
+/** @file Define versioned multi-repository coverage, failure and summary records. */
+
+import { automationSchema } from './automation.js'
+import { checkSummary, healthChangeSchema } from './health.js'
+import { z } from 'zod'
+
+const count = z.int().nonnegative()
+const key = z.string().regex(/^[0-9a-f]{32}$/)
+export const snapshotSchema = z.object({
+  schemaVersion: z.literal(1),
+  identity: key,
+  policy: key,
+  generated: z.string().min(1),
+  head: z.string().min(1),
+  checks: z.array(z.object(checkSummary.shape)),
+  key: key.optional(),
+})
+export type Snapshot = z.infer<typeof snapshotSchema>
+const target = z.object({ owner: z.string(), name: z.string() })
+const issue = target.extend({
+  stage: z.enum(['identity', 'metadata', 'clone', 'analysis']),
+  previous: z
+    .object({ key, generated: z.string(), head: z.string() })
+    .optional(),
+})
+export type PortfolioIssue = z.infer<typeof issue>
+export const portfolioSchema = z.object({
+  schemaVersion: z.literal(2).optional(),
+  failures: z.array(issue).optional(),
+  gaps: z.array(z.string()).optional(),
+  skipped: z
+    .array(target.extend({ reason: z.enum(['archived', 'fork', 'disabled']) }))
+    .optional(),
+  inventoryDate: z.string().optional(),
+  generated: z.string(),
+  repositories: z.array(
+    z.object({
+      automation: automationSchema.omit({ comparison: true }).optional(),
+      healthChange: healthChangeSchema.optional(),
+      branch: z.string().optional(),
+      repositoryId: z.string().optional(),
+      dependencies: count.optional(),
+      checks: z.array(checkSummary).optional(),
+      key,
+      owner: z.string(),
+      name: z.string(),
+      head: z.string(),
+      commits: count,
+      flagged: count,
+      contributors: count,
+      lines: count,
+      last: z.string().nullable(),
+      limited: z.boolean(),
+    }),
+  ),
+})
+export type Portfolio = z.infer<typeof portfolioSchema>

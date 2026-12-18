@@ -1,0 +1,35 @@
+{
+  "pr": "example/clamp#1",
+  "base": "HEAD~1",
+  "head": "HEAD",
+  "baseline": [
+    "before/AGENTS.md"
+  ],
+  "candidate": [
+    "before/AGENTS.md",
+    "after/llm.txt",
+    "after/SKILL.md"
+  ],
+  "repetitions": 3,
+  "maxSteps": 10,
+  "tasks": [
+    {
+      "id": "CLAMP-1",
+      "prompt": "Update the exported clamp function to return zero for negative numbers and preserve all other finite numeric inputs. Keep the CommonJS export.",
+      "files": [
+        "clamp.cjs"
+      ],
+      "context": [
+        "check.cjs"
+      ],
+      "check": {
+        "image": "node:24",
+        "argv": [
+          "node",
+          "check.cjs"
+        ],
+        "timeoutMs": 30000
+      }
+    }
+  ]
+}

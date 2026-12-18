@@ -1,0 +1,23 @@
+{
+  "name": "@commit-fit/ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@commit-fit/domain": "workspace:*",
+    "@ai-sdk/openai-compatible": "^2.0.96",
+    "@mastra/core": "^1.90.0",
+    "ai": "^6.0.350",
+    "zod": "^4.6.7"
+  }
+}

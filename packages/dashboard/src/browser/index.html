@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Commit Fit · Overview</title>
+    <style>
+      __APP_CSS__
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <div class="wrap top">
+        <b class="logo"
+          ><svg
+            viewBox="0 0 30 30"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.6"
+            aria-hidden="true"
+          >
+            <circle cx="7" cy="6" r="3" />
+            <circle cx="7" cy="24" r="3" />
+            <circle cx="23" cy="7" r="3" />
+            <path d="M7 9v12M7 20c1-8 15 0 16-10" /></svg
+          >Commit Fit</b
+        >
+        <nav aria-label="Report">
+          <a id="homeLink" href="#overview">Overview</a
+          ><a id="trendsLink" href="#trends">Time explorer</a
+          ><a id="healthLink" href="#health">Health</a
+          ><a id="reportsLink" href="#reports">Role reports</a
+          ><a id="projectsLink" href="#projects">Projects</a
+          ><a id="changesLink" href="#changes"
+            >Change log <span id="navCount"></span
+          ></a>
+        </nav>
+        <span id="repo"></span>
+      </div>
+    </header>
+    <main class="wrap" id="content" tabindex="-1">
+      <div class="heading">
+        <h1 tabindex="-1" id="title">Repository overview</h1>
+        <label class="inline persona"
+          >View as<select id="persona">
+            <option value="">All roles</option>
+          </select></label
+        >
+        <small id="provider"></small>
+      </div>
+      <section aria-label="Activity at scan time" id="recency"></section>
+      <div id="history">
+        <div id="filters" role="search">
+          <label
+            >Search history<input
+              type="search"
+              placeholder="File path, commit, tag or author"
+          /></label>
+          <button id="advanced" aria-controls="scope" aria-expanded="false">
+            More filters
+          </button>
+          <button id="reset">Reset</button>
+          <div id="scope" hidden>
+            <label>Change type<select id="type"></select></label>
+            <label
+              >Tag<select id="tag">
+                <option>All tags</option>
+              </select></label
+            >
+            <label
+              >Review status<select id="status">
+                <option>All changes</option>
+                <option>With alerts</option>
+                <option>High priority</option>
+              </select></label
+            >
+          </div>
+        </div>
+        <div id="chips"></div>
+        <div class="row context">
+          <span role="status" id="results"></span
+          ><a class="action" id="viewLog" href="#changes">View change log →</a>
+        </div>
+      </div>
+      <section id="reports" hidden aria-label="Role reports"></section>
+      <section id="projects" hidden aria-label="Project inventory"></section>
+      <section id="health" hidden aria-label="Repository health"></section>
+      <section id="trends" hidden aria-label="Time explorer"></section>
+      <div id="overview">
+        <section id="metrics" aria-label="Matching changes"></section>
+        <div
+          id="jump"
+          class="inline"
+          role="group"
+          aria-label="Jump to insight"
+        ></div>
+        <div id="exploreHome"></div>
+        <article id="historyCard">
+          <div class="row">
+            <h2 id="authorHeading">Code changes over time</h2>
+            <button
+              class="link"
+              id="diff-toggle"
+              aria-controls="diff-data"
+              aria-expanded="false"
+            >
+              View data
+            </button>
+          </div>
+          <small
+            >Lines by commit date · <b class="positive">Additions above</b> ·
+            <b class="negative">Deletions below</b> · Choose an author above or
+            open a bar to inspect its diff.</small
+          >
+          <div id="diff" class="plot"></div>
+          <div class="table" id="diff-data" hidden></div>
+        </article>
+        <div class="plots" id="distributions">
+          <article>
+            <div class="row">
+              <h2>Files changed per commit</h2>
+              <button
+                class="link"
+                id="files-toggle"
+                aria-label="View data for Files changed per commit"
+                aria-controls="files-data"
+                aria-expanded="false"
+              >
+                View data
+              </button>
+            </div>
+            <small id="files-summary"
+              >Select a range to filter by paths touched.</small
+            >
+            <div class="plot" id="files"></div>
+            <div class="table" id="files-data" hidden></div>
+          </article>
+          <article>
+            <div class="row">
+              <h2>Lines changed per commit</h2>
+              <button
+                class="link"
+                id="lines-toggle"
+                aria-label="View data for Lines changed per commit"
+                aria-controls="lines-data"
+                aria-expanded="false"
+              >
+                View data
+              </button>
+            </div>
+            <small id="lines-summary"
+              >Select a range to filter by additions and deletions.</small
+            >
+            <div class="plot" id="lines"></div>
+            <div class="table" id="lines-data" hidden></div>
+          </article>
+          <article>
+            <div class="row">
+              <h2>Cyclomatic complexity</h2>
+              <button
+                class="link"
+                id="complexity-toggle"
+                aria-label="View data for Cyclomatic complexity"
+                aria-controls="complexity-data"
+                aria-expanded="false"
+              >
+                View data
+              </button>
+            </div>
+            <small id="complexity-summary"></small>
+            <div class="plot" id="complexity"></div>
+            <div class="table" id="complexity-data" hidden></div>
+          </article>
+          <article>
+            <div class="row">
+              <h2>Activity by month</h2>
+              <button
+                class="link"
+                id="chart-toggle"
+                aria-label="View data for Activity by month"
+                aria-controls="chart-data"
+                aria-expanded="false"
+              >
+                View data
+              </button>
+            </div>
+            <small id="chart-summary"
+              >All commits on the left, flagged commits on the right.</small
+            >
+            <div class="plot" id="chart"></div>
+            <div class="table" id="chart-data" hidden></div>
+          </article>
+        </div>
+        <article id="hotspots">
+          <div class="row">
+            <div>
+              <h2>Hotspots</h2>
+              <small
+                >Ranked by flagged commits. Filter a row to inspect its
+                changes.</small
+              >
+            </div>
+            <label class="inline"
+              >Group by<select id="dimension">
+                <option>Folder</option>
+                <option>File</option>
+                <option>Feature</option>
+                <option>Area</option>
+                <option>Type</option>
+                <option>Tag</option>
+                <option>Project</option>
+                <option>Language</option>
+                <option>Manager</option>
+                <option>Tool</option>
+                <option>Library</option>
+              </select></label
+            >
+          </div>
+          <div class="row tools">
+            <input
+              id="findArea"
+              type="search"
+              aria-label="Find a hotspot"
+              placeholder="Find a hotspot by name or full path"
+            />
+            <label class="inline"
+              ><input type="checkbox" id="expandPaths" />Show full names and
+              paths</label
+            >
+          </div>
+          <div id="areas"></div>
+          <div class="row pager">
+            <span id="areaCount" role="status"></span>
+            <div>
+              <button id="prevAreas">Previous</button>
+              <button id="nextAreas">Next</button>
+            </div>
+          </div>
+        </article>
+        <article id="contributors">
+          <h2>Contributor history</h2>
+          <small
+            >Totals cover the scan, excluding merges. Check the context of
+            linked fixes and reverts before requesting support.</small
+          >
+          <div id="people"></div>
+        </article>
+      </div>
+      <section id="changes" aria-label="Matching commits" hidden>
+        <article>
+          <div class="row">
+            <h2>Commits</h2>
+            <small
+              >Newest first · Expand a row to inspect files and line
+              ranges</small
+            >
+          </div>
+          <div id="log"></div>
+          <button id="more">Load more</button>
+        </article>
+      </section>
+    </main>
+    <script type="application/json" id="report">
+      __REPORT_JSON__
+    </script>
+    <script>
+      __APP_JS__
+    </script>
+  </body>
+</html>

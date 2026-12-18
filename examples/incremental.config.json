@@ -1,0 +1,18 @@
+{
+  "provider": "offline",
+  "cache": {
+    "directory": ".commit-fit-cache",
+    "analysis": true,
+    "reviews": true,
+    "clones": true,
+    "coordinate": true,
+    "quotaGroup": "shared",
+    "revision": "1",
+    "ttlHours": 168,
+    "lockTimeoutMs": 5000
+  },
+  "github": {
+    "apiIntervalMs": 100,
+    "cloneIntervalMs": 1000
+  }
+}
