@@ -121,6 +121,7 @@ test('highlights surviving functions, ignores removals and shows offsetting file
       complexity: {
         ...score,
         functions: [
+          { name: '(anonymous) #10', before: 11, after: 5, delta: -6 },
           { name: 'removed', before: 60, after: 0, delta: -60 },
           { name: 'other', before: 20, after: 12, delta: -8 },
           { name: 'analyze', before: 70, after: 14, delta: -56 },
@@ -137,4 +138,87 @@ test('highlights surviving functions, ignores removals and shows offsetting file
   expect(
     reviewHistory([{ ...c, parents: ['left', 'right'] }]).improved,
   ).toEqual([])
+})
+test('uses the full chain for filtered results and ranks length alone below repeated complexity', () => {
+  const length = { ...growth, rule: 'Long Method' }
+  const first = commit('a', [], length, growth)
+  const second = commit('b', ['a'], length, growth)
+  const result = reviewHistory([first, second], 12, [second])
+  expect(result.queue).toMatchObject([
+    { id: 'b', previous: 'a', occurrences: 2, priority: 'Elevated' },
+    { id: 'b', previous: 'a', occurrences: 2, priority: 'Review' },
+  ])
+  const callback = {
+    ...growth,
+    location: {
+      basis: 'measurement' as const,
+      path: 'a.ts',
+      symbol: '(anonymous)',
+    },
+  }
+  expect(
+    reviewHistory([commit('a', [], callback), commit('b', ['a'], callback)])
+      .queue[0]?.occurrences,
+  ).toBe(1)
+})
+test('links only contiguous decreases on the tip branch, excluding removals, gaps and high severity', () => {
+  /**
+   * Record a real transition for the named function.
+   * @param id - Revision name.
+   * @param parent - Earlier revision name.
+   * @param before - Parent complexity.
+   * @param after - Updated complexity.
+   * @returns A revision with one changed function.
+   */
+  function change(id: string, parent: string, before: number, after: number) {
+    const revision = commit(id, [parent])
+    const score = { before, after, delta: after - before }
+    revision.files = [
+      {
+        path: 'a.ts',
+        folder: '.',
+        area: 'Product',
+        added: 0,
+        deleted: 1,
+        binary: false,
+        ranges: [],
+        complexity: { ...score, functions: [{ ...score, name: 'run' }] },
+      },
+    ]
+    return revision
+  }
+  const earlier = change('a', 'root', 5, 11)
+  earlier.findings = [growth, { ...growth, severity: 'high' }]
+  const lower = change('b', 'a', 11, 5)
+  const items = reviewHistory([earlier, lower]).queue
+  expect(items[0]?.priority).toBe('High')
+  expect(items[1]).toMatchObject({
+    priority: 'Context',
+    later: { id: 'b', after: 5 },
+  })
+  expect(earlier.findings[0]).toEqual(growth)
+  for (const tip of [
+    change('b', 'a', 11, 0),
+    change('b', 'a', 11, 13),
+    change('b', 'a', 10, 3),
+    commit('c', ['other']),
+    commit('m', ['a', 'b']),
+  ])
+    expect(reviewHistory([earlier, tip]).queue[1]?.priority).toBe('Elevated')
+  const gap = commit('gap', ['a'])
+  gap.files = [
+    {
+      path: 'a.ts',
+      folder: '.',
+      area: 'Product',
+      added: 1,
+      deleted: 1,
+      binary: false,
+      ranges: [],
+      unmeasured: 'Unable to parse source',
+    },
+  ]
+  expect(
+    reviewHistory([earlier, gap, change('c', 'gap', 11, 4)]).queue[1]?.priority,
+  ).toBe('Elevated')
 })

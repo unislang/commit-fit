@@ -46,7 +46,11 @@ Run these from the workspace root after installing the pinned dependencies.
 
 Use `@file` on maintained TypeScript modules. Document named implementations and local helpers with a purpose, one `@param` per argument, `@returns` for results and `@throws` for expected failure paths. Describe propagated rejections where the caller must handle them. Inline event handlers and anonymous callbacks belong to the surrounding operation. The syntax check cannot establish that prose is accurate or detect every propagated exception. Review those manually alongside code and tests.
 
-## Review results
+## Findings from the local history
+
+The initial import produced a misleading high alert on a string in a fixture. Its first sorted path also became the scope of a workspace-wide change, and the activity map attributed all 40,258 imported lines to every folder. The [review workflow](review-priorities.md) records the corrections, the measurements that motivated them and how to repeat the comparison.
+
+## Original review results before the self-scan
 
 The audit covered 262 authored TypeScript files and 517 named implementations, including test helpers. The workspace has 43 domain guides. The CLI resolved the sample configuration with offline review by default and separate LM Studio, Ollama and custom profiles.
 

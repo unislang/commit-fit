@@ -491,7 +491,11 @@ test('review evidence links to the correct change and shows net file deltas alon
       c.files.flatMap((f) =>
         (f.complexity?.functions ?? [])
           .filter(
-            (fn) => fn.before >= threshold && fn.delta < 0 && fn.after > 0,
+            (fn) =>
+              fn.before >= threshold &&
+              fn.delta < 0 &&
+              fn.after > 0 &&
+              !/[()]| #/.test(fn.name),
           )
           .map((fn) => ({
             ...fn,
