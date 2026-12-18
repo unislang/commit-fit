@@ -96,6 +96,99 @@ function executable(source: string, syntax: Syntax, file: File) {
   }
 }
 
+type Matcher = (path: string, patterns: string[]) => boolean
+
+/**
+ * Resolve candidates to parser-verified locations or a clearly labeled text fallback.
+ * @param file - File and changed ranges.
+ * @param candidate - Original text matches.
+ * @param syntax - Configured syntax, if supported.
+ * @param source - Bounded post-image when available.
+ * @returns Locations and whether they were verified.
+ * @throws If an unexpected parser error occurs.
+ */
+function verify(
+  file: File,
+  candidate: Evidence,
+  syntax: Syntax | undefined,
+  source: string | undefined,
+) {
+  const checked =
+    syntax && source !== undefined
+      ? executable(source, syntax, file)
+      : undefined
+  return { evidence: checked ?? candidate, verified: checked !== undefined }
+}
+
+/**
+ * Format a verified file's enabled checks with evidence, severity and a review action.
+ * @param path - Repository-relative file name.
+ * @param test - Whether the path matches the configured tests.
+ * @param policy - Enabled diagnostic checks.
+ * @param result - Locations and source verification status.
+ * @returns At most one finding per operation kind.
+ */
+function findingsFor(
+  path: string,
+  test: boolean,
+  policy: Policy,
+  result: ReturnType<typeof verify>,
+) {
+  const { evidence, verified } = result
+  const results: Commit['findings'] = []
+  /**
+   * Preserve the matched location and the method used to verify it.
+   * @param rule - Human-readable review rule.
+   * @param line - One-based new-side line number.
+   * @param severity - Priority for CLI and health checks.
+   * @param advice - Suggested review action.
+   */
+  function record(
+    rule: string,
+    line: number,
+    severity: 'medium' | 'high',
+    advice: string,
+  ) {
+    const basis = verified ? 'syntax' : 'pattern'
+    results.push({
+      rule,
+      location: { path, line, basis, test },
+      severity,
+      detail:
+        path +
+        ':' +
+        String(line) +
+        ' · ' +
+        (verified ? 'Executable syntax' : 'Unverified pattern') +
+        (test ? ' in test code' : '') +
+        ' · ' +
+        advice,
+    })
+  }
+  if (policy.dynamicExecution && evidence.call)
+    record(
+      'Dynamic execution',
+      evidence.call,
+      'high',
+      'Trace input trust before executing code or shell commands.',
+    )
+  if (policy.dynamicExecution && evidence.html)
+    record(
+      'Dynamic execution',
+      evidence.html,
+      test ? 'medium' : 'high',
+      'Check whether untrusted values can reach this HTML assignment.',
+    )
+  if (policy.disabledChecks && evidence.skip)
+    record(
+      'Disabled checks',
+      evidence.skip,
+      'medium',
+      'Verify the skip condition and when this check should run.',
+    )
+  return results
+}
+
 /**
  * Turn candidate matches into reviewable findings with confidence and test context.
  * @param files - Changed files including added line ranges.
@@ -110,86 +203,35 @@ export function patchSignals(
   files: File[],
   candidates: Candidates,
   policy: Policy,
-  matches: (path: string, patterns: string[]) => boolean,
+  matches: Matcher,
   load?: ReadSources,
 ) {
   const results: Commit['findings'] = []
-  const selected = files.filter((f) => candidates.has(f.path))
   const { batchFiles, languages } = policy.complexity
+  const selected = files.flatMap((file) => {
+    const candidate = candidates.get(file.path)
+    if (!candidate) return []
+    const syntax = languages.find((l) => matches(file.path, [l.match]))?.syntax
+    const test = matches(file.path, policy.tests)
+    if (load && !syntax && !test && !matches(file.path, policy.code)) return []
+    return [{ file, candidate, syntax, test }]
+  })
   if (!Number.isSafeInteger(batchFiles) || batchFiles < 1)
     throw new RangeError('Expected a positive syntax batch size')
   for (let i = 0; i < selected.length; i += batchFiles) {
     const batch = selected.slice(i, i + batchFiles)
-    const entries = batch.map((file) => ({
-      file,
-      syntax: languages.find((l) => matches(file.path, [l.match]))?.syntax,
-    }))
-    const paths = entries
+    const paths = batch
       .filter(({ file, syntax }) => syntax && !file.path.includes('\n'))
       .map(({ file }) => file.path)
     const sources = paths.length ? load?.(paths) : undefined
-    for (const { file, syntax } of entries) {
-      const path = file.path
-      const source = sources?.get(path)?.after
-      const checked =
-        syntax && source !== undefined
-          ? executable(source, syntax, file)
-          : undefined
-      const candidate = candidates.get(path)
-      if (!candidate) continue
-      const evidence = checked ?? candidate
-      const test = matches(path, policy.tests)
-      if (!syntax && !matches(path, policy.code) && load && !test) continue
-      /**
-       * Preserve the matched location and the method used to verify it.
-       * @param rule - Human-readable review rule.
-       * @param line - One-based new-side line number.
-       * @param severity - Priority for CLI and health checks.
-       * @param advice - Suggested review action.
-       */
-      function record(
-        rule: string,
-        line: number,
-        severity: 'medium' | 'high',
-        advice: string,
-      ) {
-        const basis = checked ? 'syntax' : 'pattern'
-        results.push({
-          rule,
-          location: { path, line, basis, test },
-          severity,
-          detail:
-            path +
-            ':' +
-            String(line) +
-            ' · ' +
-            (checked ? 'Executable syntax' : 'Unverified pattern') +
-            (test ? ' in test code' : '') +
-            ' · ' +
-            advice,
-        })
-      }
-      if (policy.dynamicExecution && evidence.call)
-        record(
-          'Dynamic execution',
-          evidence.call,
-          'high',
-          'Trace input trust before executing code or shell commands.',
-        )
-      if (policy.dynamicExecution && evidence.html)
-        record(
-          'Dynamic execution',
-          evidence.html,
-          test ? 'medium' : 'high',
-          'Check whether untrusted values can reach this HTML assignment.',
-        )
-      if (policy.disabledChecks && evidence.skip)
-        record(
-          'Disabled checks',
-          evidence.skip,
-          'medium',
-          'Verify the skip condition and when this check should run.',
-        )
+    for (const { file, candidate, syntax, test } of batch) {
+      const result = verify(
+        file,
+        candidate,
+        syntax,
+        sources?.get(file.path)?.after,
+      )
+      results.push(...findingsFor(file.path, test, policy, result))
     }
   }
   return results
