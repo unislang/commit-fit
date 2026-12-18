@@ -123,6 +123,7 @@ export function reviewQueue(
       link(links, 'Open', entry.id)
       if ('previous' in entry && entry.previous)
         link(links, 'Earlier match', entry.previous)
+      if ('later' in entry) link(links, 'Later reduction', entry.later.id)
     }
   }
   select.onchange = () => {

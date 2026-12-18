@@ -87,7 +87,11 @@ export function insights(report: Report, selected: Commit[] = report.commits) {
   const ids = new Set(commits.map((c) => c.id))
   const { inventory, coupled, spread, skipped, hubs } = signals(commits, policy)
   const observed = inventory.filter((f) => f.peak !== null)
-  const review = reviewHistory(selected, policy.functionComplexity)
+  const review = reviewHistory(
+    report.commits,
+    policy.functionComplexity,
+    selected,
+  )
   const ranks = new Map(
     review.queue.map((entry, index) => [entry.id, index] as const).reverse(),
   )

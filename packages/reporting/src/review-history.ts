@@ -10,6 +10,7 @@ export type ReviewItem = Finding & {
   priority: Priority
   reason: string
   previous?: string
+  later?: { id: string; after: number }
   occurrences: number
 }
 type Reduction = {
@@ -39,6 +40,11 @@ function classify(
   const { location, rule } = finding
   if (location?.test)
     return ['Context', 'Review the test setup and its effect on coverage.']
+  if (rule === 'Long Method')
+    return [
+      'Review',
+      'Check whether the added lines also introduced more decisions.',
+    ]
   if (prior)
     return [
       'Elevated',
@@ -70,6 +76,7 @@ function classify(
  */
 function identity(finding: Finding) {
   const { location } = finding
+  if (location?.symbol && !named(location.symbol)) return
   return (
     location && JSON.stringify([finding.rule, location.path, location.symbol])
   )
@@ -124,6 +131,15 @@ function walk(
 }
 
 /**
+ * Reject ordinal and anonymous identities that can shift when a callback is inserted.
+ * @param symbol - Lexically qualified parser label.
+ * @returns Whether a descriptive name is available for comparison.
+ */
+function named(symbol: string) {
+  return !symbol.includes('(') && !symbol.includes(' #')
+}
+
+/**
  * Identify reductions in surviving functions, avoiding credit for removals or renames.
  * @param commits - Analyzed revisions.
  * @param threshold - Minimum prior complexity for a reduction to be highlighted.
@@ -136,7 +152,12 @@ function reductions(commits: readonly Commit[], threshold: number) {
     for (const file of c.files) {
       if (!file.complexity) continue
       for (const fn of file.complexity.functions) {
-        if (fn.before >= threshold && fn.delta < 0 && fn.after > 0)
+        if (
+          fn.before >= threshold &&
+          fn.delta < 0 &&
+          fn.after > 0 &&
+          named(fn.name)
+        )
           improved.push({
             id: c.id,
             fileDelta: file.complexity.delta,
@@ -152,40 +173,156 @@ function reductions(commits: readonly Commit[], threshold: number) {
   return improved.sort((a, b) => a.delta - b.delta)
 }
 
+type Change = { id: string; before: number; after: number }
+type Reductions = Map<string, { id: string; after: number }>
+
+/**
+ * Compare consecutive measurements for a single path, skipping unstable identities.
+ * @param id - Revision that produced the earlier result.
+ * @param path - Repository-relative file name.
+ * @param measured - Complexity changes for this source file.
+ * @param next - Nearest subsequent measurement by function in this file.
+ * @param later - Index of reductions to extend.
+ * @returns The function measurements visible from the parent.
+ */
+function compareFile(
+  id: string,
+  path: string,
+  measured: NonNullable<Commit['files'][number]['complexity']>,
+  next: Map<string, Change>,
+  later: Reductions,
+) {
+  for (const fn of measured.functions) {
+    if (!named(fn.name)) continue
+    const change = next.get(fn.name)
+    if (
+      change &&
+      change.before === fn.after &&
+      change.after > 0 &&
+      change.after < fn.after
+    )
+      later.set(JSON.stringify([id, path, fn.name]), {
+        id: change.id,
+        after: change.after,
+      })
+    next.set(fn.name, { id, before: fn.before, after: fn.after })
+  }
+  return next
+}
+
+/**
+ * Index the next observed change in a named function on the tip's linear history.
+ * Stop at a merge or missing parent. A skipped file or removal breaks continuity.
+ * @param commits - Analyzed revisions in parent-first order.
+ * @returns Subsequent measurements keyed by the earlier revision, path and name.
+ */
+function followups(commits: readonly Commit[]) {
+  const paths = new Map<string, Map<string, Change>>()
+  const later: Reductions = new Map()
+  let id = commits.at(-1)?.id
+  for (const revision of [...commits].reverse()) {
+    if (revision.id !== id) continue
+    if (revision.parents.length > 1) break
+    id = revision.parents[0]
+    for (const file of revision.files) {
+      if (!file.complexity) {
+        paths.delete(file.path)
+        continue
+      }
+      const next = paths.get(file.path) ?? new Map<string, Change>()
+      paths.set(
+        file.path,
+        compareFile(revision.id, file.path, file.complexity, next, later),
+      )
+    }
+  }
+  return later
+}
+
+/**
+ * Link a previous complexity increase to a subsequent reduction without altering gate severity.
+ * @param item - Ranked historical finding.
+ * @param later - Index of directly observed reductions.
+ * @returns A finding with supporting evidence when a later decrease can be established.
+ */
+function withOutcome(
+  item: ReviewItem,
+  later: ReturnType<typeof followups>,
+): ReviewItem {
+  if (
+    item.rule !== 'Complexity increase' ||
+    !item.location?.symbol ||
+    item.severity === 'high'
+  )
+    return item
+  const change = later.get(
+    JSON.stringify([item.id, item.location.path, item.location.symbol]),
+  )
+  if (!change) return item
+  return {
+    ...item,
+    priority: 'Context',
+    later: change,
+    reason:
+      'The next measurement fell to ' +
+      String(change.after) +
+      ' in ' +
+      change.id.slice(0, 9) +
+      '. Check the latest revision.',
+  }
+}
+
 /**
  * Rank historical observations separately from gates and from the initial structural inventory.
  * @param commits - Parent-first selection of revisions.
  * @param threshold - Function complexity level used by the reporting policy.
+ * @param selected - Revisions to display while preserving evidence from the full history.
  * @returns Explained review order, measured improvements and inventory count.
  */
 export function reviewHistory(
   commits: readonly Commit[],
   threshold = defaults.reporting.functionComplexity,
+  selected: readonly Commit[] = commits,
 ) {
-  const order = new Map(commits.map((c, index) => [c.id, index]))
+  const later = followups(commits)
+  const order = new Map(selected.map((c, index) => [c.id, index]))
   const queue: ReviewItem[] = []
   let inventory = 0
   walk(commits, (c, prior) => {
+    if (!order.has(c.id)) return
     inventory += c.baseline?.findings.length ?? 0
     for (const item of c.findings) {
       const key = identity(item)
       const previous = key ? prior.get(key) : undefined
       const [priority, reason] = classify(item, previous, threshold)
-      queue.push({
-        ...item,
-        id: c.id,
-        priority,
-        reason,
-        occurrences: (previous?.count ?? 0) + 1,
-        ...(previous ? { previous: previous.id } : {}),
-      })
+      queue.push(
+        withOutcome(
+          {
+            ...item,
+            id: c.id,
+            priority,
+            reason,
+            occurrences: (previous?.count ?? 0) + 1,
+            ...(previous ? { previous: previous.id } : {}),
+          },
+          later,
+        ),
+      )
     }
   })
+  /**
+   * Prefer larger complexity measurements when urgency and repeat counts tie.
+   * @param item - Ranked review observation.
+   * @returns Complexity after an increase, or zero for a different measurement.
+   */
+  const complexityScore = (item: ReviewItem) =>
+    item.rule === 'Complexity increase' ? (item.location?.after ?? 0) : 0
   queue.sort(
     (a, b) =>
       priorities.indexOf(a.priority) - priorities.indexOf(b.priority) ||
       b.occurrences - a.occurrences ||
+      complexityScore(b) - complexityScore(a) ||
       Number(order.get(b.id)) - Number(order.get(a.id)),
   )
-  return { queue, inventory, improved: reductions(commits, threshold) }
+  return { queue, inventory, improved: reductions(selected, threshold) }
 }

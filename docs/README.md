@@ -6,6 +6,7 @@ Find the operational boundaries, architecture review and extension guidance for 
 
 ## Structure
 
+- [Review priorities](review-priorities.md) explains how to interpret and retest history findings.
 - [Engineering review](engineering-review.md) records the findings and quality gates.
 - [Incremental scans](cache.md) describes local state, shared scheduling, retention and report recovery.
 - [GitHub and local review](github-and-local-review.md) explains transport limits, reusable clones and inference.

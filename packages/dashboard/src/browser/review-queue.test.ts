@@ -31,9 +31,9 @@ test('pages historical findings and links to both sides of a repeat and measured
     files: [{ path: 'file.ts', binary: false, added: 1, deleted: 0 }],
   })
   const finding = {
-    rule: 'Long Method',
+    rule: 'Nested conditional',
     severity: 'medium' as const,
-    detail: 'line count rose',
+    detail: 'nesting increased',
     location: { path: 'file.ts', basis: 'measurement' as const },
   }
   first.findings = [finding]
@@ -84,6 +84,32 @@ test('pages historical findings and links to both sides of a repeat and measured
   }
   expect(root.textContent).toContain('11 → 7')
   expect(root.textContent).toContain('Net file change -4')
+  first.findings = [
+    {
+      ...finding,
+      rule: 'Complexity increase',
+      location: { ...finding.location, symbol: 'run', after: 11 },
+    },
+  ]
+  const initial = { before: 0, after: 11, delta: 11 }
+  first.files = [
+    {
+      ...file,
+      complexity: { ...initial, functions: [{ ...initial, name: 'run' }] },
+    },
+  ]
+  root.replaceChildren()
+  reviewQueue(
+    root,
+    { ...report, commits: [first, { ...second, findings: [] }] },
+    open,
+  )
+  const later = [...root.querySelectorAll<HTMLButtonElement>('li button')].find(
+    (button) => button.textContent.startsWith('Later reduction'),
+  )
+  expect(later).toBeDefined()
+  later?.click()
+  expect(open).toHaveBeenLastCalledWith('abc')
   first.findings = []
   first.baseline = { findings: [finding] }
   root.replaceChildren()

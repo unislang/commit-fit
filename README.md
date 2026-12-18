@@ -30,6 +30,16 @@ node apps/cli/dist/index.js --config examples/incremental.config.json --repo ../
 
 Repeat the command to check the `reuse` counts in `knowledge.json` and `insights.json`. Every run rebuilds report totals from the selected history. The [storage guide](docs/cache.md) covers invalidation, interrupted scans, clone refresh, quota groups and recovery. Leave out `cache` to use temporary GitHub clones and run without persistent result storage.
 
+## Prioritize review work
+
+Open **Health → Review priorities** to inspect ranked findings, follow earlier matches and compare subsequent decreases. Select **Complexity reductions** to compare a named function with the net change in its file. The [review guide](docs/review-priorities.md) explains how to repeat a self-scan, distinguish initial inventory from new alerts and check whether a change helped.
+
+```sh
+node apps/cli/dist/index.js --config examples/incremental.config.json --repo . scan --provider offline
+node apps/cli/dist/index.js query --priorities
+node apps/cli/dist/index.js query "scan-history.ts" --priorities --json
+```
+
 ## Walk through time
 
 Open the [Time explorer](examples/demo.html#trends) in a browser. It uses the report's local data. The demo has 84 synthetic commits and simulated review evidence. **On this page** jumps to sections from the persistent header.
@@ -271,13 +281,13 @@ Replacing one line counts as two changed lines. Binary files and mode-only chang
 
 - `index.html` contains all report data, with no CDN dependency. Click a month or hotspot to narrow the change log. Switch to File, Feature, Type or Area to compare activity, including tooling. Expand a contributor to see recurring findings and follow-up dates. Filter by author to see their monthly timeline. Contributor totals always describe the whole scanned sample.
 - `knowledge.json` holds commit IDs, parents, mailmap-aware authors, dates, paths, line counts, summaries, proposed titles, findings, explicit links and profiles. Search commit text, paths, people and findings with `node apps/cli/dist/index.js query "Test gap" --json`. The file and dashboard contain personal data and may include sensitive text in summaries. Keep them private. Raw patches are not persisted.
-- `alerts.json` contains all findings. The console shows the last ten. Use `node apps/cli/dist/index.js scan -r ../store --fail-on high` in CI. Exit status 2 means matching findings, 1 means execution failed. Choose `medium` to include both severities. The threshold covers the entire scanned range, including historical findings.
+- `alerts.json` contains all alerting findings. The console shows the first ten by review priority. `insights.json` includes the full queue under `review`, and `knowledge.json` keeps the structural inventory under `commits[].baseline.findings`. Use `node apps/cli/dist/index.js scan -r ../store --fail-on high` in CI. Exit status 2 means matching findings, 1 means execution failed. Choose `medium` to include both severities. The threshold covers the entire scanned range, including historical findings.
 
 The chart shows months with activity by author date. A flagged commit counts once per group. Merge diffs use the first parent, so chart totals may include integrated work twice. Contributor counts, code checks and AI review exclude merges. Renames count as delete/add pairs. Feature names come from the model, a conventional scope or a path heuristic. The scanner processes commits serially and holds the report in memory. Individual Git outputs default to a 128 MiB limit.
 
 ### Review signals
 
-Rules flag 400+ changed lines, possible missing tests, disabled tests, defect labels, and additions such as eval, execSync or innerHTML. Pattern matches can include comments and examples. Verify them against `git show <id>`. AI findings are suggestions. Neither scanner runs project tests.
+Rules flag 400+ changed lines, possible missing tests, disabled tests, defect labels, and additions such as eval, execSync or innerHTML. When source is available, the CLI checks matching JavaScript and TypeScript additions against executable syntax. Unverified text matches can include comments and examples. Verify them against `git show <id>`. AI findings are suggestions. Neither scanner runs project tests.
 
 Profiles group by canonical email using Git mailmap information. A follow-up requires a message line starting with `Fixes: <sha>`, `Reverts: <sha>` or `This reverts commit <sha>`. At least seven hex characters must resolve uniquely to a scanned ancestor. Each original commit counts once. The pairing suggestion appears on the contributor's latest scanned non-merge commit when at least two distinct originals have follow-ups, at least five commits were sampled and the linked share is at least 20%. These are provisional defaults, not calibrated quality scores. Classifications and AI opinions do not trigger pairing. Reverts can reflect product decisions. Inspect both sides of the link and discuss context before using a prompt for coaching. No reviewers are contacted automatically.
 
