@@ -1,0 +1,28 @@
+{
+  "name": "@commit-fit/replay",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@commit-fit/composition": "workspace:*",
+    "@commit-fit/ai": "workspace:*",
+    "@commit-fit/analysis": "workspace:*",
+    "@commit-fit/domain": "workspace:*",
+    "@mastra/core": "^1.90.0",
+    "ai": "^6.0.350",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ai-sdk/provider": "3.0.19"
+  }
+}

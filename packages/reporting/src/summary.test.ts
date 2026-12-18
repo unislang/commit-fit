@@ -1,0 +1,74 @@
+/** @file Check the dashboard and organization projections against repeated files and private metadata. */
+
+import { expect, test } from 'vitest'
+import type { Commit } from '@commit-fit/domain'
+import { selectionSummary, portfolioEntry } from './summary.js'
+
+test('preserves source order and counts a label at most once per change', () => {
+  const first: Commit = {
+    id: 'one',
+    parents: [],
+    author: 'private',
+    email: 'private',
+    name: 'Name',
+    subject: 'Add parser',
+    date: '2025-01-03',
+    added: 5,
+    deleted: 3,
+    type: 'feat',
+    scope: 'src',
+    feature: 'parser',
+    title: 'feat(src): add parser',
+    summary: 'Add',
+    reviewed: 'rules',
+    findings: [{ severity: 'medium', detail: 'private', rule: 'Gap' }],
+    links: [],
+    files: [
+      {
+        path: 'src/parser.ts',
+        folder: 'src',
+        area: 'code',
+        ranges: [],
+        added: 5,
+        deleted: 3,
+        binary: false,
+      },
+    ],
+  }
+  const second = { ...first, id: 'two', findings: [] }
+  const rows = Object.freeze([first, second])
+  const stats = selectionSummary(rows, () => ['src', 'src'])
+  expect(stats.groups.get('src')).toEqual({ total: 2, flags: 1 })
+  expect(stats.months.get('2025-01')).toEqual({ total: 2, flags: 1 })
+  expect(stats).toMatchObject({ added: 10, deleted: 6, files: 1, flagged: 1 })
+  const report = {
+    repo: 'widget',
+    commits: [...rows],
+    profiles: [],
+    generated: 'today',
+    provider: 'offline',
+    head: second.id,
+  }
+  const label = { name: 'widget', owner: 'lab' }
+  const empty = portfolioEntry(report, label, 'key')
+  expect(empty).toMatchObject({
+    commits: 2,
+    lines: 16,
+    flagged: 1,
+    limited: false,
+    last: null,
+  })
+  const item = portfolioEntry(
+    {
+      ...report,
+      automation: {
+        workflows: [],
+        dependabot: [],
+        comparison: { captured: 'private', keys: null },
+      },
+    },
+    label,
+    'key',
+  )
+  expect(JSON.stringify(item)).not.toContain('private')
+})

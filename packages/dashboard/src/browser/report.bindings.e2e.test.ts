@@ -1,0 +1,545 @@
+/** @file Test report counts and line bindings against embedded data in Playwright. */
+
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
+import { pathToFileURL } from 'node:url'
+import { test, expect, type Page, type Locator } from 'playwright/test'
+import {
+  defaults,
+  reportSchema,
+  type Report,
+  type Commit,
+} from '@commit-fit/domain'
+
+const directory = process.env.COMMIT_FIT_REPORT_DIR
+const url = pathToFileURL(
+  directory ? resolve(directory, 'index.html') : resolve('examples/demo.html'),
+).href
+/**
+ * Format expected dashboard counts.
+ * @param n - Numeric count.
+ * @returns Localized count.
+ */
+const fmt = (n: number) => n.toLocaleString('en-US')
+let report: Report
+
+// Read the unexecuted payload separately. The dashboard consumes and removes it at startup.
+test.beforeAll(async ({ browser }) => {
+  const source = await browser.newPage({
+    javaScriptEnabled: false,
+    offline: true,
+  })
+  try {
+    await source.goto(url)
+    const script = source.locator('script#report[type="application/json"]')
+    await expect(script).toHaveCount(1)
+    const raw: unknown = JSON.parse((await script.textContent()) ?? '')
+    report = reportSchema.parse(raw)
+    if (directory) {
+      const saved: unknown = JSON.parse(
+        readFileSync(resolve(directory, 'knowledge.json'), 'utf8'),
+      )
+      reportSchema.parse(saved)
+      expect(
+        isDeepStrictEqual(saved, raw),
+        'knowledge.json and embedded report must contain the same snapshot',
+      ).toBe(true)
+    }
+  } finally {
+    await source.close()
+  }
+})
+test.beforeEach(async ({ page }) => {
+  await page.goto(url)
+  await expect(page.locator('#repo')).toHaveText(
+    report.repo + ' / ' + report.head.slice(0, 9),
+  )
+})
+test.afterEach(async ({ page }) => {
+  expect(await page.pageErrors()).toEqual([])
+})
+
+/**
+ * Read displayed values from a table.
+ * @param table - Table locator.
+ * @returns Rows of visible cell text.
+ */
+async function tableRows(table: Locator) {
+  return table
+    .locator('tbody tr')
+    .evaluateAll((rows) =>
+      rows.map((row) =>
+        Array.from(row.querySelectorAll('th,td'), (cell) => cell.textContent),
+      ),
+    )
+}
+
+/**
+ * Compare summary values with the selected history.
+ * @param page - Playwright page.
+ * @param rows - Expected commits.
+ * @returns Promise resolving after assertions.
+ * @throws If displayed counts differ.
+ */
+async function totals(page: Page, rows: Commit[]) {
+  const files = rows.flatMap((c) => c.files)
+  await expect(page.locator('#metrics article > small:first-child')).toHaveText(
+    ['Commits', 'Lines changed', 'Unique files', 'Flagged commits'],
+  )
+  await expect(page.locator('#metrics strong')).toHaveText(
+    [
+      rows.length,
+      files.reduce((total, f) => total + f.added + f.deleted, 0),
+      new Set(files.map((f) => f.path)).size,
+      rows.filter((c) => c.findings.length > 0).length,
+    ].map(fmt),
+  )
+  await expect(page.locator('#results')).toHaveText(
+    fmt(rows.length) + ' of ' + fmt(report.commits.length) + ' commits',
+  )
+  await expect(page.locator('#navCount')).toHaveText(fmt(rows.length))
+}
+
+// Compute intervals independently of the dashboard's bucketing and filter functions.
+/**
+ * Compare table intervals with independently grouped commits.
+ * @param page - Playwright page.
+ * @param dimension - File or line dimension.
+ * @param rows - Expected commits.
+ * @returns Promise resolving after assertions.
+ * @throws If displayed buckets differ.
+ */
+async function distribution(
+  page: Page,
+  dimension: 'files' | 'lines',
+  rows: Commit[],
+) {
+  const bounds = (report.ranges ?? defaults.ranges)[dimension]
+  const sizes = rows.map((c) =>
+    dimension === 'files' ? c.files.length : c.added + c.deleted,
+  )
+  const expected = [...bounds, Infinity].map((upper, index) => {
+    const lower = (bounds[index - 1] ?? -1) + 1
+    const label =
+      upper === Infinity
+        ? fmt(lower) + '+'
+        : lower === upper
+          ? String(lower)
+          : String(lower) + '–' + String(upper)
+    const count = sizes.filter((n) => n >= lower && n <= upper).length
+    return [
+      label,
+      fmt(count),
+      String(rows.length ? Math.round((100 * count) / rows.length) : 0) + '%',
+    ]
+  })
+  const chart = page.locator('#' + dimension)
+  const labels = await chart.locator('svg text').allTextContents()
+  expect(labels.filter((text) => text.includes(' · '))).toEqual(
+    expected.map(([, n, share]) => String(n) + ' · ' + String(share)),
+  )
+  const toggle = page.locator('#' + dimension + '-toggle')
+  await toggle.click()
+  const table = page.locator('#' + dimension + '-data table')
+  await expect(chart).toBeHidden()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(table.getByRole('columnheader')).toHaveText([
+    dimension === 'files' ? 'Files' : 'Lines',
+    'Commits',
+    'Share',
+  ])
+  expect(await tableRows(table)).toEqual(expected)
+  await toggle.click()
+  await expect(chart).toBeVisible()
+}
+
+test('each route has one active panel, a matching heading and resolvable control references', async ({
+  page,
+}) => {
+  const routes = [
+    ['home', 'overview', 'Repository overview'],
+    ['trends', 'trends', 'Time explorer'],
+    ['health', 'health', 'Repository health'],
+    ['reports', 'reports', 'Role reports'],
+    ['projects', 'projects', 'Project inventory'],
+    ['changes', 'changes', 'Change log'],
+  ] as const
+  for (const [link, panel, title] of routes) {
+    await test.step(title, async () => {
+      await page.locator('#' + link + 'Link').click()
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
+      await expect(page.locator('nav [aria-current="page"]')).toHaveId(
+        link + 'Link',
+      )
+      await expect(
+        page.locator(
+          '#overview:visible,#trends:visible,#health:visible,#reports:visible,#projects:visible,#changes:visible',
+        ),
+      ).toHaveId(panel)
+      const issues = await page.evaluate(() => {
+        const ids = Array.from(document.querySelectorAll('[id]'), (n) => n.id)
+        const refs = Array.from(
+          document.querySelectorAll(
+            '[aria-controls],[aria-labelledby],[aria-describedby],[for],[popovertarget]',
+          ),
+        ).flatMap((node) =>
+          [
+            'aria-controls',
+            'aria-labelledby',
+            'aria-describedby',
+            'for',
+            'popovertarget',
+          ].flatMap((key) => node.getAttribute(key)?.split(/\s+/) ?? []),
+        )
+        const unique = new Set(ids)
+        return {
+          duplicates: ids.length - unique.size,
+          missing: refs.filter((id) => !unique.has(id)),
+        }
+      })
+      expect(issues).toEqual({ duplicates: 0, missing: [] })
+    })
+  }
+})
+
+test('overview counts, plotted labels and range tables follow report data, author, empty state and reset', async ({
+  page,
+}) => {
+  const { commits } = report
+  expect(new Set(commits.map((c) => c.id)).size, 'unique commit IDs').toBe(
+    commits.length,
+  )
+  for (const c of commits) {
+    expect(
+      c.files.reduce((sum, f) => sum + f.added, 0),
+      c.id + ' additions',
+    ).toBe(c.added)
+    expect(
+      c.files.reduce((sum, f) => sum + f.deleted, 0),
+      c.id + ' deletions',
+    ).toBe(c.deleted)
+  }
+  const authors = [...new Set(commits.map((c) => c.author))].sort()
+  expect(
+    await page
+      .locator('#author option')
+      .evaluateAll((options) => options.map((o) => o.getAttribute('value'))),
+  ).toEqual(['', ...authors])
+  /**
+   * Check totals and both volume distributions.
+   * @param rows - Expected filtered commits.
+   * @returns Promise resolving after all comparisons.
+   * @throws If any data binding differs.
+   */
+  async function validate(rows: Commit[]) {
+    await totals(page, rows)
+    await distribution(page, 'files', rows)
+    await distribution(page, 'lines', rows)
+  }
+  await validate(commits)
+  const author = authors[0]
+  if (author) {
+    await page.selectOption('#author', author)
+    const filtered = commits.filter((c) => c.author === author)
+    await validate(filtered)
+    await page.locator('#viewLog').click()
+    await expect(page.locator('#changes')).toBeVisible()
+    await expect(page.locator('#log > details > summary b .mono')).toHaveText(
+      filtered
+        .slice(-50)
+        .reverse()
+        .map((c) => c.id.slice(0, 9)),
+    )
+    await page.locator('#homeLink').click()
+    await expect(page.locator('#author')).toHaveValue(author)
+  }
+  await page
+    .locator('#filters input')
+    .fill('no-such-commit-' + crypto.randomUUID())
+  await validate([])
+  await page.locator('#reset').click()
+  await totals(page, commits)
+})
+
+test('the diff table opens the exact commit with its file totals and old/new line ranges', async ({
+  page,
+}) => {
+  const chronological = [...report.commits].sort(
+    (a, b) =>
+      Date.parse(a.committedAt ?? a.date) - Date.parse(b.committedAt ?? b.date),
+  )
+  await page.locator('#diff-toggle').click()
+  const table = page.locator('#diff-data table')
+  if (!chronological.length) {
+    await expect(page.locator('#diff-data')).toHaveText('No matching commits')
+    return
+  }
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Commit',
+    'Date',
+    'Author',
+    'Summary',
+    'Files',
+    'Added',
+    'Deleted',
+  ])
+  expect(await tableRows(table)).toEqual(
+    chronological.map((c) => [
+      c.id,
+      (c.committedAt ?? c.date).slice(0, 10),
+      c.name,
+      c.summary,
+      fmt(c.files.length),
+      fmt(c.added),
+      fmt(c.deleted),
+    ]),
+  )
+  const target =
+    chronological.find((c) => c.files.some((f) => f.ranges.length > 0)) ??
+    chronological[0]
+  if (!target) throw Error('Missing commit')
+  await table
+    .getByRole('button', { name: 'Filter by ' + target.id, exact: true })
+    .click()
+  const row = page.locator('#log > details[open]')
+  await expect(row).toHaveCount(1)
+  await expect(row).toContainText(target.id + ' · ' + target.subject)
+  await expect(row.locator('summary .tag')).toHaveText(target.tags ?? [])
+  const files = row.locator('.fileChange')
+  await expect(files).toHaveCount(Math.min(20, target.files.length))
+  /**
+   * Format an expected line interval.
+   * @param start - First line.
+   * @param count - Line count.
+   * @returns Inclusive interval label.
+   */
+  function span(start: number, count: number) {
+    if (!count) return '—'
+    return count === 1
+      ? String(start)
+      : String(start) + '–' + String(start + count - 1)
+  }
+  for (const [i, file] of target.files.slice(0, 20).entries()) {
+    const item = files.nth(i)
+    await expect(item.locator('p.mono')).toHaveText(
+      (file.binary
+        ? 'binary'
+        : '+' + fmt(file.added) + ' −' + fmt(file.deleted)) +
+        ' ' +
+        file.path,
+    )
+    await expect(
+      item.locator('.range').filter({ hasText: /^Old / }),
+    ).toHaveText(
+      file.ranges
+        .slice(0, 20)
+        .map(
+          (r) =>
+            'Old ' +
+            span(r.oldStart, r.deleted) +
+            ' → New ' +
+            span(r.newStart, r.added),
+        ),
+    )
+  }
+})
+
+test('paging keeps the current commit open and moves keyboard focus to the first older change', async ({
+  page,
+}) => {
+  test.skip(
+    report.commits.length <= 50,
+    'Paging requires more than one page of changes',
+  )
+  await page.locator('#viewLog').click()
+  const rows = page.locator('#log > details')
+  await expect(rows).toHaveCount(50)
+  const open = rows.first()
+  await open.locator('summary').first().click()
+  const more = page.locator('#more')
+  await more.focus()
+  await more.press('Enter')
+  await expect(rows).toHaveCount(Math.min(report.commits.length, 100))
+  await expect(open).toHaveJSProperty('open', true)
+  const next = rows.nth(50).locator('summary').first()
+  await expect(next).toBeFocused()
+  await expect(next).toContainText(
+    String(report.commits.at(-51)?.id.slice(0, 9)),
+  )
+})
+
+test('health criteria, actions and evidence bind to their own expanded row', async ({
+  page,
+}) => {
+  await page.locator('#healthLink').click()
+  const checks = report.health ?? []
+  const rows = page.locator('.diagnostics details')
+  await expect(rows).toHaveCount(checks.length)
+  const operators = {
+    equal: '=',
+    notEqual: '≠',
+    greaterThan: '>',
+    greaterThanInclusive: '≥',
+    lessThan: '<',
+    lessThanInclusive: '≤',
+  }
+  const ordered = ['review', 'unknown', 'clear'].flatMap((state) =>
+    checks.filter((c) => c.status === state),
+  )
+  for (const [index, check] of ordered.entries()) {
+    const row = rows.nth(index)
+    const summary = row.locator('summary')
+    await expect(summary.locator('b')).toHaveText(check.title)
+    await expect(summary.locator('span')).toHaveClass('status-' + check.status)
+    await summary.press('Enter')
+    const table = row.getByRole('table', { name: check.title + ' criteria' })
+    await expect(table.getByRole('columnheader')).toHaveText([
+      'Measure',
+      'Review if',
+      'Observed',
+    ])
+    const terms =
+      'all' in check.conditions ? check.conditions.all : check.conditions.any
+    expect(await tableRows(table)).toEqual(
+      terms.map((t) => [
+        t.fact,
+        operators[t.operator] + ' ' + String(t.value),
+        String(check.observations[t.fact]?.value ?? 'Unknown'),
+      ]),
+    )
+    if (check.status === 'review')
+      await expect(row.locator('.check-body p')).toHaveText(check.action)
+    const ids = terms.flatMap((t) =>
+      (check.observations[t.fact]?.examples ?? []).flatMap((e) =>
+        e.commit ? [e.commit.slice(0, 9)] : [],
+      ),
+    )
+    await expect(row.locator('.check-evidence button .mono')).toHaveText(ids)
+    await summary.press('Enter')
+    await expect(table).toBeHidden()
+  }
+  for (const state of ['review', 'unknown', 'clear']) {
+    await page
+      .getByRole('combobox', { name: 'Show checks' })
+      .selectOption(state)
+    await expect(rows.locator('summary b')).toHaveText(
+      checks.filter((c) => c.status === state).map((c) => c.title),
+    )
+  }
+})
+
+test('project cards display the manifest inventory and drill into unique matching commits', async ({
+  page,
+}) => {
+  await page.locator('#projectsLink').click()
+  const projects = report.projects ?? []
+  const cards = page.locator('#projects article')
+  await expect(cards).toHaveCount(projects.length)
+  const history = new Map<string, Commit[]>()
+  for (const commit of report.commits) {
+    for (const root of new Set(commit.files.map((f) => f.project ?? '.'))) {
+      const list = history.get(root) ?? []
+      list.push(commit)
+      history.set(root, list)
+    }
+  }
+  const observed = await cards.evaluateAll((nodes) =>
+    nodes.map((card) => ({
+      name: card.querySelector('h2')?.textContent,
+      tools: card.querySelector('p')?.textContent,
+      manifests: card.querySelector('small')?.textContent,
+      action: card.querySelector('button')?.textContent,
+      disabled: card.querySelector('button')?.disabled,
+    })),
+  )
+  expect(observed).toEqual(
+    projects.map((p) => {
+      const count = history.get(p.root)?.length ?? 0
+      return {
+        name: p.root === '.' ? 'Repository root' : p.root,
+        tools: [...p.ecosystems, ...p.managers, ...p.tools].join(' · '),
+        manifests: p.manifests.join(' · '),
+        action: 'Explore changes (' + fmt(count) + ')',
+        disabled: count === 0,
+      }
+    }),
+  )
+  const index = projects.findIndex((p) => history.has(p.root))
+  const selected = projects[index]
+  if (selected) {
+    await cards.nth(index).getByRole('button').click()
+    await expect(page.locator('#overview')).toBeVisible()
+    await totals(page, history.get(selected.root) ?? [])
+    await expect(page.locator('#chips')).toContainText(
+      'Project · ' + selected.root,
+    )
+  }
+})
+
+test('dependency and secret metadata filters retain the correct values under each column', async ({
+  page,
+}) => {
+  await page.locator('#healthLink').click()
+  const packages = page.getByRole('region', { name: 'packages table' })
+  const keys = page.getByRole('region', { name: 'keys table' })
+  const inventory = report.sbom?.packages ?? []
+  const tokens = report.automation?.comparison?.keys ?? []
+  if (inventory.length) {
+    await expect(packages.getByRole('columnheader')).toHaveText([
+      'Package',
+      'Ecosystem',
+      'Version',
+      'License',
+      'Direct link',
+      'Required by',
+      'Requires',
+    ])
+    for (const [choice, items] of [
+      ['All packages', inventory],
+      ['Missing license', inventory.filter((p) => !p.license)],
+      ['Direct link', inventory.filter((p) => p.direct)],
+    ] as const) {
+      await page
+        .getByRole('combobox', { name: 'Filter packages' })
+        .selectOption({ label: choice })
+      expect(await tableRows(packages)).toEqual(
+        items
+          .slice(0, 20)
+          .map((p) => [
+            p.name,
+            p.ecosystem,
+            p.version ?? 'Unknown',
+            p.license ?? 'Unknown',
+            p.direct ? 'Yes' : 'Unconfirmed',
+            String(p.requiredBy),
+            String(p.requires),
+          ]),
+      )
+      await expect(packages).toBeVisible({ visible: items.length > 0 })
+    }
+  } else await expect(packages).toBeHidden()
+  if (tokens.length) {
+    await expect(keys.getByRole('columnheader')).toHaveText([
+      'Key name',
+      'Actions updated',
+      'Dependabot updated',
+      'Comparison',
+    ])
+    for (const label of ['All keys', 'Dependabot older']) {
+      await page
+        .getByRole('combobox', { name: 'Filter keys' })
+        .selectOption({ label })
+      const matches = tokens.filter(
+        (k) => label === 'All keys' || k.state === label,
+      )
+      const expected = matches
+        .slice(0, 20)
+        .map((k) => [k.name, k.actions ?? '—', k.dependabot ?? '—', k.state])
+      expect(
+        isDeepStrictEqual(await tableRows(keys), expected),
+        'Key metadata rows should match the selected comparison',
+      ).toBe(true)
+    }
+  } else await expect(keys).toBeHidden()
+})

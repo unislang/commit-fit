@@ -1,0 +1,81 @@
+{
+  "provider": "offline",
+  "github": {
+    "hostname": "github.com",
+    "executable": "gh",
+    "auth": "auto",
+    "retries": 2,
+    "maxRetryAfterSeconds": 90,
+    "timeoutMs": 60000,
+    "apiIntervalMs": 100,
+    "cloneIntervalMs": 1000,
+    "cloneTimeoutMs": 0,
+    "sbom": false,
+    "compareSecrets": false,
+    "organizations": [],
+    "repositories": []
+  },
+  "providers": {
+    "lab": {
+      "url": "http://127.0.0.1:8080/v1",
+      "model": "replace-with-local-model-id",
+      "timeoutMs": 90000,
+      "maxDiffChars": 12000,
+      "temperature": 0
+    }
+  },
+  "analysis": {
+    "activityDays": 30,
+    "folderDepth": 2,
+    "complexity": { "enabled": true, "warnIncrease": 5, "maxBytes": 1000000 },
+    "components": [
+      {
+        "match": "services/payments/**",
+        "scope": "payments",
+        "feature": "Payments",
+        "area": "Backend"
+      }
+    ],
+    "tests": [
+      "**/checks/**",
+      "**/*.test.*"
+    ],
+    "code": [
+      "**/*.{ts,go,rs}"
+    ],
+    "tooling": [
+      "ops/**",
+      "**/Makefile"
+    ],
+    "largePatch": 250,
+    "testGap": 60,
+    "pairing": {
+      "minimumCommits": 10,
+      "minimumLinked": 3,
+      "minimumShare": 0.25
+    }
+  },
+  "ranges": {
+    "files": [
+      0,
+      1,
+      5,
+      10,
+      25,
+      100,
+      500,
+      1000,
+      5000
+    ],
+    "lines": [
+      0,
+      20,
+      100,
+      500,
+      1000,
+      5000,
+      10000,
+      100000
+    ]
+  }
+}

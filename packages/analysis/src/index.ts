@@ -1,0 +1,9 @@
+/** @file Export the repository analysis pipeline and diagnostic extension types. */
+
+export { automationInventory, compareSecretDates } from './automation.js'
+export { evaluateHealth, diagnostics, type Diagnostic } from './health.js'
+export { parseSbom } from './sbom.js'
+export { analyze, clean, patchReader } from './analyze-commit.js'
+export { compile } from './contributor-profiles.js'
+export { measureComplexity, compareComplexity } from './complexity.js'
+export { inventory } from './inventory.js'

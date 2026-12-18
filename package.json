@@ -1,0 +1,48 @@
+{
+  "name": "commit-fit-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "pnpm -r run build",
+    "start": "node apps/cli/dist/index.js",
+    "typecheck": "pnpm -r run typecheck && tsc --noEmit && tsc -p apps/cli/scripts",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write \"apps/**/*.{ts,json}\" \"packages/**/*.{ts,html,css,json}\" \"scripts/**/*.ts\" \"*.ts\" --ignore-path .gitignore",
+    "format:check": "prettier --check \"apps/**/*.{ts,json}\" \"packages/**/*.{ts,html,css,json}\" \"scripts/**/*.ts\" \"*.ts\" --ignore-path .gitignore",
+    "test": "pnpm build && pnpm coverage",
+    "test:docs": "vitest run scripts/documentation.test.ts",
+    "demo": "pnpm build && tsx scripts/generate-demo.ts",
+    "test:browser": "pnpm test:playwright",
+    "test:playwright": "pnpm demo && playwright test",
+    "test:playwright:bindings": "pnpm demo && playwright test bindings.e2e.test.ts",
+    "check": "pnpm build && pnpm format:check && pnpm typecheck && pnpm lint && pnpm coverage",
+    "coverage": "vitest run --coverage",
+    "test:replay": "pnpm build && vitest run --config vitest.replay.config.ts"
+  },
+  "devDependencies": {
+    "@commit-fit/ai": "workspace:*",
+    "@commit-fit/analysis": "workspace:*",
+    "@commit-fit/dashboard": "workspace:*",
+    "@commit-fit/domain": "workspace:*",
+    "@commit-fit/git": "workspace:*",
+    "@commit-fit/replay": "workspace:*",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "^4.1.12",
+    "axe-core": "^4.13.0",
+    "eslint": "^10.17.0",
+    "jiti": "^2.7.0",
+    "jsdom": "^27.4.0",
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "5.9",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^4.1.12",
+    "zod": "^4.6.7"
+  }
+}
