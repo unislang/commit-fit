@@ -195,11 +195,11 @@ type Change = { id: string; before: number; after: number }
 type Reductions = Map<string, { id: string; after: number }>
 
 /**
- * Compare consecutive measurements for a single path, skipping unstable identities.
+ * Carry the latest score backward through matching before and after values for one path.
  * @param id - Revision that produced the earlier result.
  * @param path - Repository-relative file name.
  * @param measured - Complexity changes for this source file.
- * @param next - Nearest subsequent measurement by function in this file.
+ * @param next - Starting score and most recent outcome of each continuous series.
  * @param later - Index of reductions to extend.
  * @returns The function measurements visible from the parent.
  */
@@ -213,23 +213,26 @@ function compareFile(
   for (const fn of measured.functions) {
     if (!named(fn.name)) continue
     const change = next.get(fn.name)
-    if (
-      change &&
-      change.before === fn.after &&
-      change.after > 0 &&
-      change.after < fn.after
-    )
+    const outcome =
+      change && fn.after > 0 && change.before === fn.after
+        ? change
+        : { id, after: fn.after }
+    if (outcome.after > 0 && outcome.after < fn.after)
       later.set(JSON.stringify([id, path, fn.name]), {
-        id: change.id,
-        after: change.after,
+        id: outcome.id,
+        after: outcome.after,
       })
-    next.set(fn.name, { id, before: fn.before, after: fn.after })
+    next.set(fn.name, {
+      id: outcome.id,
+      before: fn.before,
+      after: outcome.after,
+    })
   }
   return next
 }
 
 /**
- * Index the next observed change in a named function on the tip's linear history.
+ * Index the latest connected change in a named function on the tip's linear history.
  * Stop at a merge or missing parent. A skipped file or removal breaks continuity.
  * @param commits - Analyzed revisions in parent-first order.
  * @returns Subsequent measurements keyed by the earlier revision, path and name.
@@ -284,7 +287,7 @@ function withOutcome(
     priority: change.after < threshold ? 'Context' : item.priority,
     later: change,
     reason:
-      'The next measurement fell to ' +
+      'The latest linked measurement fell to ' +
       String(change.after) +
       ' in ' +
       change.id.slice(0, 9) +
