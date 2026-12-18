@@ -143,28 +143,19 @@ export function patchReader(raw: Patch['files'], limit: number) {
     result: () => ({ symbols, dynamic, skipped, files, diff }),
   }
 }
+
+type Policy = typeof defaults.analysis
+type Matches = ReturnType<typeof matchRules>
+type Scanned = ReturnType<ReturnType<typeof patchReader>['result']>
+
 /**
- * Combine path rules, patch evidence and optional review into one commit.
- * @param input - Revision metadata and file statistics.
- * @param ai - Validated model response when available.
- * @param policy - Analysis rules.
- * @param maxDiffChars - Review truncation threshold.
- * @param scanned - Optional precomputed patch ranges.
- * @returns A normalized commit with title, classification, findings and ranges.
- * @throws If the patch and file statistics disagree.
+ * Classify every changed path using the configured patterns and derive commit tags.
+ * @param raw - File records in Git order.
+ * @param matches - Compiled path matcher.
+ * @param policy - Path and tagging conventions.
+ * @returns Classified files, their paths and distinct tags.
  */
-export function analyze(
-  input: Patch,
-  ai?: Review | null,
-  policy = defaults.analysis,
-  maxDiffChars = inferenceDefaults.maxDiffChars,
-  scanned?: ReturnType<ReturnType<typeof patchReader>['result']>,
-): Commit {
-  const { message, diff, files: raw, ...metadata } = input
-  const matches = matchRules()
-  const component = policy.components.find((rule) =>
-    raw.some((f) => matches(f.path, [rule.match])),
-  )
+function classifyFiles(raw: Patch['files'], matches: Matches, policy: Policy) {
   const files = raw.map((f): Commit['files'][number] => {
     const directories = f.path.split('/').slice(0, -1)
     const override = policy.components.find((rule) =>
@@ -195,27 +186,70 @@ export function analyze(
     else if (matches(path, policy.code)) tags.add('Code')
     if (matches(path, policy.tooling)) tags.add('Tooling')
   }
+
+  return { files, paths, tags: [...tags] }
+}
+
+/**
+ * Use a component or feature only when the entire patch belongs to it.
+ * @param paths - All affected paths.
+ * @param matches - Compiled path matcher.
+ * @param policy - Component and feature conventions.
+ * @returns A scope and optional feature shared by the changed paths.
+ */
+function commonScope(paths: string[], matches: Matches, policy: Policy) {
+  const components = new Set(
+    paths.map((path) =>
+      policy.components.find((rule) => matches(path, [rule.match])),
+    ),
+  )
+  const [component] = components
+  if (components.size === 1 && component) return component
+  const roots = new Set(
+    paths.map((path) => {
+      const parts = path.split('/')
+      const first = parts[0] ?? ''
+      if (parts.length < 2) return 'repo'
+      return parts.length > 2 && policy.featureRoots.includes(first)
+        ? parts.slice(0, 2).join('/')
+        : first
+    }),
+  )
+  const [root] = roots
+  if (roots.size !== 1 || !root) return { scope: 'repo' }
+  const [scope, feature] = root.split('/')
+  return { scope: scope ?? 'repo', feature }
+}
+
+/**
+ * Build a conventional title while preserving explicit scope and breaking-change markers.
+ * @param input - Commit subject, message and parents.
+ * @param files - Classified paths for the fallback type.
+ * @param shared - Scope inferred from the complete change.
+ * @param ai - Optional model labels.
+ * @returns Title and dimensions for the change.
+ */
+function describe(
+  input: Patch,
+  files: Commit['files'],
+  shared: { scope: string; feature?: string | undefined },
+  ai?: Review | null,
+) {
+  const { message } = input
   const match = prefix.exec(input.subject)
   const conventional = types.find((t) => t === match?.[1]?.toLowerCase())
   const type =
     input.parents.length > 1
       ? 'merge'
       : (conventional ?? ai?.type ?? classify(input.subject, files))
-  const area =
-    match?.[2] || component?.scope || paths[0]?.split('/')[0] || 'repo'
+  const area = match?.[2] || shared.scope
   const scope =
     area
       .toLowerCase()
       .replace(/[^a-z0-9._-]/g, '')
       .slice(0, 20) || 'repo'
   const feature =
-    component?.feature ||
-    clean(ai?.feature || '') ||
-    match?.[2] ||
-    (paths[0] &&
-      policy.featureRoots.includes(paths[0].split('/')[0] ?? '') &&
-      paths[0].split('/')[1]) ||
-    scope
+    match?.[2] || shared.feature || clean(ai?.feature || '') || scope
   const description =
     clean(ai?.description || '') ||
     clean(
@@ -232,42 +266,49 @@ export function analyze(
     (match?.[3] || (/^BREAKING CHANGE:/m.test(message) ? '!' : '')) +
     ': ' +
     description
-  const c: Commit = {
-    ...metadata,
-    tags: [...tags],
-    files,
+
+  return {
     type,
     scope,
     feature,
-    added: files.reduce((n, f) => n + f.added, 0),
-    deleted: files.reduce((n, f) => n + f.deleted, 0),
-    author: input.email.toLowerCase() || input.name,
-    summary: '',
-    links: [],
-    findings: [],
-    reviewed: ai ? (diff.length > maxDiffChars ? 'partial' : 'full') : 'rules',
     title: title
       .slice(0, 72)
       .replace(/[\uD800-\uDBFF]$/, '')
       .trim(),
   }
-  if (!scanned) {
-    const reader = patchReader(raw, 0)
-    for (const line of diff.split('\n')) reader.accept(line)
-    scanned = reader.result()
+}
+
+/**
+ * Describe large changes by affected folders instead of sampling unrelated identifiers.
+ * @param c - Commit with classified paths and counts.
+ * @param symbols - Symbol hints from added lines.
+ * @returns Readable summary of scope and churn.
+ */
+function summarize(c: Commit, symbols: string[]) {
+  const paths = c.files.map((f) => f.path)
+  if (paths.length > 5) {
+    const counts = new Map<string, number>()
+    for (const file of c.files)
+      counts.set(file.folder, (counts.get(file.folder) ?? 0) + 1)
+    const largest = [...counts]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 3)
+    return (
+      'Changed ' +
+      String(paths.length) +
+      ' files in ' +
+      String(counts.size) +
+      ' folder groups (+' +
+      String(c.added) +
+      ' / −' +
+      String(c.deleted) +
+      '). Most files in ' +
+      largest.map(([name, n]) => name + ' (' + String(n) + ')').join(', ') +
+      '.'
+    )
   }
-  if (scanned.files.length !== c.files.length)
-    throw Error('Patch file count mismatch')
-  for (const [index, file] of scanned.files.entries()) {
-    const target = c.files[index]
-    if (target?.path !== file.path) throw Error('Patch file order mismatch')
-    target.ranges = file.ranges.map((range) => ({ ...range }))
-  }
-  const { symbols, dynamic, skipped } = scanned
-  c.summary =
-    ai?.summary ||
-    (paths.length
-      ? 'Changed ' +
+  return paths.length
+    ? 'Changed ' +
         paths.slice(0, 3).join(', ') +
         (paths.length > 3 ? ' and ' + String(paths.length - 3) + ' more' : '') +
         ' (+' +
@@ -278,7 +319,28 @@ export function analyze(
         (symbols.length
           ? ' Added or edited ' + symbols.slice(0, 5).join(', ') + '.'
           : '')
-      : 'Empty change.')
+    : 'Empty change.'
+}
+
+/**
+ * Collect change-level signals without mutating the source commit.
+ * @param c - Normalized change and volume measurements.
+ * @param matches - Compiled path matcher.
+ * @param policy - Enabled checks and thresholds.
+ * @param scanned - Evidence from the diff.
+ * @param ai - Optional model findings.
+ * @returns Findings in rule order.
+ */
+function changeFindings(
+  c: Commit,
+  matches: Matches,
+  policy: Policy,
+  scanned: Scanned,
+  ai?: Review | null,
+) {
+  const paths = c.files.map((f) => f.path)
+  const { dynamic, skipped } = scanned
+  const findings: Commit['findings'] = []
   /**
    * Append a rule finding to the new commit.
    * @param rule - Stable rule label.
@@ -290,7 +352,7 @@ export function analyze(
     detail: string,
     severity: 'medium' | 'high' = 'medium',
   ) {
-    c.findings.push({ rule, detail, severity })
+    findings.push({ rule, detail, severity })
   }
   if (c.parents.length < 2) {
     if (c.added + c.deleted >= policy.largePatch)
@@ -330,6 +392,57 @@ export function analyze(
         f.severity,
       )
   }
+
+  return findings
+}
+/**
+ * Combine path rules, patch evidence and optional review into one commit.
+ * @param input - Revision metadata and file statistics.
+ * @param ai - Validated model response when available.
+ * @param policy - Analysis rules.
+ * @param maxDiffChars - Review truncation threshold.
+ * @param scanned - Optional precomputed patch ranges.
+ * @returns A normalized commit with title, classification, findings and ranges.
+ * @throws If the patch and file statistics disagree.
+ */
+export function analyze(
+  input: Patch,
+  ai?: Review | null,
+  policy = defaults.analysis,
+  maxDiffChars = inferenceDefaults.maxDiffChars,
+  scanned?: Scanned,
+): Commit {
+  const { message, diff, files: raw, ...metadata } = input
+  const matches = matchRules()
+  const { files, paths, tags } = classifyFiles(raw, matches, policy)
+  const shared = commonScope(paths, matches, policy)
+  const c: Commit = {
+    ...metadata,
+    tags,
+    files,
+    ...describe(input, files, shared, ai),
+    added: files.reduce((n, f) => n + f.added, 0),
+    deleted: files.reduce((n, f) => n + f.deleted, 0),
+    author: input.email.toLowerCase() || input.name,
+    summary: '',
+    links: [],
+    findings: [],
+    reviewed: ai ? (diff.length > maxDiffChars ? 'partial' : 'full') : 'rules',
+  }
+  if (!scanned) {
+    const reader = patchReader(raw, 0)
+    for (const line of diff.split('\n')) reader.accept(line)
+    scanned = reader.result()
+  }
+  if (scanned.files.length !== c.files.length)
+    throw Error('Patch file count mismatch')
+  for (const [index, file] of scanned.files.entries()) {
+    const target = c.files[index]
+    if (target?.path !== file.path) throw Error('Patch file order mismatch')
+    target.ranges = file.ranges.map((range) => ({ ...range }))
+  }
+  c.summary = ai?.summary || summarize(c, scanned.symbols)
+  c.findings = changeFindings(c, matches, policy, scanned, ai)
   c.links = Array.from(
     message.matchAll(
       /^(This reverts commit|Fixes:|Reverts:)\s+([a-f0-9]{7,64})\b/gim,

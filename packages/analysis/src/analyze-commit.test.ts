@@ -235,3 +235,48 @@ test('manifest and tooling tags coexist with the type and custom path labels', (
     ['Platform', 'Tooling', 'Tests', 'Documentation', 'Code'],
   )
 })
+test('uses all paths for scope and describes large changes using the dominant folders', () => {
+  const paths = [
+    '.env.example',
+    'apps/cli/index.ts',
+    'packages/a/a.ts',
+    'packages/b/b.ts',
+    'apps/cli/b.ts',
+    'docs/cache.md',
+  ]
+  const patch = {
+    id: 'root',
+    date: 'today',
+    subject: 'chore: import workspace',
+    parents: [],
+    email: '',
+    name: '',
+    message: '',
+    diff: '',
+    files: paths.map((path) => ({ path, added: 1, deleted: 0, binary: false })),
+  }
+  const c = analyze(patch)
+  assert.equal(c.title, 'chore(repo): import workspace')
+  assert.equal(c.feature, 'repo')
+  assert.match(c.summary, /6 files in 4 folder groups/)
+  assert.match(c.summary, /apps \(2\), packages \(2\)/)
+  assert.equal(
+    analyze({ ...patch, files: [...patch.files].reverse() }).summary,
+    c.summary,
+  )
+  assert.equal(
+    analyze({ ...patch, subject: 'chore(platform): import' }).scope,
+    'platform',
+  )
+  assert.equal(
+    analyze({ ...patch, files: patch.files.slice(2, 4) }).scope,
+    'repo',
+  )
+  const local = analyze({
+    ...patch,
+    files: patch.files.filter((f) => f.path.startsWith('apps/')),
+  })
+  assert.equal(local.scope, 'apps')
+  assert.equal(local.feature, 'cli')
+  assert.equal(analyze({ ...patch, files: [] }).scope, 'repo')
+})
