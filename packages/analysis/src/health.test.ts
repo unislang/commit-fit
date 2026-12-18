@@ -40,6 +40,16 @@ test('preserves unknown evidence, measures maximum function delta and follows li
     ...delta,
     functions: ['A', 'B'].map((name) => ({ name, ...delta })),
   }
+  const initial = await evaluateHealth({
+    ...report,
+    commits: [{ ...c, baseline: { findings: [] } }],
+  })
+  expect(initial.find((check) => check.id === 'complexity-rise')?.status).toBe(
+    'unknown',
+  )
+  expect(initial.find((check) => check.id === 'high-priority')?.status).toBe(
+    'review',
+  )
   const checks = await evaluateHealth({
     ...report,
     commits: [c],

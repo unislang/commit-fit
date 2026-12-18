@@ -176,6 +176,7 @@ export function insights(report: Report, selected: Commit[] = report.commits) {
         .map((f) => f.rule),
     ),
     complexity: commits
+      .filter((c) => !c.baseline)
       .flatMap((c) =>
         c.files.flatMap((f) =>
           (f.complexity?.functions ?? [])

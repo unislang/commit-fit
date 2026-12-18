@@ -93,7 +93,7 @@ export function results(
    * @returns Opaque checkpoint key.
    */
   const commitKey = (id: string) =>
-    fingerprint(['analysis-v4', model, analysis, id])
+    fingerprint(['analysis-v5', model, analysis, id])
   return {
     reuse,
     /**

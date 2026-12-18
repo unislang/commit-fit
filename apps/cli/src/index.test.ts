@@ -423,7 +423,8 @@ test('streams a real 2,506-path monorepo import beyond the Git patch buffer and 
       (f) => f.rule === 'Dynamic execution' && f.detail.includes('zzz.ts'),
     ),
   )
-  assert.ok(c.findings.some((f) => f.rule === 'Loop nesting'))
+  assert.ok(c.baseline?.findings.some((f) => f.rule === 'Loop nesting'))
+  assert.ok(!c.findings.some((f) => f.rule === 'Loop nesting'))
   const summary = z
     .object({
       paths: z.number(),

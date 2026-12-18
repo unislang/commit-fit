@@ -33,7 +33,7 @@ export interface Period {
 function observation(c: Commit, measure: QualityMeasure) {
   switch (measure) {
     case 'Cyclomatic complexity':
-      return c.complexity?.delta
+      return c.baseline ? undefined : c.complexity?.delta
     case 'DIFF defect signals':
       return c.reviewed === 'rules'
         ? undefined

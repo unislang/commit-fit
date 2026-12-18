@@ -27,7 +27,7 @@ function complexity(report: Readonly<Report>) {
   const examples: { label: string; commit: string }[] = []
   for (const c of report.commits)
     for (const file of c.files) {
-      if (!file.complexity) continue
+      if (c.baseline || c.parents.length > 1 || !file.complexity) continue
       measured = true
       for (const fn of file.complexity.functions) {
         if (fn.delta <= peak) continue

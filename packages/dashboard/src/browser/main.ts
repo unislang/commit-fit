@@ -565,7 +565,11 @@ function render(data: Report) {
       rows.map((c) => [
         c.id,
         c.date.slice(0, 10),
-        c.complexity ? signed(c.complexity.delta) : 'Unmeasured',
+        c.baseline
+          ? 'Baseline'
+          : c.complexity
+            ? signed(c.complexity.delta)
+            : 'Unmeasured',
       ]),
     )
     const activity: Charts.EChartsOption = {
@@ -615,12 +619,12 @@ function render(data: Report) {
       'Code changes over time' +
       (authors.size === 1 ? ' · ' + String(rows[0]?.name) : '')
     diff.setOption(delta, true)
-    const measured = rows.filter((c) => c.complexity)
+    const measured = rows.filter((c) => c.complexity && !c.baseline)
     requiredElement('#complexity-summary').textContent =
       fmt(measured.length) +
       ' of ' +
       fmt(rows.length) +
-      ' measured · Above zero means more branches.'
+      ' compared · Excludes baselines. Above zero means more branches.'
     const trend: Charts.EChartsOption = {
       tooltip,
       aria: { enabled: true },
@@ -655,7 +659,7 @@ function render(data: Report) {
           name: 'Complexity change',
           barMaxWidth: 32,
           data: rows.map((c) =>
-            c.complexity
+            c.complexity && !c.baseline
               ? {
                   value: c.complexity.delta,
                   itemStyle: {

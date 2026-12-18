@@ -23,6 +23,9 @@ test('timeline follows committer dates with signed churn and plain text summary 
     () => new Map([['x.ts', { before: '', after: 'function a(){}' }]]),
   )
   expect(describe(c)).toContain('ΔCC 1')
+  expect(describe({ ...c, baseline: { findings: [] } })).toContain(
+    'Baseline CC 1',
+  )
   const { delta, table } = diffTimeline([
     c,
     { ...c, id: 'b', committedAt: '2024-12-01' },

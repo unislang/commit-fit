@@ -63,6 +63,8 @@ test('resumes completed work and rebuilds only reachable aggregate evidence', as
     analyzed: 1,
     requests: 1,
   })
+  expect(resumed.commits[0]?.baseline).toBeDefined()
+  expect(resumed.commits[1]?.baseline).toBeUndefined()
   expect(resumed.profiles[0]?.signals).toHaveLength(1)
   expect(generate).toHaveBeenCalledTimes(3)
   git('tag', '--no-sign', 'release')
@@ -109,6 +111,18 @@ test('resumes completed work and rebuilds only reachable aggregate evidence', as
   expect(rewritten.commits).toEqual(fresh.commits)
   expect(rewritten.projects).toEqual(fresh.projects)
   const offline = { provider: 'offline', settings, identity: 'local-test' }
+  const strict = await scanHistory(
+    cwd,
+    {
+      ...offline,
+      settings: {
+        ...settings,
+        analysis: { ...settings.analysis, rootPolicy: 'review' },
+      },
+    },
+    vi.fn(),
+  )
+  expect(strict.commits[0]?.baseline).toBeUndefined()
   const limited = await scanHistory(cwd, { ...offline, limit: 1 }, vi.fn())
   expect(limited.reuse).toMatchObject({ analyzed: 1, commits: 0 })
   const full = await scanHistory(cwd, offline, vi.fn())
@@ -136,6 +150,7 @@ test('resumes completed work and rebuilds only reachable aggregate evidence', as
     'shallow.git',
   )
   const shallow = await scanHistory(join(cwd, 'shallow.git'), offline, vi.fn())
+  expect(shallow.commits[0]?.baseline).toBeUndefined()
   expect(shallow.reuse).toMatchObject({ commits: 0, analyzed: 1 })
   const disabled = await scanHistory(
     cwd,

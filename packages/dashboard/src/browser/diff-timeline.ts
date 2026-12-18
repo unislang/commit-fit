@@ -29,7 +29,11 @@ export function describe(c: Commit | undefined) {
       fmt(c.added) +
       ' / −' +
       fmt(c.deleted) +
-      (c.complexity ? ' · ΔCC ' + fmt(c.complexity.delta) : ' · CC unmeasured'),
+      (c.complexity
+        ? c.baseline
+          ? ' · Baseline CC ' + fmt(c.complexity.after)
+          : ' · ΔCC ' + fmt(c.complexity.delta)
+        : ' · CC unmeasured'),
   ]
   return text
     .map((line) =>

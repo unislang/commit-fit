@@ -28,6 +28,7 @@ vi.mock('@commit-fit/git', () => ({
    */
   repository: () => ({
     head: 'merge',
+    shallow: vi.fn(() => false),
     /**
      * Represent a revision without automation files.
      * @returns Empty tree.

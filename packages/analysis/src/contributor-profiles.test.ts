@@ -3,7 +3,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { analyze } from '@commit-fit/analysis'
-import { compile } from '@commit-fit/analysis'
+import { compile, baseline } from '@commit-fit/analysis'
 
 /**
  * Build an analyzed history node.
@@ -26,6 +26,39 @@ function commit(id: string, parents: string[], message = '') {
   })
 }
 
+test('keeps root execution alerts and excludes structural inventory from contributor flags', () => {
+  const original = commit('root', [])
+  for (const rule of ['Large patch', 'Test gap', 'Dynamic execution'])
+    original.findings.push({ rule, severity: 'medium', detail: 'fixture' })
+  original.findings.push({
+    rule: 'Complexity increase',
+    severity: 'medium',
+    detail: 'growth',
+    location: {
+      path: 'a.ts',
+      symbol: 'run',
+      basis: 'measurement',
+      before: 0,
+      after: 10,
+    },
+  })
+  const root = baseline(original)
+  assert.deepEqual(
+    root.findings.map((f) => f.rule),
+    ['Dynamic execution'],
+  )
+  assert.deepEqual(
+    root.baseline?.findings.map((f) => f.rule),
+    ['Large patch', 'Test gap', 'Complexity increase'],
+  )
+  assert.deepEqual(compile([root]).profiles[0]?.patterns, {
+    'Dynamic execution': 1,
+  })
+  assert.equal(original.findings.length, 4)
+  assert.equal(baseline(root), root)
+  const limited = { ...original, parents: ['unseen'] }
+  assert.equal(baseline(limited), limited)
+})
 test('counts even rule names inherited from Object without modifying findings', () => {
   const source = commit('a', [])
   const findings = ['constructor', '__proto__', '__proto__'].map((rule) => ({

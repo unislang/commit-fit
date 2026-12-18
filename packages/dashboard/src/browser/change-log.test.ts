@@ -66,8 +66,18 @@ test('keeps open rows and focuses the first new summary without mixing evidence 
   )
   expect(document.activeElement?.textContent).toContain('update 1')
   expect(more.hidden).toBe(true)
-  draw(rows.slice(0, 1), true)
+  draw(
+    rows.slice(0, 1).map((c) => ({
+      ...c,
+      complexity: { before: 0, after: 53, delta: 53, measured: 1 },
+      baseline: { findings: [] },
+    })),
+    true,
+  )
   expect(log.querySelector('details')?.open).toBe(true)
+  log.querySelector('details')?.dispatchEvent(new Event('toggle'))
+  expect(log.textContent).toContain('Baseline CC 53')
+  expect(log.textContent).toContain('baseline 53')
   draw([], false)
   expect(log.textContent).toContain('No changes')
   expect(more.hidden).toBe(true)
