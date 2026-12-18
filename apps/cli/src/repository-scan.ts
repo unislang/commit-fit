@@ -101,6 +101,7 @@ export async function runScan(
     { store, policy },
   )
   const html = dashboard(report)
+  const result = insights(report)
   const insightData = JSON.stringify(
     {
       reuse: report.reuse,
@@ -109,7 +110,7 @@ export async function runScan(
       automation: report.automation,
       sbom: report.sbom,
       views: [...views, ...(report.reporting?.views ?? [])],
-      ...insights(report),
+      ...result,
     },
     null,
     2,
@@ -142,9 +143,11 @@ export async function runScan(
     )
   )
     process.exitCode = 2
-  for (const f of issues.slice(-10))
+  for (const f of result.review.queue.slice(0, 10))
     console.error(
-      clean([f.severity, f.id.slice(0, 9), f.rule, f.detail].join(' ')),
+      clean(
+        [f.priority, f.id.slice(0, 9), f.rule, f.detail, f.reason].join(' '),
+      ),
     )
   console.log(
     String(report.commits.length) +

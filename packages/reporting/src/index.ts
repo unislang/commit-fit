@@ -1,5 +1,7 @@
 /** @file Build role-specific insight data shared by exports and the interactive dashboard. */
 
+import { reviewHistory } from './review-history.js'
+export { reviewHistory, priorities, type ReviewItem } from './review-history.js'
 export * from './quality.js'
 export { selectionSummary, portfolioEntry } from './summary.js'
 import {
@@ -40,12 +42,6 @@ const row = (
  */
 const n = (value: number) => value.toLocaleString('en-US')
 const corrective = new Set(['fix', 'regression', 'defect', 'revert'])
-/**
- * Check whether a commit has a high-priority finding.
- * @param c - Analyzed commit.
- * @returns Whether any finding has high severity.
- */
-const priority = (c: Commit) => c.findings.some((f) => f.severity === 'high')
 
 /**
  * Count each commit once per distinct label and rank by volume.
@@ -91,13 +87,13 @@ export function insights(report: Report, selected: Commit[] = report.commits) {
   const ids = new Set(commits.map((c) => c.id))
   const { inventory, coupled, spread, skipped, hubs } = signals(commits, policy)
   const observed = inventory.filter((f) => f.peak !== null)
+  const review = reviewHistory(selected, policy.functionComplexity)
+  const ranks = new Map(
+    review.queue.map((entry, index) => [entry.id, index] as const).reverse(),
+  )
   const flagged = commits
     .filter((c) => c.findings.length)
-    .sort(
-      (a, b) =>
-        Number(priority(b)) - Number(priority(a)) ||
-        b.findings.length - a.findings.length,
-    )
+    .sort((a, b) => Number(ranks.get(a.id)) - Number(ranks.get(b.id)))
   const markers = (report.revisions ?? []).filter((t) =>
     selectedIds.has(t.commit),
   )
@@ -248,6 +244,7 @@ export function insights(report: Report, selected: Commit[] = report.commits) {
     ),
   }
   return {
+    review,
     head: report.head,
     generated: report.generated,
     policy,

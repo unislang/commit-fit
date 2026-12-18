@@ -1,6 +1,7 @@
 /** @file Present health outcomes and filterable dependency and automation evidence. */
 
 import type { Report, Check, Sbom, Automation } from '@commit-fit/domain'
+import { reviewQueue } from './review-queue.js'
 import { el } from './element.js'
 import { jump } from './personas.js'
 
@@ -354,6 +355,7 @@ export function showHealth(
       el(row, 'span', state[item.from] + ' → ' + state[item.to])
     }
   }
+  reviewQueue(root, report, open)
   screening(root, report.health ?? [], open)
   if (report.automation) automation(root, report.automation)
   if (report.sbom) dependencies(root, report.sbom)

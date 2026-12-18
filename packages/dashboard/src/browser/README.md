@@ -30,6 +30,7 @@ Explore repository history and portfolio evidence using linked filters, ECharts,
 - [portfolio-coverage.ts](portfolio-coverage.ts) Expose portfolio omissions, failures and previous successful reports.
 - [portfolio.ts](portfolio.ts) Render a sortable multi-repository overview with links to individual dashboards.
 - [quality-chart.ts](quality-chart.ts) Build ECharts series for time-based quality observations.
+- [review-queue.ts](review-queue.ts) Explain priorities, link recurring evidence to earlier revisions and compare function reductions with net file changes.
 - [scope.ts](scope.ts) Filter report history by date, revision and repository dimensions.
 - [time-inspector.ts](time-inspector.ts) Explain the selected calendar period with linked change details.
 - [trends.ts](trends.ts) Coordinate playback, calendar drill-down, quality charts and accessible time data.
