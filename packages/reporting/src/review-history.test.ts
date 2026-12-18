@@ -211,6 +211,39 @@ test('links only contiguous decreases on the tip branch, excluding removals, gap
     commit('m', ['a', 'b']),
   ])
     expect(reviewHistory([earlier, tip]).queue[1]?.priority).toBe('Elevated')
+  const introduced = change('start', 'root', 0, 23)
+  introduced.findings = [
+    {
+      ...growth,
+      location: {
+        path: 'a.ts',
+        basis: 'measurement',
+        symbol: 'run',
+        after: 23,
+      },
+    },
+  ]
+  const minor = change('tweak', 'start', 23, 24)
+  const reduced = change('extract', 'tweak', 24, 10)
+  const series = [introduced, minor, reduced]
+  expect(reviewHistory(series).queue[0]).toMatchObject({
+    priority: 'Elevated',
+    later: { id: 'extract', after: 10 },
+  })
+  expect(
+    reviewHistory([...series, change('simplify', 'extract', 10, 8)]).queue[0],
+  ).toMatchObject({ priority: 'Context', later: { id: 'simplify', after: 8 } })
+  expect(
+    reviewHistory([...series, change('rebound', 'extract', 10, 25)]).queue[0]
+      ?.later,
+  ).toBeUndefined()
+  expect(
+    reviewHistory([
+      introduced,
+      change('remove', 'start', 23, 0),
+      change('replace', 'remove', 0, 4),
+    ]).queue[0]?.later,
+  ).toBeUndefined()
   const gap = commit('gap', ['a'])
   gap.files = [
     {
