@@ -1,25 +1,91 @@
-name: Verify
-on: [push, pull_request]
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  checks:
+  verify:
+    name: Verify / ${{ matrix.os }} / Node ${{ matrix.node }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
         node: [22, 24]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-      - if: matrix.os == 'ubuntu-latest' && matrix.node == 24
+      - name: Build packages and CLI
+        run: pnpm build
+      - name: Check formatting
+        run: pnpm format:check
+      - name: Check TypeScript
+        run: pnpm typecheck
+      - name: Lint with zero warnings
+        run: pnpm lint
+      - name: Test, verify offline installation and enforce 95% coverage per file
+        run: pnpm coverage
+      - name: Save tested npm archive and checksum
+        if: github.event_name == 'push' && matrix.os == 'ubuntu-latest' && matrix.node == 24
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: commit-fit
+          path: |
+            dist/commit-fit-*.tgz
+            dist/commit-fit-*.tgz.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+  integration:
+    name: Browser, performance and mutation tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:playwright
+      - run: pnpm test:performance
+      - run: pnpm test:mutation
+
+  gate:
+    name: CI gate
+    needs: [verify, integration]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          VERIFY: ${{ needs.verify.result }}
+          INTEGRATION: ${{ needs.integration.result }}
         run: |
-          pnpm exec playwright install --with-deps chromium
-          pnpm test:playwright
-          pnpm --dir apps/cli pack
+          echo "Verification matrix = $VERIFY"
+          echo "Integration tests = $INTEGRATION"
+          test "$VERIFY" = success && test "$INTEGRATION" = success
