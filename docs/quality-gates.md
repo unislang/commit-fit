@@ -16,6 +16,20 @@ Use these checks to protect the integrity of comparisons, keep dependencies acyc
 
 The standard CI matrix runs `pnpm check` on Windows and Linux. Ubuntu with Node 24 also runs the performance, mutation and browser checks. The replay integration suite requires a running Docker engine with the fixture image `node:24` available locally. It runs separately.
 
+## Protecting main
+
+[CI](../.github/workflows/ci.yml) runs on pull requests to `main`, merge groups, manual dispatch and pushes to `main`. The **CI gate** job runs after the verification matrix and integration job. It fails unless both report success. When adding a new job, add it to the gate's dependencies and check its result. The Linux Node 24 job attaches the tested package and checksum to main builds. Distribute artifacts only from successful runs.
+
+The [main branch ruleset](../.github/rulesets/main.json) requires a pull request and a successful, up-to-date **CI gate** check from GitHub Actions. The repository must support private repository rulesets for GitHub to enforce it. Committing this file alone does not activate merge protection. An administrator can inspect existing rulesets and apply the definition once if absent.
+
+```sh
+gh api repos/unislang/commit-fit/rulesets
+gh api --method POST repos/unislang/commit-fit/rulesets --input .github/rulesets/main.json
+gh api repos/unislang/commit-fit/rules/branches/main
+```
+
+Confirm the active branch rules include both the required check and the pull request rule. For changes to an existing ruleset, update its ID with PUT instead of creating a duplicate.
+
 ## Expectations
 
 [Architecture checks](../scripts/architecture.test.ts) parse source imports, literal dynamic imports, barrel exports and literal require calls. The package dependency table governs type-only imports too. Runtime cycles, private cross-package paths, reverse dependencies on the dashboard application and imports from shared UI into features fail the build. Add any new package explicitly and keep its public exports narrow. Computed module names and runtime plugin loading need separate review.
