@@ -9,6 +9,17 @@ import { jump } from './personas.js'
  * @param main - Content to index.
  */
 export function pageNavigation(header: HTMLElement, main: HTMLElement) {
+  // Keep the keyboard user's place when a responsive header or content grid reflows.
+  window.addEventListener('resize', () => {
+    const focused = document.activeElement
+    if (
+      focused instanceof HTMLElement &&
+      focused !== main &&
+      main.contains(focused) &&
+      focused.matches(':focus-visible')
+    )
+      focused.scrollIntoView({ block: 'start', inline: 'nearest' })
+  })
   const trigger = el(header, 'button', 'On this page', 'section-trigger')
   const panel = el(header, 'div', undefined, 'section-menu')
   panel.id = 'sections'
