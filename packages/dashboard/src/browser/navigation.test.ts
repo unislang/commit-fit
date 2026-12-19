@@ -22,5 +22,19 @@ test('builds section jumps from the active page and focuses the selected destina
   choices[1]?.click()
   expect(document.activeElement).toBe(main.querySelector('h2'))
   choices[2]?.click()
-  expect(document.activeElement).toBe(main.querySelector('summary'))
+  const summary = main.querySelector('summary')
+  expect(document.activeElement).toBe(summary)
+  const reveal = vi.fn()
+  if (!summary) throw Error()
+  summary.scrollIntoView = reveal
+  summary.matches = vi.fn().mockReturnValueOnce(true).mockReturnValue(false)
+  window.dispatchEvent(new Event('resize'))
+  expect(reveal).toHaveBeenCalledWith({ block: 'start', inline: 'nearest' })
+  window.dispatchEvent(new Event('resize'))
+  expect(reveal).toHaveBeenCalledTimes(1)
+  main.tabIndex = -1
+  main.scrollIntoView = reveal
+  main.focus()
+  window.dispatchEvent(new Event('resize'))
+  expect(reveal).toHaveBeenCalledTimes(1)
 })

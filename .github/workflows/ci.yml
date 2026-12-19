@@ -41,6 +41,8 @@ jobs:
       - name: Check TypeScript
         run: pnpm typecheck
       - name: Lint with zero warnings
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm lint
       - name: Test, verify offline installation and enforce 95% coverage per file
         run: pnpm coverage

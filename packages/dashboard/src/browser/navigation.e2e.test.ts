@@ -69,13 +69,30 @@ test('audits each persona, expanded contributor and inventory with axe', async (
   assert.equal(new Set(positions).size, 1)
   await audit(page)
   await page.setViewportSize({ width: 320, height: 860 })
-  await page.waitForFunction(() => document.body.scrollWidth <= innerWidth)
+  await page.waitForFunction(() => {
+    const target = document.activeElement?.getBoundingClientRect()
+    const header = document.querySelector('header')?.getBoundingClientRect()
+    return (
+      document.body.scrollWidth <= innerWidth &&
+      target &&
+      header &&
+      target.top >= header.bottom &&
+      target.bottom <= innerHeight
+    )
+  })
   assert.ok(
     await page
       .locator('#people caption')
       .first()
       .evaluate((c) => c.getBoundingClientRect().height < 55),
   )
+  await audit(page)
+  const mapAction = page.locator('.map-actions button').last()
+  await page
+    .locator('.map-actions')
+    .evaluate((area) => area.scrollIntoView({ block: 'start' }))
+  await mapAction.focus()
+  await expect(mapAction).toBeInViewport({ ratio: 1 })
   await audit(page)
   await page.setViewportSize({ width: 1320, height: 1080 })
   for (let i = 1; i <= 6; i++) {
