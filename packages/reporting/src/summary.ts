@@ -1,5 +1,6 @@
 /** @file Project commit selections and repository reports into privacy-limited dashboard summaries. */
 
+import { locatedPaths } from './file-scope.js'
 import type {
   Commit,
   GithubRepository,
@@ -11,11 +12,13 @@ import type {
  * Compute summary counters, monthly activity and hotspot groups without changing source order.
  * @param rows - Commits remaining after all filters.
  * @param labels - Function projecting a commit onto the active grouping dimension.
+ * @param byPath - Count direct evidence for file-derived dimensions only.
  * @returns Selection totals and independent group counts with each commit counted once per label.
  */
 export function selectionSummary(
   rows: readonly Commit[],
   labels: (commit: Commit) => readonly string[],
+  byPath = false,
 ) {
   type Counts = { total: number; flags: number }
   const months = new Map<string, Counts>(),
@@ -46,9 +49,27 @@ export function selectionSummary(
     const flags = Number(commit.findings.length > 0)
     flagged += flags
     count(months, commit.date.slice(0, 7), flags)
-    for (const name of new Set(labels(commit))) count(groups, name, flags)
+    const all = new Set(labels(commit))
+    const direct = byPath ? affectedLabels(commit, labels) : all
+    for (const name of all) count(groups, name, direct.has(name) ? flags : 0)
   }
   return { authors, files: files.size, added, deleted, flagged, months, groups }
+}
+
+/**
+ * Reuse the grouping function on just the files named in findings.
+ * @param commit - Original measured revision.
+ * @param labels - File-based dimension projection.
+ * @returns Distinct affected labels.
+ */
+function affectedLabels(
+  commit: Commit,
+  labels: (commit: Commit) => readonly string[],
+) {
+  const paths = locatedPaths(commit)
+  return new Set(
+    labels({ ...commit, files: commit.files.filter((f) => paths.has(f.path)) }),
+  )
 }
 
 /**

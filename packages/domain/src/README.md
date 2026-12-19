@@ -6,6 +6,8 @@ Centralize configuration, report shapes, grouping and search semantics.
 
 ## Structure
 
+- [paired.ts](paired.ts) Reconstruct adjacent baseline and candidate rounds with identical measured path sets. Missing observations never count as savings.
+
 - [activity.ts](activity.ts) Measure repository recency against a fixed report generation time.
 - [automation.ts](automation.ts) Describe tracked automation paths and optional secret freshness comparisons.
 - [discovery.ts](discovery.ts) Validate host-bound GitHub inventories and repository identity fields.

@@ -69,6 +69,25 @@ export function bucket(n: number, bounds: readonly number[]) {
   return start.toLocaleString('en-US') + '+'
 }
 /**
+ * Read whole-commit labels independently of path availability.
+ * @param c - Source revision.
+ * @param k - Requested dimension.
+ * @returns Labels for the selected metadata field.
+ * @throws For an unknown dimension.
+ */
+function metadataKeys(c: Commit, k: string): string[] {
+  if (k === 'Commit') return [c.id]
+  if (k === 'Month') return [c.date.slice(0, 7)]
+  if (k === 'Feature') return [c.feature]
+  if (k === 'Type') return [c.type]
+  if (k === 'Tag') return [...(c.tags ?? [])]
+  if (k === 'Manager') return [...(c.managers ?? [])]
+  if (k === 'Tool') return [...(c.tools ?? [])]
+  if (k === 'Library') return [...(c.libraries ?? [])]
+  if (k === 'Author') return [c.author]
+  throw Error('Unknown dimension')
+}
+/**
  * Expand a commit into distinct grouping labels for a selected dimension.
  * @param c - Commit to project.
  * @param k - Requested dimension.
@@ -81,24 +100,19 @@ export const keys = (
   k: string,
   ranges = defaults.ranges,
 ): string[] => {
-  if (k === 'Commit') return [c.id]
-  if (k === 'Files') return [bucket(c.files.length, ranges.files)]
-  if (k === 'Lines') return [bucket(c.added + c.deleted, ranges.lines)]
+  if (k === 'Files' || k === 'Lines') {
+    if (c.diffUnavailable) return []
+    return k === 'Files'
+      ? [bucket(c.files.length, ranges.files)]
+      : [bucket(c.added + c.deleted, ranges.lines)]
+  }
   if (k === 'Folder') return c.files.map((f) => f.folder)
   if (k === 'File') return c.files.map((f) => f.path)
   if (k === 'Area') return c.files.map((f) => f.area)
-  if (k === 'Month') return [c.date.slice(0, 7)]
-  if (k === 'Feature') return [c.feature]
-  if (k === 'Type') return [c.type]
-  if (k === 'Tag') return [...(c.tags ?? [])]
   if (k === 'Project') return [...new Set(c.files.map((f) => f.project ?? '.'))]
   if (k === 'Language')
     return [
       ...new Set(c.files.flatMap((f) => (f.language ? [f.language] : []))),
     ]
-  if (k === 'Manager') return [...(c.managers ?? [])]
-  if (k === 'Tool') return [...(c.tools ?? [])]
-  if (k === 'Library') return [...(c.libraries ?? [])]
-  if (k === 'Author') return [c.author]
-  throw Error('Unknown dimension')
+  return metadataKeys(c, k)
 }

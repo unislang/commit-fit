@@ -110,3 +110,13 @@ test('preserves the measured balance when zooming across calendar boundaries', (
     3,
   )
 })
+test('excludes missing boundary diffs from rate denominators', () => {
+  expect(
+    qualitySeries(
+      [{ ...change('2026-01-01'), diffUnavailable: 'shallow' }],
+      'Review findings',
+      3,
+      7,
+    ),
+  ).toEqual([])
+})

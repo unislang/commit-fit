@@ -190,6 +190,9 @@ for (let i = 0; i < 84; i++) {
     c.summary =
       'Match pending orders against each payment retry before validation.'
   }
+  // Include reductions on both sides of the configured complexity threshold.
+  const reduction = i === 1 || i === 7
+  const finalDecisions = i === 7 ? 11 : i % 9
   const measured = measureComplexity(
     c,
     (paths) =>
@@ -198,13 +201,17 @@ for (let i = 0; i < 84; i++) {
           path,
           {
             before: code(
-              index === 0 && i < 79 && (i % 19 < 4 || i % 16 === 0) ? 6 : 2,
+              index === 0 && reduction
+                ? 17
+                : index === 0 && i < 79 && (i % 19 < 4 || i % 16 === 0)
+                  ? 6
+                  : 2,
             ),
             after:
               i === 80
                 ? '\n'.repeat(82) +
                   'function validate(orders,retries){for(const order of orders){\nfor(const retry of retries){if(order.id===retry.id)check(order)}}}'
-                : code(index === 0 ? i % 9 : 2),
+                : code(index === 0 ? finalDecisions : 2),
           },
         ]),
       ),
@@ -215,6 +222,7 @@ for (let i = 0; i < 84; i++) {
 }
 const target = required(commits[80])
 const trial = {
+  measuredPaths: ['retry.ts'],
   acceptance: 1 as const,
   referenceMatch: 1,
   tools: { edit: 1 },
@@ -285,25 +293,38 @@ const report: Report = {
           id: 'Retry matching',
           commits: [target.id],
           oracle: 'docker',
-          trials: [
-            { ...trial, variant: 'baseline' },
+          trials: Array.from({ length: 5 }, (_, round) => [
             {
               ...trial,
-              variant: 'candidate',
+              variant: 'baseline' as const,
+              acceptance: round === 4 ? (0 as const) : (1 as const),
+              failures: round === 4 ? ['Retry budget exceeded'] : [],
+            },
+            {
+              ...trial,
+              variant: 'candidate' as const,
               tokens: 2400,
               complexity: 3,
               modelCalls: 4,
-              toolCalls: 6,
+              toolCalls: 13,
               elapsedMs: 60000,
             },
-          ],
+          ]).flat(),
           summary: [
             {
               metric: 'tokens',
               medianSaved: 800,
               medianPercent: 25,
-              pairs: 1,
-              wins: 1,
+              pairs: 4,
+              wins: 4,
+              losses: 0,
+            },
+            {
+              metric: 'complexity',
+              medianSaved: 1,
+              medianPercent: 25,
+              pairs: 4,
+              wins: 4,
               losses: 0,
             },
           ],

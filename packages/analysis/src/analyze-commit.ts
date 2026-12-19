@@ -395,13 +395,17 @@ function needsTestReview(commit: Commit, matches: Matches, policy: Policy) {
   )
 }
 
+type PatchEvidence = {
+  readonly scanned: Scanned
+  readonly load?: ReadSources | undefined
+}
+
 /**
  * Collect change-level signals without mutating the source commit.
  * @param c - Normalized change and volume measurements.
  * @param matches - Compiled path matcher.
  * @param policy - Enabled checks and thresholds.
- * @param scanned - Evidence from the diff.
- * @param load - Optional post-image reader for syntax checks.
+ * @param evidence - Diff evidence and optional post-image reader for syntax checks.
  * @param ai - Optional model findings.
  * @returns Findings in rule order.
  */
@@ -409,8 +413,7 @@ function changeFindings(
   c: Commit,
   matches: Matches,
   policy: Policy,
-  scanned: Scanned,
-  load: ReadSources | undefined,
+  evidence: PatchEvidence,
   ai?: Review | null,
 ) {
   const findings: Commit['findings'] = []
@@ -440,10 +443,10 @@ function changeFindings(
       )
     for (const signal of patchSignals(
       c.files,
-      scanned.candidates,
+      evidence.scanned.candidates,
       policy,
       matches,
-      load,
+      evidence.load,
     ))
       findings.push(signal)
     if (['regression', 'defect'].includes(c.type))
@@ -464,8 +467,7 @@ function changeFindings(
  * @param ai - Validated model response when available.
  * @param policy - Analysis rules.
  * @param maxDiffChars - Review truncation threshold.
- * @param scanned - Optional precomputed patch ranges.
- * @param load - Optional batched reader for complete source evidence.
+ * @param evidence - Optional precomputed ranges with a batched source reader for syntax checks.
  * @returns A normalized commit with title, classification, findings and ranges.
  * @throws If the patch and file statistics disagree.
  */
@@ -474,8 +476,7 @@ export function analyze(
   ai?: Review | null,
   policy = defaults.analysis,
   maxDiffChars = inferenceDefaults.maxDiffChars,
-  scanned?: Scanned,
-  load?: ReadSources,
+  evidence: Partial<PatchEvidence> = {},
 ): Commit {
   const { message, diff, files: raw, ...metadata } = input
   const matches = matchRules()
@@ -494,6 +495,7 @@ export function analyze(
     findings: [],
     reviewed: ai ? (diff.length > maxDiffChars ? 'partial' : 'full') : 'rules',
   }
+  let scanned = evidence.scanned
   if (!scanned) {
     const reader = patchReader(raw, 0)
     for (const line of diff.split('\n')) reader.accept(line)
@@ -507,7 +509,13 @@ export function analyze(
     target.ranges = file.ranges.map((range) => ({ ...range }))
   }
   c.summary = ai?.summary || summarize(c, scanned.symbols)
-  c.findings = changeFindings(c, matches, policy, scanned, load, ai)
+  c.findings = changeFindings(
+    c,
+    matches,
+    policy,
+    { scanned, load: evidence.load },
+    ai,
+  )
   c.links = Array.from(
     message.matchAll(
       /^(This reverts commit|Fixes:|Reverts:)\s+([a-f0-9]{7,64})\b/gim,

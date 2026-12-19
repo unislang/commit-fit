@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** @file Verify lazy detail creation, evidence association, focus and append-only pagination. */
+/** @file Verify lazy detail creation, evidence association, focus and bounded pagination. */
 
 import { test, expect, vi } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
@@ -81,4 +81,93 @@ test('keeps open rows and focuses the first new summary without mixing evidence 
   draw([], false)
   expect(log.textContent).toContain('No changes')
   expect(more.hidden).toBe(true)
+})
+
+test('moves in both directions through 10,003 commits with two live pages at most', () => {
+  const log = document.createElement('div')
+  const more = document.createElement('button')
+  document.body.replaceChildren(log, more)
+  const draw = changeLog(log, more, [], String)
+  const base = analyze({
+    id: '0',
+    parents: [],
+    name: '',
+    email: '',
+    date: '',
+    subject: '',
+    message: '',
+    diff: '',
+    files: [],
+  })
+  const rows = Object.freeze(
+    Array.from({ length: 10003 }, (_, i) => ({ ...base, id: String(i) })),
+  )
+  draw(rows, false)
+  const buttons = log.previousElementSibling?.querySelectorAll('button')
+  if (!buttons) throw Error('Missing controls')
+  const [newest, newer, older, oldest] = buttons
+  /**
+   * Read only the visible commit IDs.
+   * @returns Newest-first IDs as numbers.
+   */
+  const ids = () =>
+    Array.from(log.querySelectorAll('summary b .mono'), (node) =>
+      Number(node.textContent),
+    )
+  for (let i = 1; i <= 4; i++) {
+    more.click()
+    expect(ids()).toEqual(
+      Array.from({ length: 100 }, (_, j) => 10002 - (i - 1) * 50 - j),
+    )
+  }
+  newer?.click()
+  expect(ids()[0]).toBe(9902)
+  expect(ids().at(-1)).toBe(9803)
+  newest?.click()
+  expect(ids()).toHaveLength(50)
+  oldest?.click()
+  expect(ids()).toEqual([2, 1, 0])
+  expect(more.hidden).toBe(true)
+  newer?.click()
+  expect(ids()).toHaveLength(53)
+  newer?.click()
+  expect(ids()).toHaveLength(100)
+  expect(ids()[0]).toBe(102)
+  older?.click()
+  expect(ids().at(-1)).toBe(0)
+  expect(ids()).toHaveLength(53)
+  const jump = log.previousElementSibling?.querySelector('input')
+  if (!jump) throw Error()
+  jump.value = '101'
+  jump.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+  expect(ids()).toHaveLength(50)
+  expect(ids()[0]).toBe(5002)
+  expect(document.activeElement).toBe(log.querySelector('summary'))
+  draw(rows.slice(0, 5), false)
+  expect(ids()).toEqual([4, 3, 2, 1, 0])
+  expect(log.previousElementSibling?.hasAttribute('hidden')).toBe(true)
+  draw.dispose()
+  expect(log.previousElementSibling).toBeNull()
+  expect(log.childElementCount).toBe(0)
+  expect(more.onclick).toBeNull()
+})
+test('renders shallow boundaries as unavailable rather than zero changed lines', () => {
+  const log = document.createElement('div')
+  const draw = changeLog(log, document.createElement('button'), [], String)
+  const c = analyze({
+    id: 'tip',
+    date: 'now',
+    parents: ['missing'],
+    name: 'A',
+    subject: 'tip',
+    message: '',
+    email: '',
+    files: [],
+    diff: '',
+    diffUnavailable: 'shallow',
+  })
+  draw([c], true)
+  log.querySelector('details')?.dispatchEvent(new Event('toggle'))
+  expect(log.textContent).toContain('Diff unavailable')
+  expect(log.textContent).not.toContain('0 files')
 })

@@ -10,8 +10,8 @@ Assemble an executable ESM entry point and copy the standalone dashboard templat
 
 ## Expectations
 
-Build workspace dependencies before the CLI. Keep declared dependencies external to the bundle and place the template beside the entry point.
+Build workspace dependencies before the CLI. The offline commands and dashboard include their dependencies. Bundle only the named entry points and keep AI providers and Mastra external. A release manifest in `dist/package` at the workspace root lists the emitted files. Check the actual archive using the [isolated install test](../../../scripts/distribution.test.ts).
 
 ## Example
 
-Run `pnpm --dir apps/cli build` after a workspace build. Verify `node apps/cli/dist/index.js --help` from the root.
+Run `pnpm package:cli` at the workspace root and inspect the versioned archive and SHA-256 file in `dist/`.

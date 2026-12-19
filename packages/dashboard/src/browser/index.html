@@ -113,6 +113,7 @@
             <b class="negative">Deletions below</b> · Choose an author above or
             open a bar to inspect its diff.</small
           >
+          <div id="diff-pages"></div>
           <div id="diff" class="plot"></div>
           <div class="table" id="diff-data" hidden></div>
         </article>
@@ -169,6 +170,7 @@
               </button>
             </div>
             <small id="complexity-summary"></small>
+            <div id="complexity-pages"></div>
             <div class="plot" id="complexity"></div>
             <div class="table" id="complexity-data" hidden></div>
           </article>
@@ -188,6 +190,7 @@
             <small id="chart-summary"
               >All commits on the left, flagged commits on the right.</small
             >
+            <div id="chart-pages"></div>
             <div class="plot" id="chart"></div>
             <div class="table" id="chart-data" hidden></div>
           </article>
@@ -197,8 +200,9 @@
             <div>
               <h2>Hotspots</h2>
               <small
-                >Ranked by flagged commits. Filter a row to inspect its
-                changes.</small
+                >For files, folders, areas, projects and languages, only
+                findings on a matching path count. Other groups count flagged
+                commits.</small
               >
             </div>
             <label class="inline"
@@ -257,10 +261,26 @@
             >
           </div>
           <div id="log"></div>
-          <button id="more">Load more</button>
+          <button id="more">Show older commits</button>
         </article>
       </section>
     </main>
+    <footer class="wrap license-footer">
+      <details>
+        <summary>
+          Commit Fit · Copyright © 2026 Robert Lindley · License and credits
+        </summary>
+        <p>
+          Personal, noncommercial use only. Corporate and enterprise use
+          requires a separate written license.
+        </p>
+        <pre>__LICENSE_TEXT__</pre>
+        <details>
+          <summary>Third-party software notices</summary>
+          <pre>__VENDOR_NOTICES__</pre>
+        </details>
+      </details>
+    </footer>
     <script type="application/json" id="report">
       __REPORT_JSON__
     </script>

@@ -39,9 +39,11 @@ The minimum configuration is `{"cache":{"directory":"../private-state"}}`. The d
 
 Each run enumerates the current reachable history first. Only completed measurements with the same repository identity, commit ID, first-parent inclusion, Git settings, analysis policy and review profile qualify. The scanner checks the sample boundary when a moving limit changes the oldest selected commit. Shallow clones skip commit checkpoints. Tags, current project inventory, automation, activity, contributor signals, linked changes and health are reconstructed for the current report. A force-push can remove changes from the report even while their cached entries remain on disk.
 
+On checkpoint hits the scanner asks Git to resolve author names and emails against the current mailmap in batches of up to 256 revisions. This refreshes contributor identity and linked follow-ups in working trees and bare clones without re-reviewing unchanged patches. A `.mailmap` edit alone needs no cache revision change.
+
 For a [configured model](github-and-local-review.md), `reviews: true` is required to store either the review or a measurement containing it. A changed analysis policy can reuse the review independently when the repository, reviewer version, model settings, subject and bounded patch still match. Invalid entries are treated as misses. Failed generations are never stored. Separate concurrent scans can start the same review before either has saved it. PR replay measurements always run independently of this cache.
 
-Bump `revision` after changing model weights under the same ID, server-side instructions, Git attributes, local mailmaps or other inputs the CLI cannot see. A new revision also starts a fresh health comparison when caching is enabled. Keep independent security contexts in separate private directories. Review keys use the credential variable name, never the resolved credential. The cache does not deliberately record raw prompts. Generated summaries and findings can still reveal source content.
+Bump `revision` after changing model weights under the same ID, server-side instructions, Git attributes or other inputs the CLI cannot see. A new revision also starts a fresh health comparison when caching is enabled. Keep independent security contexts in separate private directories. Review keys use the credential variable name, never the resolved credential. The cache does not deliberately record raw prompts. Generated summaries and findings can still reveal source content.
 
 ### Remote refresh and scheduling
 

@@ -1,0 +1,215 @@
+/** @file Verify reconstruction of alternating rounds, unavailable measurements and paired invariants. */
+import fc from 'fast-check'
+import { test, expect } from 'vitest'
+import { compare, matchedRounds, verifyPairs } from './paired.js'
+const trial = {
+  variant: 'baseline' as const,
+  acceptance: 1 as const,
+  complexity: 4,
+  measuredPaths: ['a', 'b'],
+  tokens: 100,
+  elapsedMs: 100,
+  modelCalls: 1,
+  toolCalls: 1,
+  tools: {},
+  failures: [],
+  referenceMatch: 1,
+}
+const candidate = {
+  ...trial,
+  variant: 'candidate' as const,
+  complexity: 12,
+  measuredPaths: ['b', 'a'],
+}
+const task = {
+  id: 'task',
+  oracle: 'docker' as const,
+  commits: ['a'],
+  trials: [trial, candidate, candidate, trial],
+  summary: [
+    {
+      metric: 'complexity',
+      medianSaved: 8,
+      medianPercent: 200,
+      pairs: 2,
+      wins: 2,
+      losses: 0,
+    },
+  ],
+}
+test('rebuilds alternating pairs and rejects conflicting summaries', () => {
+  const result = verifyPairs(task)
+  expect(result.discrepancies).toEqual(['complexity'])
+  expect(result.summary.at(-1)).toMatchObject({
+    medianSaved: -8,
+    medianPercent: -200,
+    losses: 2,
+    pairs: 2,
+  })
+  expect(
+    verifyPairs({ ...task, summary: result.summary }).discrepancies,
+  ).toEqual([])
+  expect(
+    verifyPairs({
+      ...task,
+      summary: [
+        {
+          ...{
+            medianSaved: null,
+            medianPercent: null,
+            pairs: 0,
+            wins: 0,
+            losses: 0,
+          },
+          metric: 'garbage',
+        },
+      ],
+    }).discrepancies,
+  ).toEqual(['garbage'])
+  expect(matchedRounds([trial])).toBe(false)
+  expect(matchedRounds([trial, trial])).toBe(false)
+  expect(
+    verifyPairs({ ...task, trials: [trial] }).summary.every(
+      (m) => m.pairs === 0,
+    ),
+  ).toBe(true)
+})
+test('compares only nonempty identical measured sets and skips failed or partial costs', () => {
+  for (const measuredPaths of [undefined, [], ['a'], ['b', 'b'], ['a', 'z']]) {
+    const record = { ...trial, measuredPaths }
+    expect(compare(record, candidate).reductions.at(-1)?.saved).toBeNull()
+    expect(
+      compare(trial, { ...candidate, measuredPaths }).reductions.at(-1)?.saved,
+    ).toBeNull()
+  }
+  expect(
+    compare({ ...trial, tokens: 0 }, candidate).reductions[0]?.percent,
+  ).toBeNull()
+  expect(
+    compare(trial, { ...candidate, acceptance: 0 }).reductions.every(
+      (r) => r.saved === null,
+    ),
+  ).toBe(true)
+})
+test('swapping accepted rounds reverses savings and preserves comparability', () => {
+  for (let i = 1; i <= 90; i++) {
+    const a = { ...trial, tokens: i, inputTokens: i, outputTokens: 0 }
+    const b = {
+      ...candidate,
+      tokens: 91 - i,
+      inputTokens: 0,
+      outputTokens: 91 - i,
+    }
+    const forward = compare(a, b).reductions
+    const reverse = compare(b, a).reductions
+    for (const [index, value] of forward.entries())
+      expect(Number(value.saved) + Number(reverse[index]?.saved)).toBe(0)
+  }
+})
+test('partial observations never turn into costs, even with both paths missing', () => {
+  const a = { ...trial, inputTokens: 50, outputTokens: 50 }
+  for (const key of ['inputTokens', 'outputTokens'] as const) {
+    expect(
+      compare({ ...a, [key]: undefined }, a).reductions.find(
+        (row) => row.metric === key,
+      )?.saved,
+    ).toBeNull()
+    expect(
+      compare(a, { ...a, [key]: undefined }).reductions.find(
+        (row) => row.metric === key,
+      )?.saved,
+    ).toBeNull()
+  }
+  for (const empty of [[], undefined]) {
+    const unmeasured = { ...a, measuredPaths: empty }
+    const values = compare(unmeasured, unmeasured).reductions
+    expect(values.at(-1)?.saved).toBeNull()
+    expect(values[0]?.saved).toBe(0)
+  }
+  for (const [left, right] of [
+    [{ ...a, tokens: null }, a],
+    [a, { ...a, tokens: null }],
+  ] as const) {
+    const partial = compare(left, right).reductions
+    expect(
+      partial.slice(0, 3).every((r) => r.saved === null && r.percent === null),
+    ).toBe(true)
+    expect(partial.at(-1)?.saved).toBe(0)
+  }
+  expect(
+    compare({ ...a, acceptance: 0 }, a).reductions.every(
+      (row) => row.saved === null,
+    ),
+  ).toBe(true)
+  expect(
+    verifyPairs({ ...task, trials: [trial, trial] }).summary.every(
+      (r) => r.pairs === 0,
+    ),
+  ).toBe(true)
+})
+test('counts ties separately and takes medians independently of input order and missing percent denominators', () => {
+  const trials = [5, 20, -8, 0, 42].flatMap((amount) => [
+    trial,
+    { ...candidate, tokens: 100 - amount },
+  ])
+  const first = verifyPairs({ ...task, trials }).summary[0]
+  expect(first).toMatchObject({
+    pairs: 5,
+    wins: 3,
+    losses: 1,
+    medianSaved: 5,
+    medianPercent: 5,
+  })
+  const next = verifyPairs({
+    ...task,
+    trials: [...trials, { ...trial, tokens: 0 }, candidate],
+  }).summary[0]
+  expect(next).toMatchObject({
+    pairs: 6,
+    wins: 3,
+    losses: 2,
+    medianSaved: 2.5,
+    medianPercent: 5,
+  })
+})
+test('successful comparable rounds alone determine complexity regardless of execution order', () => {
+  fc.assert(
+    fc.property(
+      fc.array(
+        fc.tuple(
+          fc.boolean(),
+          fc.boolean(),
+          fc.boolean(),
+          fc.nat(1000),
+          fc.nat(1000),
+        ),
+        { minLength: 1, maxLength: 15 },
+      ),
+      (rounds) => {
+        const trials = rounds.flatMap(([reversed, passes, same, a, b]) => {
+          const left = { ...trial, complexity: a }
+          const right = {
+            ...candidate,
+            acceptance: passes ? (1 as const) : (0 as const),
+            measuredPaths: same ? ['b', 'a'] : ['c', 'a'],
+            complexity: b,
+          }
+          return reversed ? [right, left] : [left, right]
+        })
+        const result = verifyPairs({ ...task, trials, summary: [] })
+        const changes = rounds
+          .filter(([, passes, same]) => passes && same)
+          .map(([, , , a, b]) => a - b)
+        const expected = {
+          pairs: changes.length,
+          wins: changes.filter((n) => n > 0).length,
+          losses: changes.filter((n) => n < 0).length,
+        }
+        expect(
+          result.summary.find((m) => m.metric === 'complexity'),
+        ).toMatchObject(expected)
+      },
+    ),
+    { seed: 273, numRuns: 40 },
+  )
+})

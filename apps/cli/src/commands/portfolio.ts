@@ -206,14 +206,11 @@ export function registerPortfolio(cli: Command) {
       const targets = inventory
         ? inventory.repositories.map((entry) => ({ name: entry.name, entry }))
         : (names.length ? names : config.repositories).map((name) => ({ name }))
-      await publishPortfolio(
-        paths(cli),
-        targets,
-        options,
-        selected,
+      await publishPortfolio(paths(cli), targets, options, {
+        connection: selected,
         inventory,
-        client,
-      )
+        remote: client,
+      })
     },
   )
 }

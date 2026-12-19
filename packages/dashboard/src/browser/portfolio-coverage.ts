@@ -1,6 +1,7 @@
 /** @file Expose portfolio omissions, failures and previous successful reports. */
 
 import type { Portfolio } from '@commit-fit/domain'
+import { pages } from './pagination.js'
 import { el } from './element.js'
 
 const stages = {
@@ -67,18 +68,24 @@ export function portfolioCoverage(root: HTMLElement, portfolio: Portfolio) {
     )
     if (portfolio.inventoryDate)
       el(panel, 'small', 'Inventory · ' + portfolio.inventoryDate)
-    for (const gap of gaps.filter((g) => !owner || owner === g))
-      el(
-        panel,
-        'p',
-        'Inventory unavailable for ' + gap + '. Verify organization access.',
-        'warn',
-      )
+    pages(
+      panel,
+      gaps.filter((g) => !owner || owner === g),
+      'organizations',
+      (node, gap) => {
+        el(
+          node,
+          'p',
+          'Inventory unavailable for ' + gap + '. Verify organization access.',
+          'warn',
+        )
+      },
+    )
     if (!missing.length && !excluded.length) return
     const details = el(panel, 'details')
     el(details, 'summary', 'Review coverage gaps')
-    for (const item of missing) {
-      const row = el(details, 'div', undefined, 'row')
+    pages(details, missing, 'unavailable scans', (node, item) => {
+      const row = el(node, 'div', undefined, 'row')
       el(row, 'b', item.owner + '/' + item.name)
       el(row, 'span', stages[item.stage])
       if (item.previous) {
@@ -89,9 +96,10 @@ export function portfolioCoverage(root: HTMLElement, portfolio: Portfolio) {
         )
         link.href = 'repositories/' + item.previous.key + '/index.html#health'
       }
-    }
-    for (const item of excluded)
-      el(details, 'p', item.owner + '/' + item.name + ' · ' + item.reason)
+    })
+    pages(details, excluded, 'skipped scans', (node, item) => {
+      el(node, 'p', item.owner + '/' + item.name + ' · ' + item.reason)
+    })
   }
   return { owners, render }
 }

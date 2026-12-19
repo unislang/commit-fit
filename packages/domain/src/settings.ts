@@ -92,6 +92,8 @@ export const analysisSchema = z.strictObject({
       batchFiles: positive.max(1000).default(32),
       warnIncrease: positive.default(5),
       longMethodLines: positive.default(50),
+      maxParameters: z.int().nonnegative().default(5),
+      documentation: z.enum(['off', 'exports', 'named']).default('exports'),
       switchCases: positive.default(5),
       nestedConditions: positive.default(3),
       maxBytes: positive.default(1000000),

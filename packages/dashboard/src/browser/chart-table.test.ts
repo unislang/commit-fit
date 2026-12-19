@@ -9,9 +9,7 @@ test('chart data is available and actionable without a pointer', () => {
     plot = document.createElement('div')
   const select = vi.fn()
   const load = chartTable(
-    toggle,
-    area,
-    plot,
+    { toggle, tableArea: area, plot },
     'Files',
     ['Range', 'Commits'],
     select,

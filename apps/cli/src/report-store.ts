@@ -32,7 +32,7 @@ export function saveBundle(
   let recovery = false
   try {
     const pending = Object.entries(files).map(([file, body]) => {
-      if (!/^[a-z][a-z0-9.-]*\.(json|html)$/.test(file))
+      if (!/^[a-z][a-z0-9.-]*\.(json|html|csv)$/.test(file))
         throw Error('Invalid report filename')
       const destination = join(out, file)
       const old = lstatSync(destination, { throwIfNoEntry: false })

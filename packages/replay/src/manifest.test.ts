@@ -1,12 +1,23 @@
 /** @file Test manifest validation against local Git history. */
 
 import { test, expect } from 'vitest'
-import { manifestSchema, prepare } from './manifest.js'
+import { manifestSchema, prepare, mappedRevisions } from './manifest.js'
 import { defaults } from '@commit-fit/domain'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+test('requires a nonempty task mapping with full Git object IDs', () => {
+  expect(() => mappedRevisions('\n', 'empty')).toThrow(
+    'No commits mapped to task empty',
+  )
+  expect(() => mappedRevisions('notes', 'invalid')).toThrow(
+    'Invalid commit mapping',
+  )
+  expect(mappedRevisions('b'.repeat(64) + '\n', 'long')).toEqual([
+    'b'.repeat(64),
+  ])
+})
 test('pins PR snapshots, rejects traversal, unsafe file kinds and ambiguous experiments', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'cf-manifest-'))
   t.onTestFinished(() => {
@@ -38,6 +49,8 @@ test('pins PR snapshots, rejects traversal, unsafe file kinds and ambiguous expe
       'fixture',
     )
   }
+  mkdirSync(join(cwd, 'lib'))
+  writeFileSync(join(cwd, 'lib', 'helper.ts'), 'helper')
   writeFileSync(join(cwd, 'x.js'), 'a')
   commit()
   writeFileSync(join(cwd, 'x.js'), 'b')
@@ -64,10 +77,17 @@ test('pins PR snapshots, rejects traversal, unsafe file kinds and ambiguous expe
     writeFileSync(path, JSON.stringify(v))
     return prepare(cwd, path, defaults)
   }
+  expect(() => run({ ...data, base: 'HEAD', head: 'HEAD~' })).toThrow(
+    /ancestor/,
+  )
+  expect(() => run({ ...data, head: data.base })).toThrow(/ancestor/)
   const prepared = run(data)
   expect(prepared.tasks[0]?.commits).toEqual([prepared.head])
   expect(prepared.tasks[0]?.initial.get('x.js')).toBe('a')
   expect(prepared.tasks[0]?.reference.get('x.js')).toBe('b')
+  expect(() =>
+    run({ ...data, tasks: [{ ...task, context: ['lib'] }] }),
+  ).toThrow('individual regular files')
   expect(() => run({ ...data, candidate: [] })).toThrow('differ')
   expect(() => run({ ...data, tasks: [{ ...task, files: ['bad'] }] })).toThrow(
     'UTF-8',
@@ -84,6 +104,10 @@ test('pins PR snapshots, rejects traversal, unsafe file kinds and ambiguous expe
   expect(() => manifestSchema.parse({ ...data, tasks: [task, task] })).toThrow(
     'unique',
   )
+  git('switch', '--quiet', '-c', 'diverged', prepared.base)
+  writeFileSync(join(cwd, 'x.js'), 'side branch')
+  commit()
+  expect(() => run({ ...data, base: prepared.head })).toThrow(/ancestor/)
   for (const path of [
     '../x',
     'foo/../bar',

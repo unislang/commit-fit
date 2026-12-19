@@ -4,7 +4,11 @@ import { Agent } from '@mastra/core/agent'
 import { AgentController } from '@mastra/core/agent-controller'
 import { trialFiles } from '../tools/trial-files.js'
 import { wrapLanguageModel } from 'ai'
-import { inferenceDefaults, type ReviewOptions } from '@commit-fit/domain'
+import {
+  inferenceDefaults,
+  type Writes,
+  type ReviewOptions,
+} from '@commit-fit/domain'
 import { compatibleModel, type ModelFactory } from '@commit-fit/ai'
 import type { Files, Task } from '../../manifest.js'
 
@@ -14,8 +18,7 @@ import type { Files, Task } from '../../manifest.js'
  * @param files - Trial-local mutable files.
  * @param guidance - Selected guidance text.
  * @param options - Model profile and deadlines.
- * @param maxSteps - Agent step budget.
- * @param factory - Injectable AI SDK model factory.
+ * @param runtime - Agent step budget and optional AI SDK model factory.
  * @returns Completion status, timing, usage and session failures.
  * @throws For missing models, provider failures or session lifecycle errors.
  */
@@ -24,11 +27,12 @@ export async function implement(
   files: Files,
   guidance: string,
   options: ReviewOptions,
-  maxSteps: number,
-  factory: ModelFactory = compatibleModel,
+  runtime: { maxSteps: number; factory?: ModelFactory | undefined },
 ) {
+  const { maxSteps, factory = compatibleModel } = runtime
   if (!options.model) throw Error('Replay requires a model')
-  const fileTools = trialFiles(files, task.files)
+  const writes: Writes = []
+  const fileTools = trialFiles(files, task.files, writes)
   let modelCalls = 0,
     toolCalls = 0
   const failures: string[] = []
@@ -117,6 +121,7 @@ export async function implement(
     return {
       modelCalls,
       toolCalls,
+      writes,
       elapsedMs: Math.round(performance.now() - start),
       inputTokens: usage.promptTokens,
       outputTokens: usage.completionTokens,

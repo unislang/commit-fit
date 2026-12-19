@@ -75,6 +75,9 @@ test('validates a real repository and rejects stale plans and existing branches'
   })
   const patch = repo.inspect(added, false)
   expect(patch.diff).toBe('')
+  const skipped = vi.fn()
+  await repo.streamDiff({ ...patch, diffUnavailable: 'shallow' }, skipped)
+  expect(skipped).not.toHaveBeenCalled()
   const lines: string[] = []
   await repo.streamDiff(patch, (line) => {
     lines.push(line)
@@ -113,6 +116,7 @@ import { defaults } from '@commit-fit/domain'
 import { vi } from 'vitest'
 test('rejects missing git metadata, malformed commit objects and empty errors', async () => {
   vi.resetModules()
+  let authors = 'abc'
   vi.doMock('node:child_process', () => ({
     /**
      * Simulate malformed responses and process failures.
@@ -121,7 +125,13 @@ test('rejects missing git metadata, malformed commit objects and empty errors', 
      * @returns Synthetic process result.
      */
     spawnSync: (_command: string, args: string[]) => ({
-      stdout: Buffer.from(args.includes('cat-file') ? 'invalid' : 'abc'),
+      stdout: Buffer.from(
+        args.includes('cat-file')
+          ? 'invalid'
+          : args.includes('log')
+            ? authors
+            : 'abc',
+      ),
       status: args.includes('show') && args.includes('fail') ? 1 : 0,
       stderr: Buffer.alloc(0),
     }),
@@ -149,6 +159,13 @@ test('rejects missing git metadata, malformed commit objects and empty errors', 
       }),
     ]),
   }
+  expect(() => git.resolveAuthors(report.commits)).toThrow('author metadata')
+  authors = 'abc\0Test\0\0'
+  expect(git.resolveAuthors(report.commits)[0]).toMatchObject({
+    name: 'Test',
+    email: '',
+    author: 'Test',
+  })
   expect(() => git.rewrite(report)).toThrow('Malformed commit')
   vi.doUnmock('node:child_process')
 })

@@ -38,6 +38,7 @@ const file = z.object({
 const metadata = z.object({
   id: text,
   parents: z.array(text),
+  diffUnavailable: z.literal('shallow').optional(),
   name: text,
   email: text,
   date: text,
@@ -73,6 +74,8 @@ const observation = z.object({
   kind: z.enum([
     'Loop nesting',
     'Long Method',
+    'Long Parameter List',
+    'Missing function documentation',
     'Switch Statements',
     'Nested conditionals',
   ]),

@@ -1,0 +1,302 @@
+/** @file Verify a five-digit offline history keeps bounded, correctly keyed browser views. */
+
+import { expect, test } from 'playwright/test'
+import { writeFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { dashboard } from '../index.js'
+import type { Commit, Report } from '@commit-fit/domain'
+
+/**
+ * Build an ordered history covering many calendar windows and a long range list.
+ * @returns A reproducible synthetic repository with a partial final page.
+ */
+function historyFixture(): Report {
+  const commits: Commit[] = Array.from({ length: 10003 }, (_, index) => {
+    const id = String(index).padStart(9, '0')
+    const title = 'Change ' + id
+    const added = index === 0 ? 201 : 1
+    return {
+      id,
+      name: 'Sam',
+      author: 'sam',
+      email: 'sam@example.org',
+      parents: index ? [String(index - 1).padStart(9, '0')] : [],
+      date: new Date(Date.UTC(1996, 0, 1 + index)).toISOString(),
+      subject: title,
+      title,
+      type: 'feat',
+      scope: 'src',
+      feature: 'Catalog',
+      added,
+      deleted: 0,
+      summary: title,
+      findings: [],
+      links: [],
+      reviewed: 'rules',
+      files: [
+        {
+          path: 'src/item.ts',
+          folder: 'src',
+          area: 'src',
+          binary: false,
+          added,
+          deleted: 0,
+          ranges: Array.from({ length: added }, (_, i) => ({
+            oldStart: 0,
+            newStart: i + 1,
+            added: 1,
+            deleted: 0,
+          })),
+        },
+      ],
+    }
+  })
+  return {
+    repo: 'synthetic',
+    generated: '2026-01-01',
+    provider: 'offline',
+    profiles: [],
+    commits,
+    head: '000010002',
+  }
+}
+
+test('large history uses bounded adjacent pages, reversible chart windows and full-history filters', async ({
+  page,
+}, info) => {
+  const path = info.outputPath('history.html')
+  writeFileSync(path, dashboard(historyFixture()))
+  await page.goto(pathToFileURL(path).href + '#changes')
+  const rows = page.locator('#log > details')
+  await expect(rows).toHaveCount(50)
+  await expect(
+    page.locator(
+      'script[data-history], #report, #metrics article, #health article',
+    ),
+  ).toHaveCount(0)
+  const nav = page.getByRole('group', { name: 'Commit navigation' })
+  await expect(nav).toContainText('1–50 of 10,003')
+  for (let i = 1; i <= 5; i++) {
+    await nav.getByRole('button', { name: 'Older commits' }).click()
+    await expect(rows).toHaveCount(100)
+    await expect(rows.first()).toContainText(
+      String(10002 - (i - 1) * 50).padStart(9, '0'),
+    )
+    await expect(rows.nth(50).locator('summary')).toBeFocused()
+  }
+  await nav.getByText('Newer commits').click()
+  await expect(nav).toContainText('151–250')
+  const direct = nav.getByRole('spinbutton', { name: 'Page of commit history' })
+  await direct.fill('101')
+  await direct.press('Enter')
+  await expect(rows.first()).toContainText('Change 000005002')
+  await nav.getByText('Oldest').click()
+  await expect(rows).toHaveCount(3)
+  await rows.last().locator('summary').click()
+  const jump = page.getByRole('spinbutton', { name: 'Page of ranges' })
+  await jump.fill('11')
+  await jump.press('Enter')
+  await expect(page.locator('.fileChange .range')).toHaveText([
+    'Old — → New 201',
+  ])
+  const search = page.getByRole('searchbox', { name: 'Search history' })
+  await search.fill('nonexistent')
+  await search.fill('000008061')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('Change 000008061')
+  await page.locator('#reset').click()
+  await expect(rows).toHaveCount(50)
+  await page.locator('#homeLink').click()
+  await expect(rows).toHaveCount(0)
+  await expect(page.locator('#metrics strong').first()).toHaveText('10,003')
+  for (const [chart, limit] of [
+    ['diff', 100],
+    ['complexity', 100],
+    ['chart', 120],
+  ] as const) {
+    await page.locator('#' + chart + '-toggle').click()
+    const body = page.locator('#' + chart + '-data tbody tr')
+    await expect(body).toHaveCount(limit)
+    if (chart !== 'chart') await expect(body.last()).toContainText('000010002')
+    await page
+      .locator('#' + chart + '-pages button')
+      .first()
+      .click()
+    await expect(body).toHaveCount(limit)
+    if (chart !== 'chart') await expect(body.last()).toContainText('000009902')
+  }
+  const pageNumber = page.getByRole('spinbutton', { name: 'Page of diffs' })
+  await pageNumber.fill('1')
+  await pageNumber.press('Enter')
+  await expect(page.locator('#diff-data tbody tr')).toHaveCount(3)
+  await page.locator('#diff-data tbody button').first().click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('Change 000000000')
+  await page.locator('#trendsLink').click()
+  await page.getByRole('combobox', { name: 'Time scale' }).selectOption('Day')
+  await page.getByRole('button', { name: 'Data table' }).click()
+  const periods = page.locator('#trends .inventory-table tbody tr')
+  await expect(periods).toHaveCount(120)
+  const slider = page.getByRole('slider', { name: 'Move through history' })
+  await slider.press('Home')
+  await expect(periods).toHaveCount(43)
+  await expect(periods.first()).toContainText('1996-01-01')
+  await slider.press('End')
+  await expect(periods).toHaveCount(120)
+  expect(await page.pageErrors()).toEqual([])
+})
+test('offline role worker replaces obsolete views and restores a selected panel', async ({
+  page,
+}, info) => {
+  const path = info.outputPath('reports.html')
+  writeFileSync(path, dashboard(historyFixture()))
+  const started = page.waitForEvent('worker')
+  await page.goto(pathToFileURL(path).href + '#reports/1')
+  await started
+  await page.selectOption('#persona', '#reports/2')
+  await expect(page.locator('#report-work .rank')).toContainText('10,003')
+  await expect(page.locator('#report-ownership')).toHaveCount(0)
+  await page.selectOption('#persona', '#reports/1')
+  await expect(page.locator('#report-ownership')).toContainText('src/item.ts')
+  await page.locator('.report-scope').click()
+  await page.locator('#filters input').fill('Change 000010002')
+  await expect(page.locator('.report-scope')).toContainText('1 of 10,003')
+  await expect(page.locator('#report-ownership')).toContainText(
+    'No matching observations',
+  )
+  expect(await page.pageErrors()).toEqual([])
+})
+
+test('offline worker isolates paths on shared commits and flags zero passes', async ({
+  page,
+}, info) => {
+  const report = historyFixture()
+  const head = report.commits.at(-1)
+  const file = head?.files[0]
+  if (!head || !file) throw Error('Missing fixture')
+  head.findings = [
+    { severity: 'medium', rule: 'Whole change', detail: 'review' },
+    {
+      severity: 'medium',
+      rule: 'Check',
+      detail: 'backend',
+      location: { basis: 'measurement', path: 'backend/api.py' },
+    },
+  ]
+  head.added = 301
+  head.files = [
+    {
+      ...file,
+      path: 'frontend/main.ts',
+      project: 'frontend',
+      language: 'TypeScript',
+    },
+    {
+      ...file,
+      path: 'backend/api.py',
+      project: 'backend',
+      language: 'Python',
+      added: 300,
+    },
+  ]
+  const failed = {
+    acceptance: 0 as const,
+    completed: true,
+    passed: false,
+    changed: true,
+    referenceMatch: 0,
+    tokens: 20,
+    elapsedMs: 10,
+    toolCalls: 1,
+    modelCalls: 1,
+    tools: {},
+    complexity: 1,
+    failures: [],
+  }
+  report.experiments = [
+    {
+      pr: 'PR',
+      head: report.head,
+      base: 'base',
+      provider: 'offline',
+      model: 'test',
+      generated: report.generated,
+      baselineHash: 'a',
+      candidateHash: 'b',
+      results: [
+        {
+          id: 'task',
+          commits: [report.head],
+          oracle: 'exact-reference',
+          summary: [],
+          trials: Array.from({ length: 3 }, () => [
+            { ...failed, variant: 'baseline' as const },
+            { ...failed, variant: 'candidate' as const },
+          ]).flat(),
+        },
+      ],
+    },
+  ]
+  const path = info.outputPath('mixed.html')
+  writeFileSync(path, dashboard(report))
+  await page.goto(pathToFileURL(path).href + '#reports/6')
+  const panel = page.locator('.outcomes')
+  await expect(panel).toContainText('0/3 baseline passes')
+  await expect(panel.locator('h3')).toContainText('Neither variant passed')
+  await page.selectOption('#persona', '#reports/5')
+  await page.locator('.report-scope').click()
+  await page.locator('#advanced').click()
+  const impact = page.locator('#report-impact')
+  await page.selectOption('#project', 'frontend')
+  await expect(impact).toContainText('frontend/main.ts')
+  await expect(impact).not.toContainText('backend/api.py')
+  await page.selectOption('#project', 'backend')
+  await expect(impact).toContainText('backend/api.py')
+  await expect(impact).toContainText('300 lines')
+  await expect(impact).toContainText('1 direct')
+  await expect(impact).not.toContainText('frontend/main.ts')
+  await page.selectOption('#language', 'TypeScript')
+  await expect(impact).toContainText('No matching observations')
+  await page.selectOption('#project', 'frontend')
+  await expect(impact).toContainText('frontend/main.ts')
+  await expect(impact.locator('.rank button')).toHaveCount(1)
+  await expect(impact).toContainText('0 direct · 1 associated only')
+  expect(await page.pageErrors()).toEqual([])
+})
+
+test('a shallow boundary counts toward activity and stays out of diff buckets', async ({
+  page,
+}, info) => {
+  const report = historyFixture()
+  const [first, next] = report.commits
+  if (!first || !next) throw Error('Missing test revisions')
+  report.commits = [
+    {
+      ...first,
+      parents: ['parent'],
+      diffUnavailable: 'shallow',
+      files: [],
+      added: 0,
+    },
+    next,
+  ]
+  report.head = next.id
+  const path = info.outputPath('shallow.html')
+  writeFileSync(path, dashboard(report))
+  await page.goto(pathToFileURL(path).href + '#overview')
+  await expect(page.locator('#recency')).toContainText('Shallow history')
+  await expect(page.locator('#metrics strong')).toHaveText(['2', '1', '1', '0'])
+  for (const dimension of ['files', 'lines']) {
+    await page.locator('#' + dimension + '-toggle').click()
+    const rows = page.locator('#' + dimension + '-data tbody tr')
+    await expect(rows.filter({ hasText: '100%' })).toHaveCount(1)
+    const counts = await rows.locator('td:nth-child(2)').allTextContents()
+    expect(counts.map(Number).reduce((sum, n) => sum + n, 0)).toBe(1)
+  }
+  await page.locator('#diff-toggle').click()
+  await expect(page.locator('#diff-data tbody tr')).toHaveCount(1)
+  await expect(page.locator('#diff-data')).toContainText(next.id)
+  await page.locator('#viewLog').click()
+  await expect(page.locator('#log')).toContainText('Diff unavailable')
+  expect(await page.pageErrors()).toEqual([])
+})

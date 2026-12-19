@@ -24,3 +24,21 @@ test('tools restrict all changes to editable files in a trial', async () => {
   })
   expect([...files]).toEqual([['check.ts', 'validation']])
 })
+test('ordered write evidence excludes paths, file contents and refused operations', async () => {
+  const writes: { slot: number; changed: boolean }[] = []
+  const { writeFile } = trialFiles(new Map(), ['a', 'private'], writes)
+  for (const [path, content] of [
+    ['private', 'secret'],
+    ['private', 'secret'],
+    ['denied', 'deny'],
+    ['a', null],
+    ['private', null],
+  ] as const)
+    await writeFile.execute?.({ path, content })
+  expect(writes).toEqual([
+    { slot: 1, changed: true },
+    { slot: 1, changed: false },
+    { slot: 0, changed: false },
+    { slot: 1, changed: true },
+  ])
+})

@@ -80,11 +80,11 @@ test('audits each persona, expanded contributor and inventory with axe', async (
   await page.setViewportSize({ width: 1320, height: 1080 })
   for (let i = 1; i <= 6; i++) {
     await page.selectOption('#persona', '#reports/' + String(i))
-    await page
-      .locator(
-        '.roles button[aria-pressed="true"]:nth-child(' + String(i) + ')',
-      )
-      .waitFor()
+    await expect(page.locator('#reportsLink')).toHaveAttribute(
+      'href',
+      '#reports/' + String(i),
+    )
+    await expect(page.locator('#reports .brief').first()).toBeVisible()
     await audit(page)
   }
   await page.locator('#projectsLink').click()
@@ -95,7 +95,7 @@ test('audits each persona, expanded contributor and inventory with axe', async (
   assert.match(await page.locator('#chips').innerText(), /Project/)
   await page.locator('#healthLink').click()
   await page.locator('#health').waitFor()
-  await page.locator('#health summary').first().press('Enter')
+  await page.locator('#health .diagnostics summary').first().press('Enter')
   /**
    * Measure a visible element’s horizontal alignment.
    * @param selector - CSS selector.

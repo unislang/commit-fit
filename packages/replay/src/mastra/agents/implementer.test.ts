@@ -73,8 +73,13 @@ test('real controller uses only scoped reads, edits and deletes and counts calls
     files,
     'follow instructions',
     { provider: 'mock', model: 'example' },
-    10,
-    () => model,
+    {
+      maxSteps: 10,
+      /** Supply the deterministic model without contacting a provider.
+       * @returns Scripted model for the current trial.
+       */
+      factory: () => model,
+    },
   )
   expect(usage).toMatchObject({
     modelCalls: 6,
@@ -87,7 +92,7 @@ test('real controller uses only scoped reads, edits and deletes and counts calls
     ['a.js', 'hello'],
   ])
   await expect(
-    implement(task, files, '', { provider: 'offline' }, 2),
+    implement(task, files, '', { provider: 'offline' }, { maxSteps: 2 }),
   ).rejects.toThrow('model')
 })
 test('controller errors and missing usage do not count as successes', async () => {
@@ -148,7 +153,7 @@ test('controller errors and missing usage do not count as successes', async () =
     new Map(),
     'test',
     { model: 'test', provider: 'ollama' },
-    3,
+    { maxSteps: 3 },
   )
   expect(lifecycle).toEqual(['init', 'session', 'unsubscribe', 'destroy'])
   expect(usage.completed).toBe(false)

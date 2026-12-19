@@ -54,7 +54,7 @@ test('selects types and scopes across subjects, folders and file kinds', () => {
   const fileA = { path: 'a', added: 1, deleted: 0, binary: false }
   const scanned = patchReader([fileA], 0).result()
   assert.throws(
-    () => analyze(base, null, undefined, undefined, scanned),
+    () => analyze(base, null, undefined, undefined, { scanned }),
     /count mismatch/,
   )
   assert.throws(
@@ -64,7 +64,7 @@ test('selects types and scopes across subjects, folders and file kinds', () => {
         null,
         undefined,
         undefined,
-        scanned,
+        { scanned },
       ),
     /order mismatch/,
   )

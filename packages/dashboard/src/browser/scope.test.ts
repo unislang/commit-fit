@@ -16,6 +16,18 @@ test('filters historical scope by tag ancestry, contributor, period and project 
     diff: '',
     files: [{ path: 'x', added: 0, deleted: 0, binary: false }],
   })
+  const first = c.files[0]
+  if (!first) throw Error('Missing fixture')
+  c.files = [
+    { ...first, path: 'web/app.ts', language: 'TS', project: 'web', added: 1 },
+    {
+      ...first,
+      path: 'api/app.py',
+      language: 'Python',
+      project: 'api',
+      added: 200,
+    },
+  ]
   const root = document.createElement('div')
   const report = {
     head: 'b',
@@ -41,6 +53,12 @@ test('filters historical scope by tag ancestry, contributor, period and project 
     { ...report, revisions: [{ commit: 'a', name: 'v1' }] },
     vi.fn(),
   )
+  filters.project.value = 'web'
+  filters.language.value = 'Python'
+  expect(filters.rows()).toEqual([])
+  filters.language.value = 'TS'
+  expect(filters.rows().map((row) => row.added)).toEqual([1, 1])
+  filters.reset()
   for (const id of ['after', 'period', 'author', 'manager']) {
     const control = root.querySelector('#' + id)
     if (!(control instanceof HTMLSelectElement)) throw Error()

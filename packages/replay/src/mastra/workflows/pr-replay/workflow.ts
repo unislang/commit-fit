@@ -16,6 +16,7 @@ import { createVerifyImplementationStep } from './steps/verify-implementation/in
 import { createScoreAcceptanceStep } from './steps/score-acceptance/index.js'
 import { createMeasureComplexityStep } from './steps/measure-complexity/index.js'
 
+/** Verification context adding the hidden reference snapshot and evaluation settings. */
 export interface ReplayContext extends ImplementationContext {
   reference: ReadonlyMap<string, string>
   settings: Settings

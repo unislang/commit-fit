@@ -2,6 +2,7 @@
 
 import { portfolioCoverage } from './portfolio-coverage.js'
 import type { Portfolio } from '@commit-fit/domain'
+import { paginate } from './pagination.js'
 import { el } from './element.js'
 import { rolePicker } from './personas.js'
 
@@ -54,10 +55,8 @@ export function showPortfolio(
     'small',
     'Totals count commits in each repository, including merges. Select a repository to open the chosen view.',
   )
+  const controls = el(root, 'div')
   const grid = el(root, 'div', undefined, 'plots portfolio-list')
-  const more = el(root, 'button', 'Show more repositories')
-  const size = 12
-  let limit = size
   /**
    * Compute the flagged share with a safe denominator.
    * @param row - Repository summary.
@@ -72,17 +71,7 @@ export function showPortfolio(
     coverage.render(owner.value)
     const matches = rows.filter(
       (r) =>
-        (!focus.selectedIndex ||
-          (focus.selectedIndex === 1 &&
-            r.checks?.some((c) => c.status === 'review')) ||
-          (focus.selectedIndex === 2 &&
-            r.checks?.some((c) => c.status === 'unknown')) ||
-          (focus.selectedIndex === 3 && r.automation?.dependabot.length) ||
-          (focus.selectedIndex === 4 &&
-            r.checks?.some(
-              (c) => c.id === 'older-dependabot-keys' && c.status === 'review',
-            )) ||
-          (focus.selectedIndex === 5 && r.healthChange?.changes.length)) &&
+        focusMatches(r, focus.selectedIndex) &&
         (!owner.value || owner.value === r.owner) &&
         (r.owner + '/' + r.name)
           .toLowerCase()
@@ -108,102 +97,130 @@ export function showPortfolio(
       el(item, 'dt', label)
       el(item, 'dd', value.toLocaleString())
     }
-    more.hidden = matches.length <= limit
     status.textContent = matches.length
-      ? 'Showing ' +
-        String(Math.min(limit, matches.length)) +
-        ' of ' +
-        String(matches.length) +
-        ' matching repositories'
+      ? String(matches.length) + ' matching repositories'
       : 'No matching repositories. Try a different owner or search.'
-    grid.replaceChildren()
-    for (const row of matches.slice(0, limit)) {
-      const card = el(grid, 'article')
-      const title = el(card, 'h2')
-      el(title, 'a', row.owner + '/' + row.name).href =
-        'repositories/' + row.key + '/index.html' + roles.value
-      el(
-        card,
-        'small',
-        (row.last
-          ? 'Last change ' + row.last.slice(0, 10)
-          : 'Activity unknown') +
-          ' · ' +
-          row.head.slice(0, 9) +
-          (row.limited ? ' · Limited scan' : ''),
-      )
-      const list = el(card, 'dl')
-      if (row.branch) el(title, 'small', ' · ' + row.branch)
-      for (const [name, value] of [
-        ['Commits', row.commits],
-        ['Flagged', row.flagged],
-        ['Lines changed', row.lines],
-        ['Contributors', row.contributors],
-      ] as const) {
-        const item = el(list, 'div')
-        el(item, 'dt', name)
-        el(item, 'dd', value.toLocaleString())
+    paginate(controls, matches, 'repositories', { size: 12 }, (page) => {
+      grid.replaceChildren()
+      for (const row of page) {
+        repositoryCard(row)
       }
-      const meter = el(card, 'div', undefined, 'flag-share')
-      const share = shareOf(row)
-      el(meter, 'i').style.width = String(100 * share) + '%'
-      el(
-        card,
-        'small',
-        row.commits
-          ? String(Math.round(share * 100)) + '% of commits flagged'
-          : 'No commits',
-      )
-      if (row.checks) {
-        const review = row.checks.filter((c) => c.status === 'review')
-        const unknown = row.checks.filter((c) => c.status === 'unknown')
-        const link = el(
-          card,
-          'a',
-          'Health · ' +
-            String(review.length) +
-            ' for review · ' +
-            String(unknown.length) +
-            ' unknown',
-          'portfolio-health',
-        )
-        link.href = 'repositories/' + row.key + '/index.html#health'
-        if (row.healthChange)
-          el(
-            card,
-            'small',
-            String(row.healthChange.changes.length) +
-              ' checks changed since ' +
-              row.healthChange.previousScan.slice(0, 10),
-          )
-        link.setAttribute(
-          'aria-label',
-          link.textContent + ' for ' + row.owner + '/' + row.name,
-        )
-        if (row.automation)
-          el(
-            card,
-            'small',
-            String(row.automation.workflows.length) +
-              ' workflows · ' +
-              (row.automation.dependabot.length
-                ? 'Dependabot configured'
-                : 'No Dependabot configuration detected'),
-          )
-      }
-    }
+    })
   }
-  more.onclick = () => {
-    const start = limit
-    limit += size
-    draw()
-    grid.querySelectorAll<HTMLAnchorElement>('h2 a')[start]?.focus()
-  }
-  for (const control of [owner, search, sort, focus])
-    control.oninput = () => {
-      limit = size
-      draw()
+  /**
+   * Populate one card from the active page.
+   * @param row - Repository summary.
+   */
+  function repositoryCard(row: Portfolio['repositories'][number]) {
+    const card = el(grid, 'article')
+    const title = el(card, 'h2')
+    el(title, 'a', row.owner + '/' + row.name).href =
+      'repositories/' + row.key + '/index.html' + roles.value
+    el(
+      card,
+      'small',
+      (row.last ? 'Last change ' + row.last.slice(0, 10) : 'Activity unknown') +
+        ' · ' +
+        row.head.slice(0, 9) +
+        (row.limited ? ' · Limited scan' : ''),
+    )
+    const list = el(card, 'dl')
+    if (row.branch) el(title, 'small', ' · ' + row.branch)
+    for (const [name, value] of [
+      ['Commits', row.commits],
+      ['Flagged', row.flagged],
+      ['Lines changed', row.lines],
+      ['Contributors', row.contributors],
+    ] as const) {
+      const item = el(list, 'div')
+      el(item, 'dt', name)
+      el(item, 'dd', value.toLocaleString())
     }
-  roles.oninput = draw
+    const meter = el(card, 'div', undefined, 'flag-share')
+    const share = shareOf(row)
+    el(meter, 'i').style.width = String(100 * share) + '%'
+    el(
+      card,
+      'small',
+      row.commits
+        ? String(Math.round(share * 100)) + '% of commits flagged'
+        : 'No commits',
+    )
+    healthSummary(card, row)
+  }
+  for (const control of [owner, search, sort, focus, roles])
+    control.oninput = draw
   draw()
+}
+/**
+ * Apply one review focus without coupling selection to rendering.
+ * @param row - Repository inventory row.
+ * @param index - Selected focus option.
+ * @returns Whether the repository belongs to this view.
+ */
+function focusMatches(row: Portfolio['repositories'][number], index: number) {
+  const checks = row.checks ?? []
+  switch (index) {
+    case 1:
+      return checks.some((c) => c.status === 'review')
+    case 2:
+      return checks.some((c) => c.status === 'unknown')
+    case 3:
+      return Boolean(row.automation?.dependabot.length)
+    case 4:
+      return checks.some(
+        (c) => c.id === 'older-dependabot-keys' && c.status === 'review',
+      )
+    case 5:
+      return Boolean(row.healthChange?.changes.length)
+    default:
+      return true
+  }
+}
+/**
+ * Link the repository health summary to its recorded checks and workflow inventory.
+ * @param card - Repository container.
+ * @param row - Repository metrics and optional prior comparison.
+ */
+function healthSummary(
+  card: HTMLElement,
+  row: Portfolio['repositories'][number],
+) {
+  if (row.checks) {
+    const review = row.checks.filter((c) => c.status === 'review')
+    const unknown = row.checks.filter((c) => c.status === 'unknown')
+    const link = el(
+      card,
+      'a',
+      'Health · ' +
+        String(review.length) +
+        ' for review · ' +
+        String(unknown.length) +
+        ' unknown',
+      'portfolio-health',
+    )
+    link.href = 'repositories/' + row.key + '/index.html#health'
+    if (row.healthChange)
+      el(
+        card,
+        'small',
+        String(row.healthChange.changes.length) +
+          ' checks changed since ' +
+          row.healthChange.previousScan.slice(0, 10),
+      )
+    link.setAttribute(
+      'aria-label',
+      link.textContent + ' for ' + row.owner + '/' + row.name,
+    )
+    if (row.automation)
+      el(
+        card,
+        'small',
+        String(row.automation.workflows.length) +
+          ' workflows · ' +
+          (row.automation.dependabot.length
+            ? 'Dependabot configured'
+            : 'No Dependabot configuration detected'),
+      )
+  }
 }

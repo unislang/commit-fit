@@ -59,6 +59,21 @@ export type Files = Map<string, string>
 export const digest = (s: string) =>
   createHash('sha256').update(s).digest('hex')
 /**
+ * Validate the path-limited Git log before any model or verification work.
+ * @param log - One full object ID per line.
+ * @param task - Manifest task identifier for errors.
+ * @returns Nonempty revision mapping for the replay report.
+ * @throws For an empty mapping or unexpected Git output.
+ */
+export function mappedRevisions(log: string, task: string) {
+  const commits = log.trim().split('\n').filter(Boolean)
+  if (!commits.length) throw Error('No commits mapped to task ' + task)
+  if (commits.some((id) => !/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(id)))
+    throw Error('Invalid commit mapping for task ' + task)
+  return commits
+}
+
+/**
  * Resolve revisions, instructions and editable task inputs before running any agent.
  * @param repo - Local repository.
  * @param file - Manifest filename.
@@ -98,6 +113,10 @@ export function prepare(repo: string, file: string, settings: Settings) {
     git('rev-parse', '--verify', '--end-of-options', ref + '^{commit}').trim()
   const base = revision(manifest.base)
   const head = revision(manifest.head)
+  if (base === head || git('merge-base', base, head).trim() !== base)
+    throw Error(
+      'Replay base must be a strict ancestor of head. Use the PR branch point as base.',
+    )
   const changed = git(
     'diff',
     '--no-ext-diff',
@@ -155,18 +174,20 @@ export function prepare(repo: string, file: string, settings: Settings) {
     if (task.context.some((p) => !initial.has(p)))
       throw Error('Missing base context')
     const reference = snapshot(head, task.files)
-    const commits = git(
-      'log',
-      '--full-history',
-      '--no-renames',
-      '--format=%H',
-      base + '..' + head,
-      '--',
-      ...task.files,
+    const commits = mappedRevisions(
+      git(
+        'log',
+        '--no-notes',
+        '--no-show-signature',
+        '--full-history',
+        '--no-renames',
+        '--format=%H',
+        base + '..' + head,
+        '--',
+        ...task.files,
+      ),
+      task.id,
     )
-      .trim()
-      .split('\n')
-      .filter(Boolean)
     return { task, initial, reference, commits }
   })
   return {

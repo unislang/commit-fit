@@ -4,6 +4,10 @@
 
 Keep the CLI, libraries and workspace tooling understandable, composable and defensive. Each external boundary should validate its input, expose failures clearly and keep effects local. Test the observable behavior as well as the source conventions.
 
+## Review follow-up
+
+The [quality gates](quality-gates.md) document the current dependency and complexity budgets, benchmarks and mutation checks. The [comparison guide](change-outcomes.md) explains how the CLI and dashboard rebuild paired metrics, handle sparse evidence and identify review signals.
+
 ## Findings and changes
 
 | Finding | Change | Regression evidence |
@@ -11,7 +15,8 @@ Keep the CLI, libraries and workspace tooling understandable, composable and def
 | Repeat GitHub scans downloaded the branch again and separate jobs could immediately repeat throttled requests. | Add optional, leased bare repositories with mandatory refresh. Coordinate separate Git and REST deadlines across local processes. | [Real Git refresh](../apps/cli/src/cache/clone.test.ts), [cross-process scheduling](../apps/cli/src/cache/quota.test.ts) and [database locks](../apps/cli/src/cache/database.test.ts) |
 | An interrupted review lost the completed work. A rewritten branch or moving limit could invalidate earlier results. | Checkpoint complete measurements before aggregation. Rebuild the active graph and check first-parent inclusion. Validate and cache model responses independently with explicit consent. | [History integration](../apps/cli/src/scan-history.integration.test.ts) and [model cache tests](../apps/cli/src/cache/results.test.ts) |
 | The portfolio imported a command handler and rendered its own summary. Publishing several files could leave inconsistent evidence after an ordinary write failure. | Use a shared repository scan service and a reporting projection. Stage complete bundles, roll back failed installs and advance health state last. | [Scan publication](../apps/cli/src/repository-scan.test.ts), [rollback](../apps/cli/src/report-store.test.ts) and [portfolio](../apps/cli/src/portfolio-runner.test.ts) tests |
-| The dashboard mixed counting with rendering. Loading older changes rebuilt other panels and collapsed open details. | Extract selection totals, index evidence per revision and append the next page of commits while preserving focus and open details. | [Summary tests](../packages/reporting/src/summary.test.ts), [change log](../packages/dashboard/src/browser/change-log.test.ts) and [browser checks](../packages/dashboard/src/browser/report.bindings.e2e.test.ts) |
+| The dashboard mixed counting with rendering. Loading older changes rebuilt other panels and collapsed open details. | Extract selection totals, index evidence per revision and keep up to two adjacent commit pages while preserving focus and overlapping details. | [Summary tests](../packages/reporting/src/summary.test.ts), [change log](../packages/dashboard/src/browser/change-log.test.ts) and [browser checks](../packages/dashboard/src/browser/report.bindings.e2e.test.ts) |
+| Large reports retained earlier pages, populated hidden views and built entire chart tables. | Consume ordered history blocks, defer long range lists, query before paging, and share the visible window between charts and tables. | [Block tests](../packages/dashboard/src/history.test.ts), [pager tests](../packages/dashboard/src/browser/pagination.test.ts) and [10,003-commit browser test](../packages/dashboard/src/browser/history.e2e.test.ts) |
 | Discovery and repository verification used a separate request path from optional metadata. A subsequent target could hit the same exhausted quota. | Use a single Octokit session, repeat only the failed page, honor reset times and suspend exhausted reads. | [REST tests](../apps/cli/src/github-rest.test.ts) and [identity tests](../apps/cli/src/github.test.ts) |
 | Temporary Git transfers had no pacing policy. Retrying the entire operation could repeat inference. | Bound retries to clone acquisition, isolate attempts, clean up afterwards and keep analysis outside the retry loop. | [Clone tests](../apps/cli/src/github-clone.test.ts) and [local CLI integration](../apps/cli/src/index.test.ts) |
 | Repeated complexity measurement could preserve obsolete scores and duplicate findings. Inventory enrichment could expose mutable cached state. | Return new commits, remove stale measurements, preserve missing data as unknown and copy project snapshots on demand. | [Complexity tests](../packages/analysis/src/complexity.test.ts) and [inventory tests](../packages/analysis/src/inventory.test.ts) |
@@ -30,6 +35,8 @@ Keep the CLI, libraries and workspace tooling understandable, composable and def
 - **Defensive effects.** Treat Git output, JSON, model responses and paths as boundary data. Keep secret material and raw error bodies out of public errors. Distinguish an unavailable observation from a measured zero.
 
 ## Internal API changes
+
+The CLI commands are unchanged. Programmatic workspace callers now group related arguments. Pass `{ scanned, load }` as the fifth `analyze` argument, `{ member, metadata, history }` as the fifth `runScan` argument and `{ connection, inventory, remote }` as the fourth `publishPortfolio` argument. Supply an injected replay model factory in the profile object. Docker authorization remains explicit. Every task's check is validated against the historical control before the first trial starts.
 
 The [scan service](../apps/cli/src/repository-scan.ts) is shared by Commander and portfolio processing. Callers of `inventory(reader, policy)` consume `{ commit, projects }` and can restore the HEAD inventory on a checkpoint hit. `measureComplexity` and `attachEvidence` return enriched values. `prepareSnapshot` returns `{ change, publish }` and `attachHealth` returns `{ report, artifacts, publish }`. GitHub lookups are asynchronous. Existing report readers can omit the optional `reuse` counters. CLI command names remain compatible.
 

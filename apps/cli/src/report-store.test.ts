@@ -21,6 +21,7 @@ test('stages all artifacts and rolls back both newly created and replaced files'
   const files = {
     'index.html': 'current',
     'alerts.json': '[]',
+    'findings.csv': 'commit,rule',
     'manifest.json': '{}',
   }
   expect(() => {
@@ -34,6 +35,9 @@ test('stages all artifacts and rolls back both newly created and replaced files'
   expect(readFileSync(join(out, 'index.html'), 'utf8')).toBe('previous')
   expect(() => {
     saveBundle(out, { '../escape.json': 'oops' })
+  }).toThrow('filename')
+  expect(() => {
+    saveBundle(out, { '../escape.csv': 'no' })
   }).toThrow('filename')
   mkdirSync(join(out, 'manifest.json'))
   expect(() => {

@@ -106,7 +106,10 @@ test('exposes screening thresholds, linked evidence, unmatched keys and paged pa
   )
   root.querySelector('details button')?.dispatchEvent(new Event('click'))
   expect(open).toHaveBeenCalledWith('one')
-  root.querySelectorAll('article')[2]?.querySelector('button')?.click()
+  const inventory = root.querySelectorAll('article')[2]
+  expect(inventory?.querySelectorAll('tbody tr')).toHaveLength(20)
+  inventory?.querySelectorAll('button')[1]?.click()
+  expect(inventory?.querySelectorAll('tbody tr')).toHaveLength(4)
   expect(root.textContent).toContain('sample23')
   for (const control of root.querySelectorAll('select'))
     for (const option of control.options) {

@@ -6,7 +6,21 @@ Review a local Git history, explore where changes concentrate, and prepare a new
 
 Preview the [2,504-file commit](examples/dashboard-large.png), [author timeline](examples/dashboard-author.png), [commit diagram](examples/dashboard-commit.png), [co-change graph](examples/dashboard-coupling.png), [role reports](examples/dashboard-roles.png) and [project inventory](examples/dashboard-projects.png).
 
-## Run
+## Install the CLI
+
+Use Node.js 22.13 or later, npm and Git. Download and extract the **commit-fit** workflow artifact from a successful [main build](https://github.com/unislang/commit-fit/actions/workflows/ci.yml). From the download directory install its npm archive. For local analysis, no provider, account or config file is needed.
+
+```sh
+npm install --global --offline --omit=optional ./commit-fit-1.0.0.tgz
+commit-fit --repo ../my-project scan --limit 100
+commit-fit query --priorities
+```
+
+Open `.commit-fit/index.html` under the working directory. Keep this folder out of version control. It contains repository and contributor information. To include optional model support, install with `npm install --global --include=optional ./commit-fit-1.0.0.tgz` while online. Use `commit-fit --help` for the full command list.
+
+Copyright © 2026 Robert Lindley. The [personal use license](LICENSE) permits individual, noncommercial use. Corporate, enterprise and other organizational use requires a separate written license from Robert Lindley. Run `commit-fit license` to read the terms.
+
+## Run from source
 
 Use Git and Node.js 22.13+. Use pnpm 10.34.9 as pinned in package.json. Run `pnpm install --frozen-lockfile` followed by `pnpm build` from the workspace root. From this directory on Windows the included PowerShell launcher also checks NVM for Windows if the active Node runtime is unavailable.
 
@@ -16,7 +30,7 @@ Start-Process .\.commit-fit\index.html
 .\commit-fit.ps1 query checkout --alerts
 ```
 
-On any supported platform use `node apps/cli/dist/index.js` in place of the launcher. After building, run `pnpm --dir apps/cli pack` to create an installable tarball. Use `--help` on any command.
+On any supported platform use `node apps/cli/dist/index.js` in place of the launcher. Run `pnpm package:cli` from the root to build and verify an installable archive and SHA-256 checksum under `dist/`. See the [release guide](docs/distribution.md). Use `--help` on any command.
 
 The default output is `.commit-fit` under the current working directory. Use a separate `--out` directory per project and supply it again for query and rewrite. A new scan replaces the previous report in that directory. The tool scans commits reachable from HEAD, in parent-before-child order, excluding uncommitted changes. Use a complete clone for full coverage. A limit restricts the analysis and author statistics to the selected sample.
 
@@ -32,7 +46,9 @@ Repeat the command to check the `reuse` counts in `knowledge.json` and `insights
 
 ## Prioritize review work
 
-Open **Health → Review priorities** to inspect ranked findings, follow earlier matches and compare subsequent decreases. Select **Complexity reductions** to compare a named function with the net change in its file. The [review guide](docs/review-priorities.md) explains how to repeat a self-scan, distinguish initial inventory from new alerts and check whether a change helped.
+Open **Role reports → Engineering manager** for first-parent re-edits, paths with findings, complexity and artifact churn. In **AI engineer → Agent trials**, compare acceptance and costs including failed attempts. The report puts **Below norm** and **Trade-off** rows first. Expand a row for evidence. Use **Filters** to narrow the commit selection. The [outcome guide](docs/change-outcomes.md) explains local baselines, configuration, limits and the agent development patterns to investigate. [Try the synthetic replay](examples/demo.html#reports/6).
+
+Open **Health → Review priorities** to inspect ranked findings, follow earlier matches and compare subsequent decreases. Choose **Complexity reductions** and filter by **Still needs review** or **Below threshold**. The dashed line shows when a function warrants review. Check the function, other code and net file change together. The [review guide](docs/review-priorities.md) explains how to read the charts, repeat a self-scan and distinguish initial inventory from new alerts.
 
 ```sh
 node apps/cli/dist/index.js --config examples/incremental.config.json --repo . scan --provider offline
@@ -159,7 +175,13 @@ Default `offline` mode uses Git, patch statistics, changed symbols and rules onl
 
 ## Explore a contributor or a large commit
 
-The [change log](examples/demo.html#changes) starts with the newest 50 matching commits. **Load more** appends up to 50 earlier changes, keeps open details and file filters intact, and moves keyboard focus to the first new summary. Changing the selection starts a fresh list.
+The [change log](examples/demo.html#changes) starts with the newest 50 matching commits. **Older commits** and **Newer commits** move by 50, keeping one neighboring page for comparison. Up to 100 summaries stay mounted. The overlapping page keeps its expanded details and file filters. Evicted rows reopen collapsed. **Newest** and **Oldest** jump to the ends. For longer histories, enter a page number to jump directly to a group of 50. Changing filters starts a fresh selection. Large searches yield between batches and discard unfinished work when filters change.
+
+The diff and complexity charts and their **View data** tables share pages of 100 commits. Monthly activity uses 120 months. Start at the latest page and use the previous, next or page number controls. Each chart's zoom operates inside its current page. In the time explorer, the slider spans the full selection and moves the chart, date picker and table through windows of up to 120 active periods. Cumulative values and rolling means carry across windows.
+
+Filters, matching counts and aggregate totals apply to the whole selection. Role rankings show five results at a time, project and repository grids show 12 cards, and contributor, health and file lists show 20 rows. Search before paging to find matches anywhere in an inventory.
+
+The standalone HTML keeps all history offline. At 500 commits, a change with over 1,000 files, or a file with over 1,000 recorded ranges, the report uses [ordered blocks](packages/dashboard/src/history.ts). The browser releases each block's JSON after validation and decodes long range lists on demand. The full HTML, the in-memory index and whole-history calculations still scale with the data. Use `knowledge.json` for programmatic access to the complete snapshot.
 
 Select **Author** on Overview. **Code changes over time** orders commits by committer timestamp. Each ECharts bar represents a commit with additions above zero and deletions below. Hover for the summary, file count and complexity delta. Select a bar or a **View data** row to open the matching change. The key is the mailmap-aware author email with a name fallback. Use the browser Back button to return to the selection. Counts reflect matching whole commits, including other paths touched in a cross-project commit. A selected contributor's activity alone cannot establish quality, effort or responsibility for an incident.
 
@@ -169,7 +191,7 @@ For a large example, search the [demo change log](examples/demo.html#changes) fo
 
 - Above 20 files the dashboard shows the five largest folders, a search across the full path list and sorting by churn, complexity rise, Git order or path. Folder selection and local search affect the list only. **All files** clears both. Files, ranges, functions and alerts page independently in groups of 20.
 - The scan streams patch text into the range parser and local checks. Model calls have a separate `maxDiffChars` budget. A partial AI review can miss any later change. Git statistics, folder totals and local rules still use the full patch.
-- Source calls use `analysis.complexity.batchFiles` (32 by default) and check object sizes before fetching blobs. Manifest reads use `analysis.discovery.batchFiles` (64). Pair counting skips commits above `reporting.cochangeMaxFiles` (30) to avoid quadratic work. The report counts skipped commits and retains their other metrics.
+- Source calls use `analysis.complexity.batchFiles` (32 by default) and check object sizes before fetching blobs. Manifest reads use `analysis.discovery.batchFiles` (64). Co-change analysis skips commits above `reporting.cochangeMaxFiles` (30). It considers up to `reporting.cochangePairBudget` (500,000) pair observations, starting from the newest end of the selection. A 30-file commit costs 435 observations. The dashboard and `insights.json` report oversize batches (`skipped`) and older batches outside the budget (`budgetSkipped`) separately. Other measures still use the entire selection.
 - The CLI and browser still hold the structured report in memory. Space grows with commits, paths, functions and ranges. Individual very long lines, Git metadata, the tree and manifest batches can still hit memory or `git.maxBuffer` limits. For a very large history, scope the sample with `--limit` or adjust those limits.
 
 ## Project boundaries and commit metadata
@@ -209,7 +231,9 @@ Use **Reports** to switch views, then choose a group to open the supporting comm
 | Development | Which files change together? Which functions grew more complex? Who has context for a review? |
 | AI engineering | Which paired tasks passed their oracle, and what changed in calls, tokens, time and complexity? |
 
-Operational counts exclude merges. Imported evidence and revision markers can include merges. Missing external evidence means unknown. Import local JSON with full scanned object IDs and offset-aware timestamps. Supported kinds are `incident`, `deployment`, `release`, `security`, `review`, `signature`, `task` and `agent`. Replace the placeholder in this example.
+**Project** and **Language** must match the same file. Line totals, file history, measured complexity and findings with paths use the matching files. Commit summaries, tags, unlocated findings and linked events retain whole-commit context. Package manager is a commit filter.
+
+Role analysis excludes merges and unavailable shallow diffs. Imported evidence and revision markers can include merges. Missing external evidence means unknown. Import local JSON with full scanned object IDs and offset-aware timestamps. Supported kinds are `incident`, `deployment`, `release`, `security`, `review`, `signature`, `task`, `agent` and `quality`. See [quality measurements and review signals](docs/change-outcomes.md#review-signals) for an optional before-and-after record. Replace the placeholder in this example.
 
 ```json
 [{"commit":"<full commit ID>","source":"CI","kind":"deployment","label":"Checkout canary","status":"Passed","date":"2026-03-12T13:00:00Z"}]
@@ -219,7 +243,7 @@ Operational counts exclude merges. Imported evidence and revision markers can in
 node apps/cli/dist/index.js scan -r ../store --evidence events.json --replay-report run-a/replay.json run-b/replay.json
 ```
 
-Both imports are optional. Each replay task must overlap the scan. The importer retains selected metrics, model information and guidance hashes, excluding edit payloads. Treat all supplied evidence and summaries as sensitive and verify their provenance. Savings summarize matched successful trials. A single pair cannot establish a lasting improvement.
+Both imports are optional. Each replay task must overlap the scan. The importer rejects accepted trials with explicitly incomplete work, unchanged files, a failed check or an imperfect exact-reference match. It preserves available check, prompt and guidance hashes and strips edit payloads. Treat all supplied evidence and summaries as sensitive and verify their provenance. The report reconstructs savings from adjacent baseline and candidate trials. Contradictory summary claims appear in **Review signals**. Complexity savings require both attempts to pass with identical nonempty measured path sets. A single pair cannot establish a lasting improvement.
 
 Add views using the [reporting schema](packages/domain/src/reporting.schema.ts) and [available panels](packages/reporting/src/views.ts). This example adds one role and overrides the review thresholds.
 
@@ -232,6 +256,7 @@ Add views using the [reporting schema](packages/domain/src/reporting.schema.ts) 
     "entropyShare": 0.85,
     "cochangeMinimum": 3,
     "cochangeMaxFiles": 40,
+    "cochangePairBudget": 500000,
     "couplingNeighbors": 5,
     "views": [
       {"name":"Release readiness","description":"Inspect release evidence and sensitive changes.","panels":["releases","controls","priority","evidence"]}
@@ -247,6 +272,10 @@ Add views using the [reporting schema](packages/domain/src/reporting.schema.ts) 
 ## Structural review signals
 
 The JS and TypeScript parser compares each function before and after the change. It reports growth reaching a threshold with a source line, both measurements and a suggestion. Configure `longMethodLines` (50), `switchCases` (5) and `nestedConditions` (3) under `analysis.complexity`. The review rules use physical line span, switch case count including default, and syntactic nesting including else-if chains.
+
+Under `analysis.complexity`, `maxParameters` defaults to 5. A new or growing six-position signature prompts review even if decision complexity stays constant. Optional, defaulted and rest inputs count once each. A TypeScript `this` receiver is excluded. A variadic call with many values does not imply a long declaration.
+
+`documentation` defaults to `"exports"` for directly exported functions and directly exported function-valued variables. Choose `"named"` to include local named implementations and methods, or `"off"` to disable this check. A larger count of missing descriptions, simple parameter names, direct value returns or explicit throws produces a review finding. The check looks for JSDoc markers. It cannot confirm that prose is accurate, that a propagated exception was documented, or that a later named export was public. Destructured inputs need manual review. Roots follow the inventory policy.
 
 - Review a [Long Method](https://refactoring.guru/smells/long-method) for separable phases before trying [Extract Function](https://refactoring.com/catalog/extractFunction.html).
 - Review deep conditionals for [guard clauses](https://refactoring.com/catalog/replaceNestedConditionalWithGuardClauses.html) and complex decisions for [Decompose Conditional](https://refactoring.com/catalog/decomposeConditional.html). For a growing [switch](https://refactoring.guru/smells/switch-statements), consider GoF [Strategy](https://refactoring.guru/design-patterns/strategy) only when the cases implement interchangeable algorithms.
@@ -266,6 +295,8 @@ The HTML embeds Apache ECharts and works offline. The [overview](examples/demo.h
 
 **Last commit** uses the newest valid Git committer timestamp in the scan, regardless of dashboard filters. Age is measured at report generation in elapsed 24-hour days. Counts compare the last `analysis.activityDays` days (default 30) with the preceding equal period. Timestamps after the scan and invalid dates are excluded and counted. Older records without a committer timestamp fall back to author dates. The knowledge file stores the result under `activity`. Limited scans and shallow clones can undercount activity. A quiet interval alone cannot establish abandonment.
 
+A shallow boundary retains its real parent IDs and carries `diffUnavailable: "shallow"`. The empty file list and zero counts are placeholders. The scanner skips model review, change alerts and contributor scoring for this revision. Deepen the clone and scan again to recover its diff. A true root still follows `analysis.rootPolicy`.
+
 **Hotspots** supports search across complete paths. Compact rows show the filename first. Choose **Show full names and paths** to read or select wrapped paths, including the omitted middle of a long directory. Use **Filter** to select the exact path and **View change log** to inspect matching commits.
 
 **Change tags** describe which kinds of files a commit touched, independently of the conventional title. A commit can have several tags. The defaults recognize Node and Maven manifests, lockfiles, CI, containers and database changes. A manifest tag does not imply a dependency upgrade. The existing code, test, documentation and tooling globs also produce tags. Set `analysis.tagRules` to a map such as `{ "Build manifest": ["**/pom.xml", "**/package.json"] }` to replace the specialized rules. Search by tag, group hotspots by Tag, or use `node apps/cli/dist/index.js query --tag "Maven manifest"` for an exact match.
@@ -282,6 +313,8 @@ Replacing one line counts as two changed lines. Binary files and mode-only chang
 - `index.html` contains all report data, with no CDN dependency. Click a month or hotspot to narrow the change log. Switch to File, Feature, Type or Area to compare activity, including tooling. Expand a contributor to see recurring findings and follow-up dates. Filter by author to see their monthly timeline. Contributor totals always describe the whole scanned sample.
 - `knowledge.json` holds commit IDs, parents, mailmap-aware authors, dates, paths, line counts, summaries, proposed titles, findings, explicit links and profiles. Search commit text, paths, people and findings with `node apps/cli/dist/index.js query "Test gap" --json`. The file and dashboard contain personal data and may include sensitive text in summaries. Keep them private. Raw patches are not persisted.
 - `alerts.json` contains all alerting findings. The console shows the first ten by review priority. `insights.json` includes the full queue under `review`, and `knowledge.json` keeps the structural inventory under `commits[].baseline.findings`. Use `node apps/cli/dist/index.js scan -r ../store --fail-on high` in CI. Exit status 2 means matching findings, 1 means execution failed. Choose `medium` to include both severities. The threshold covers the entire scanned range, including historical findings.
+- `findings.csv` exports the ranked review queue with commit, rule, severity, priority, location, score changes, follow-up and reasoning. The root inventory stays separate.
+- `file-evidence.csv` counts one touch per path and revision. A direct count requires a finding on that exact path. Associated only means another finding flagged the commit. The same distinction is available under `panels.impact[].fileEvidence` in `insights.json`. CSV files quote text and prefix formula-like values with an apostrophe. Keep JSON for original values. Treat all reports as sensitive repository information.
 
 The chart shows months with activity by author date. A flagged commit counts once per group. Merge diffs use the first parent, so chart totals may include integrated work twice. Contributor counts, code checks and AI review exclude merges. Renames count as delete/add pairs. Feature names come from the model, a conventional scope or a path heuristic. The scanner processes commits serially and holds the report in memory. Individual Git outputs default to a 128 MiB limit.
 
@@ -341,6 +374,8 @@ The [replay plan](packages/replay/src/mastra/workflows/pr-replay/workflow.ts) co
 Each trial initializes a dedicated [AgentController](https://mastra.ai/docs/harness/agent-controller) with a scoped Agent and in-memory file tools. Only evaluation sees the historical solution. The [patch reviewer](packages/ai/src/mastra/agents/patch-reviewer.ts) is a standalone agent. It uses [structured output](https://mastra.ai/docs/agents/structured-output) with the review schema in the system prompt so local providers can use ordinary chat completions.
 
 ## Verification
+
+See [quality gates](docs/quality-gates.md) for dependency rules, complexity ceilings, randomized tests, mutation testing and role-query performance budgets. Run `pnpm test:performance` and `pnpm test:mutation` after the workspace build.
 
 Run `pnpm check` for a dependency-ordered build, formatting, strict TypeScript, type-aware ESLint, Vitest and coverage. The CI matrix checks Windows and Linux with Node 22 and 24. Run `pnpm test` for the build and coverage suite, or `pnpm coverage` after a build. View `coverage/index.html` for details.
 

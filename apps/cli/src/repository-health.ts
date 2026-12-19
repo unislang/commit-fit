@@ -9,6 +9,7 @@ import {
 } from '@commit-fit/analysis'
 import type { Automation, Report, Settings } from '@commit-fit/domain'
 
+/** Optional snapshot evidence for this repository. Missing inputs leave dependent checks unknown. */
 export interface ScanInputs {
   sbom?: { data: unknown; captured: string; source: string } | undefined
   comparison?: Automation['comparison']

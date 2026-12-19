@@ -270,3 +270,28 @@ test('file map reduces repeated paths to one tile and opens exactly the commits 
   ])
   await expect(page.locator('#chips')).toContainText('src/router.ts')
 })
+
+test('keeps keyboard, canvas, values and missing months aligned when the motion preference changes', async ({
+  page,
+}) => {
+  const { root, slider, period, button } = explorer(page)
+  const plot = root.locator('.quality-plot')
+  const reading = root.locator('.time-readout strong')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await period.selectOption('2024-12')
+  await slider.press('ArrowRight')
+  await expect(period).toHaveValue('2025-01')
+  await expect(reading).toHaveText('5')
+  await slider.press('ArrowRight')
+  await expect(reading).toHaveText('8')
+  await expect(plot.locator('canvas').first()).toBeVisible()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await slider.press('ArrowRight')
+  await expect(period).toHaveValue('2025-04')
+  await expect(reading).toHaveText('—')
+  await expect(root.locator('.time-tip')).toContainText('No eligible changes')
+  await slider.press('ArrowLeft')
+  await button('Data table').click()
+  await expect(root.locator('tbody [aria-pressed=true]')).toHaveText('2025-02')
+  await expect(reading).toHaveText('8')
+})

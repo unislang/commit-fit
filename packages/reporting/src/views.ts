@@ -79,7 +79,7 @@ export const views: View[] = [
   {
     name: 'AI engineering',
     description:
-      'Compare accepted task implementations. Savings use the matched successful trials in each replay.',
+      'Compare acceptance and the cost of all attempts per pass. The replay summaries below use matched successful trials.',
     panels: ['experiments', 'evidence', 'findings', 'complexity'],
   },
 ]
@@ -91,7 +91,7 @@ export const labels: Record<Panel, [string, string]> = {
   ],
   ownership: [
     'Concentrated ownership',
-    'Frequently touched paths with a single observed author. Identify a backup reviewer.',
+    'One author touched these frequent paths. Direct means a finding names the file. Associated only means another finding flagged the commit.',
   ],
   coupling: [
     'Change coupling',
@@ -143,7 +143,7 @@ export const labels: Record<Panel, [string, string]> = {
   ],
   impact: [
     'File history',
-    'Touches, churn and contributors with prior context. Use the project selector or search to narrow the history.',
+    'Direct counts commits with a finding on this path. Associated only counts flagged commits touching the file without a finding on it.',
   ],
   releases: [
     'Revision markers',

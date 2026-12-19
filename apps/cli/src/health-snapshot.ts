@@ -9,6 +9,7 @@ import {
   type HealthChange,
 } from '@commit-fit/domain'
 import { save } from './report-store.js'
+/** Where to keep the last published health result for one repository and optional branch. */
 export interface HistoryStore {
   directory: string
   identity: string

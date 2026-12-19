@@ -47,17 +47,13 @@ export async function scanHistory(
 ): Promise<Report> {
   const settings = opts.settings ?? defaults
   const repo = repository(repoPath, settings.git)
+  const input = { repoPath, repo, settings, opts, progress }
   const cache = settings.cache
-  if (!cache || (!cache.analysis && !cache.reviews))
-    return collect(repoPath, repo, settings, opts, progress)
+  if (!cache || (!cache.analysis && !cache.reviews)) return collect(input)
   const policy = fingerprint([settings.analysis, settings.git])
   return withDatabase(cache, 'results', (db) =>
     collect(
-      repoPath,
-      repo,
-      settings,
-      opts,
-      progress,
+      input,
       results(
         db,
         repo.shallow() ? { ...cache, analysis: false } : cache,
@@ -92,6 +88,16 @@ async function measureRevision(
 ): Promise<Commit> {
   const { repo, review, opts, settings, store, enrich, scanned } = context
   const input = repo.inspect(id, false)
+  if (input.diffUnavailable) {
+    const metadata = analyze(input, null, settings.analysis)
+    return {
+      ...metadata,
+      links: [],
+      findings: [],
+      summary:
+        'Diff unavailable at a shallow history boundary. Deepen the clone to measure this change.',
+    }
+  }
   const reader = patchReader(
     input.files,
     review ? (opts.maxDiffChars ?? inferenceDefaults.maxDiffChars) : 0,
@@ -113,14 +119,10 @@ async function measureRevision(
    */
   const readSources = (paths: string[]) =>
     repo.sources(input, paths, settings.analysis.complexity.maxBytes)
-  const c = analyze(
-    source,
-    ai,
-    settings.analysis,
-    opts.maxDiffChars,
-    patch,
-    readSources,
-  )
+  const c = analyze(source, ai, settings.analysis, opts.maxDiffChars, {
+    scanned: patch,
+    load: readSources,
+  })
   const enriched = enrich(c, input.message, scanned)
   return measureComplexity(
     enriched.commit,
@@ -131,23 +133,19 @@ async function measureRevision(
 
 /**
  * Rebuild history-wide facts from the currently reachable graph and completed local measurements.
- * @param repoPath - Display path of the repository.
- * @param repo - Adapter pinned to the scanned HEAD.
- * @param settings - Validated scan policy.
- * @param opts - Selected profile and history limit.
- * @param progress - Completion observer.
+ * @param input - Repository, validated policy, selected profile and progress observer.
  * @param store - Optional repository-scoped checkpoint store.
  * @returns A fresh report including live tags, project inventory and contributors.
  * @throws If Git, inference, analysis or checkpoint persistence fails.
  */
 async function collect(
-  repoPath: string,
-  repo: ReturnType<typeof repository>,
-  settings: Settings,
-  opts: ScanOptions,
-  progress: Progress,
+  input: Pick<RevisionContext, 'repo' | 'settings' | 'opts'> & {
+    repoPath: string
+    progress: Progress
+  },
   store?: Results,
 ): Promise<Report> {
+  const { repoPath, repo, settings, opts, progress } = input
   const review =
     opts.provider === 'offline'
       ? null
@@ -165,8 +163,8 @@ async function collect(
     if (review || commits.length % 100 === 0)
       progress(commits.length, ids.length, id)
   }
-  const inventoryRoots =
-    settings.analysis.rootPolicy === 'inventory' && !repo.shallow()
+  const history = store?.reuse.commits ? repo.resolveAuthors(commits) : commits
+  const inventoryRoots = settings.analysis.rootPolicy === 'inventory'
   const generated = new Date().toISOString()
   return {
     reuse: store?.reuse,
@@ -181,13 +179,13 @@ async function collect(
       commits,
       generated,
       settings.analysis.activityDays,
-      opts.limit !== undefined,
+      opts.limit !== undefined || repo.shallow(),
     ),
     provider: opts.provider,
     model: opts.model,
     ranges: settings.ranges,
     ...compile(
-      inventoryRoots ? commits.map(baseline) : commits,
+      inventoryRoots ? history.map(baseline) : history,
       settings.analysis.pairing,
     ),
   }

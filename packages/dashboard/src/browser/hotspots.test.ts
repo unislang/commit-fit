@@ -12,12 +12,7 @@ test('long paths stay distinct, searchable and selectable across pages', () => {
     expand = document.createElement('input')
   const select = vi.fn()
   const render = hotspotList(
-    container,
-    status,
-    prev,
-    next,
-    find,
-    expand,
+    { container, status, prev, next, find, expand },
     select,
   )
   const name =

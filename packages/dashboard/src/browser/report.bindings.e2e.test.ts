@@ -1,5 +1,6 @@
 /** @file Test report counts and line bindings against embedded data in Playwright. */
 
+import { readHistory } from '../history.js'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
@@ -35,14 +36,19 @@ test.beforeAll(async ({ browser }) => {
     const script = source.locator('script#report[type="application/json"]')
     await expect(script).toHaveCount(1)
     const raw: unknown = JSON.parse((await script.textContent()) ?? '')
-    report = reportSchema.parse(raw)
+    const blocks = await source
+      .locator('script[data-history]')
+      .allTextContents()
+    report = blocks.length
+      ? await readHistory(raw, blocks)
+      : reportSchema.parse(raw)
     if (directory) {
       const saved: unknown = JSON.parse(
         readFileSync(resolve(directory, 'knowledge.json'), 'utf8'),
       )
-      reportSchema.parse(saved)
+      const validated = reportSchema.parse(saved)
       expect(
-        isDeepStrictEqual(saved, raw),
+        isDeepStrictEqual(validated, report),
         'knowledge.json and embedded report must contain the same snapshot',
       ).toBe(true)
     }
@@ -265,10 +271,13 @@ test('overview counts, plotted labels and range tables follow report data, autho
 test('the diff table opens the exact commit with its file totals and old/new line ranges', async ({
   page,
 }) => {
-  const chronological = [...report.commits].sort(
-    (a, b) =>
-      Date.parse(a.committedAt ?? a.date) - Date.parse(b.committedAt ?? b.date),
-  )
+  const chronological = [...report.commits]
+    .sort(
+      (a, b) =>
+        Date.parse(a.committedAt ?? a.date) -
+        Date.parse(b.committedAt ?? b.date),
+    )
+    .slice(-100)
   await page.locator('#diff-toggle').click()
   const table = page.locator('#diff-data table')
   if (!chronological.length) {
@@ -375,7 +384,7 @@ test('health criteria, actions and evidence bind to their own expanded row', asy
   await page.locator('#healthLink').click()
   const checks = report.health ?? []
   const rows = page.locator('.diagnostics details')
-  await expect(rows).toHaveCount(checks.length)
+  await expect(rows).toHaveCount(Math.min(20, checks.length))
   const operators = {
     equal: '=',
     notEqual: '≠',
@@ -387,7 +396,7 @@ test('health criteria, actions and evidence bind to their own expanded row', asy
   const ordered = ['review', 'unknown', 'clear'].flatMap((state) =>
     checks.filter((c) => c.status === state),
   )
-  for (const [index, check] of ordered.entries()) {
+  for (const [index, check] of ordered.slice(0, 20).entries()) {
     const row = rows.nth(index)
     const summary = row.locator('summary')
     await expect(summary.locator('b')).toHaveText(check.title)
@@ -411,9 +420,9 @@ test('health criteria, actions and evidence bind to their own expanded row', asy
     if (check.status === 'review')
       await expect(row.locator('.check-body p')).toHaveText(check.action)
     const ids = terms.flatMap((t) =>
-      (check.observations[t.fact]?.examples ?? []).flatMap((e) =>
-        e.commit ? [e.commit.slice(0, 9)] : [],
-      ),
+      (check.observations[t.fact]?.examples ?? [])
+        .slice(0, 20)
+        .flatMap((e) => (e.commit ? [e.commit.slice(0, 9)] : [])),
     )
     await expect(row.locator('.check-evidence button .mono')).toHaveText(ids)
     await summary.press('Enter')
@@ -424,7 +433,10 @@ test('health criteria, actions and evidence bind to their own expanded row', asy
       .getByRole('combobox', { name: 'Show checks' })
       .selectOption(state)
     await expect(rows.locator('summary b')).toHaveText(
-      checks.filter((c) => c.status === state).map((c) => c.title),
+      checks
+        .filter((c) => c.status === state)
+        .slice(0, 20)
+        .map((c) => c.title),
     )
   }
 })
@@ -470,6 +482,33 @@ test('map line totals, native controls and file drill-down use only the selected
   )
 })
 
+/**
+ * Read the independent row indicator and the neutral text badge at the rendered viewport.
+ * @param row - One visible evidence item.
+ * @returns The bar color and badge colors for comparison with the active guide.
+ * @throws If a row has no label or its indicator is hidden or misplaced.
+ */
+async function rowIndicator(row: Locator) {
+  return row.evaluate((item) => {
+    const bar = getComputedStyle(item, '::before')
+    const badge = item.querySelector('.review-badge')
+    if (
+      !badge ||
+      bar.left !== '0px' ||
+      parseFloat(bar.borderLeftWidth) < 4 ||
+      parseFloat(bar.height) < item.clientHeight / 2 ||
+      bar.borderLeftStyle === 'none'
+    )
+      throw Error('Expected a visible left bar beside the review evidence')
+    const label = getComputedStyle(badge)
+    return {
+      bar: bar.borderLeftColor,
+      ink: label.color,
+      fill: label.backgroundColor,
+    }
+  })
+}
+
 test('review evidence links to the correct change and shows net file deltas alongside reductions', async ({
   page,
 }) => {
@@ -477,11 +516,36 @@ test('review evidence links to the correct change and shows net file deltas alon
   test.skip(!count, 'The scan has no review findings')
   await page.locator('#healthLink').click()
   const panel = page.locator('.review-queue')
-  const choice = panel.getByRole('combobox')
-  await expect(choice.locator('option:checked')).toHaveText(
-    'All findings · ' + String(count),
+  const findings = panel.getByRole('button', {
+    name: 'Findings ' + String(count),
+    exact: true,
+  })
+  await expect(findings).toHaveAttribute('aria-pressed', 'true')
+  const buckets = panel.locator('.review-filters button')
+  const displayed = await buckets.locator('span').allTextContents()
+  expect(displayed.map(Number).reduce((a, b) => a + b, 0)).toBe(count)
+  expect(Number(displayed[0])).toBe(
+    report.commits
+      .flatMap((c) => c.findings)
+      .filter((f) => f.severity === 'high').length,
   )
-  await choice.selectOption('improved')
+  const filter = panel.locator('.review-filters button:enabled').first()
+  await filter.press('Enter')
+  await expect(filter).toHaveAttribute('aria-pressed', 'true')
+  const indicator = await rowIndicator(panel.locator('li').first())
+  expect(
+    await filter.evaluate(
+      (button) => getComputedStyle(button, '::after').backgroundImage,
+    ),
+  ).toContain(indicator.bar)
+  await expect(panel.locator('.review-pages [role="status"]')).toContainText(
+    'of ' + (await filter.locator('span').innerText()),
+  )
+  await filter.press('Space')
+  await expect(filter).toHaveAttribute('aria-pressed', 'false')
+  const reductions = panel.getByRole('button', {
+    name: /^Complexity reductions /,
+  })
   const threshold =
     report.reporting?.functionComplexity ??
     defaults.reporting.functionComplexity
@@ -506,33 +570,107 @@ test('review evidence links to the correct change and shows net file deltas alon
       ),
     )
     .sort((a, b) => a.delta - b.delta)
+  const remaining = changes.filter((fn) => fn.after >= threshold)
+  await expect(reductions).toHaveText(
+    'Complexity reductions ' + String(changes.length),
+  )
   const first = changes[0]
-  if (first) {
-    const item = panel.locator('li').first()
-    await expect(item).toContainText(first.file)
-    await expect(item).toContainText(first.name)
-    await expect(item).toContainText(
-      'Net file change ' + (first.net > 0 ? '+' : '') + String(first.net),
-    )
-    await item.getByRole('button').click()
-    await expect(page.locator('#log > details[open]')).toContainText(first.id)
-  } else {
-    await expect(panel).toContainText('No matching evidence')
+  if (!first) {
+    await expect(reductions).toBeDisabled()
+    return
   }
+  await reductions.click()
+  const guideColors = await panel
+    .locator('.review-guide span')
+    .evaluateAll((keys) =>
+      keys.map((key) => getComputedStyle(key).borderLeftColor),
+    )
+  expect(new Set(guideColors).size).toBe(2)
+  for (const [index, change] of changes.slice(0, 5).entries()) {
+    const signal = await rowIndicator(panel.locator('li').nth(index))
+    expect(signal.bar).toBe(
+      guideColors[change.after >= threshold || change.net > 0 ? 0 : 1],
+    )
+    expect(signal.ink).toBe(indicator.ink)
+    expect(signal.fill).toBe(indicator.fill)
+  }
+  await expect(panel.locator('.review-filters button span')).toHaveText([
+    String(remaining.length),
+    String(changes.length - remaining.length),
+  ])
+  for (const [index, expected] of [
+    remaining.length,
+    changes.length - remaining.length,
+  ].entries()) {
+    const button = panel.locator('.review-filters button').nth(index)
+    if (!expected) {
+      await expect(button).toBeDisabled()
+      continue
+    }
+    await button.press('Enter')
+    await expect(panel.locator('li')).toHaveCount(Math.min(5, expected))
+    await expect(panel.locator('.review-badge').first()).toHaveText(
+      index === 0 ? 'Still needs review' : 'Below threshold',
+    )
+    await button.press('Space')
+  }
+  const item = panel.locator('li').first()
+  await expect(item.locator('.review-bar b')).toHaveText([
+    String(first.before),
+    String(first.after),
+  ])
+  await expect(item.locator('.review-badge')).toHaveText(
+    first.after >= threshold ? 'Still needs review' : 'Below threshold',
+  )
+  await expect(item.locator('.review-marker')).toHaveText(
+    'Review ≥ ' + String(threshold),
+  )
+  const geometry = await item
+    .locator('.review-track')
+    .last()
+    .evaluate((track) => ({
+      length: track.getBoundingClientRect().width,
+      bar: track.firstElementChild?.getBoundingClientRect().width ?? 0,
+      line: parseFloat(getComputedStyle(track).getPropertyValue('--limit')),
+    }))
+  const maximum = Math.max(threshold, first.before, first.after)
+  expect(geometry.length).toBeGreaterThan(0)
+  expect(geometry.bar / geometry.length).toBeCloseTo(first.after / maximum, 2)
+  expect(geometry.line / 100).toBeCloseTo(threshold / maximum, 4)
+  await expect(item.locator('.review-file dd')).toHaveText(
+    [first.delta, first.net - first.delta, first.net].map(
+      (n) => (n > 0 ? '+' : '') + String(n),
+    ),
+  )
+  await expect(item).toContainText(first.file)
+  await expect(item).toContainText(first.name)
+  await expect(item).toContainText(
+    'Net file change ' + (first.net > 0 ? '+' : '') + String(first.net),
+  )
+  await item.getByRole('button').click()
+  await expect(page.locator('#log > details[open]')).toContainText(first.id)
 })
 
 test('project cards display the manifest inventory and drill into unique matching commits', async ({
   page,
 }) => {
   await page.locator('#projectsLink').click()
-  const projects = report.projects ?? []
+  const projects = (report.projects ?? []).slice(0, 12)
   const cards = page.locator('#projects article')
   await expect(cards).toHaveCount(projects.length)
   const history = new Map<string, Commit[]>()
   for (const commit of report.commits) {
     for (const root of new Set(commit.files.map((f) => f.project ?? '.'))) {
       const list = history.get(root) ?? []
-      list.push(commit)
+      const files = commit.files.filter((f) => (f.project ?? '.') === root)
+      list.push({
+        ...commit,
+        files,
+        findings: commit.findings.filter(
+          (f) =>
+            !f.location || files.some((file) => file.path === f.location?.path),
+        ),
+      })
       history.set(root, list)
     }
   }

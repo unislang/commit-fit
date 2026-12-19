@@ -32,6 +32,8 @@ const files = [
 type Implementation =
   | ts.FunctionDeclaration
   | ts.MethodDeclaration
+  | ts.GetAccessorDeclaration
+  | ts.SetAccessorDeclaration
   | ts.FunctionExpression
   | ts.ArrowFunction
 
@@ -115,7 +117,16 @@ function missingDocumentation(source: ts.SourceFile) {
    */
   function visit(node: ts.Node) {
     if (
-      (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) &&
+      ts.isInterfaceDeclaration(node) &&
+      node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) &&
+      !ts.getJSDocCommentsAndTags(node).filter(ts.isJSDoc).at(-1)?.comment
+    )
+      gaps.push(source.fileName + ' interface ' + node.name.text)
+    if (
+      (ts.isFunctionDeclaration(node) ||
+        ts.isMethodDeclaration(node) ||
+        ts.isGetAccessorDeclaration(node) ||
+        ts.isSetAccessorDeclaration(node)) &&
       node.body
     )
       check(node, node)
@@ -185,4 +196,16 @@ test('domain guides explain purpose, structure, expectations and usage', () => {
     }
   }
   expect(gaps).toEqual([])
+})
+test('covers exported interfaces and accessors in addition to named functions', () => {
+  const input = ts.createSourceFile(
+    'sample.ts',
+    '/** @file Example. */\nexport interface Sample{}\nconst s={get value(){return 1}}',
+    ts.ScriptTarget.Latest,
+    true,
+  )
+  expect(missingDocumentation(input)).toEqual([
+    'sample.ts interface Sample',
+    'sample.ts#3 description',
+  ])
 })

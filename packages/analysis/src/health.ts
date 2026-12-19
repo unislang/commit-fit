@@ -10,6 +10,7 @@ import {
   type Report,
 } from '@commit-fit/domain'
 
+/** Compute a named health fact from the immutable report. Use a null value when evidence is insufficient. */
 export interface Diagnostic {
   id: string
   measure: (

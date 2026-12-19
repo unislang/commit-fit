@@ -3,6 +3,16 @@
 import { summarizeActivity, type Report } from '@commit-fit/domain'
 
 /**
+ * Format the elapsed time at scan time in whole days.
+ * @param days - Number of complete days since the latest change.
+ * @returns Short duration suitable for a "last commit" label.
+ */
+function duration(days: number) {
+  if (days === 0) return 'under a day'
+  return days === 1 ? '1 day' : String(days) + ' days'
+}
+
+/**
  * Summarize recency and adjacent activity windows.
  * @param container - Destination for the summary.
  * @param report - Report with optional activity measurements.
@@ -26,13 +36,7 @@ export function showActivity(container: HTMLElement, report: Report) {
   if (daysSince === null || !latestAt) {
     age.textContent = 'Last commit unknown'
   } else {
-    const elapsed =
-      daysSince === 0
-        ? 'under a day'
-        : daysSince === 1
-          ? '1 day'
-          : String(daysSince) + ' days'
-    age.textContent = `Last commit ${elapsed} ago · ${latestAt.slice(0, 10)} UTC`
+    age.textContent = `Last commit ${duration(daysSince)} ago · ${latestAt.slice(0, 10)} UTC`
     const period = windowDays === 1 ? 'day' : String(windowDays) + ' days'
     counts.textContent = `${String(recent)} ${recent === 1 ? 'commit' : 'commits'} in the last ${period} · ${String(previous)} in the prior ${period}`
   }
@@ -43,5 +47,8 @@ export function showActivity(container: HTMLElement, report: Report) {
     (excluded
       ? ` · ${String(excluded)} ${excluded === 1 ? 'date' : 'dates'} excluded`
       : '')
+  if (report.commits.some((c) => c.diffUnavailable))
+    scope.textContent +=
+      ' · Shallow history. Diff charts exclude changes with missing parents.'
   container.replaceChildren(age, counts, scope)
 }

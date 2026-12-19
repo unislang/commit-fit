@@ -1,5 +1,21 @@
 {
   "name": "commit-fit",
+  "private": true,
+  "author": "Robert Lindley",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/unislang/commit-fit.git"
+  },
+  "description": "Explore Git history, code complexity and review findings in a local, interactive dashboard.",
+  "keywords": [
+    "git",
+    "cli",
+    "code-review",
+    "code-quality",
+    "dashboard",
+    "mastra"
+  ],
   "version": "1.0.0",
   "type": "module",
   "engines": {

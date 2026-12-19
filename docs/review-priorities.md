@@ -16,6 +16,14 @@ node apps/cli/dist/index.js --out .commit-fit/before query --priorities --json
 
 ## Read the evidence
 
+Select **Findings** for review order or **Complexity reductions** for measured changes. Each group shows the number of observations and its share of that view. Select a group to filter, then press it again to return to all results. The counts describe events across history. One function can appear more than once.
+
+The **left bar** marks the row's review signal for that revision. In **Findings**, red means High, amber means Elevated, blue means Review and slate means Context. In **Complexity reductions**, amber means the function still met the threshold or complexity rose across the file. Green means the function finished below the threshold and the file score stayed flat or fell. The signal applies only to the evidence shown in that row.
+
+The neutral badges and filters in **Complexity reductions** describe the function alone. Read each chart from the gray **Before** bar to **After** and any **Later** measurement. Compare lengths within the same chart. The dashed line marks the configured function complexity threshold. A green function bar can sit beside an amber row when the rest of the file gained complexity. Check the labels and the stated distance from the threshold for the exact result. Method length, nesting and switch cases have their own units.
+
+For example, in the self-scan, `analyze` fell from 70 to 14. That still left it four points over the review threshold of 10. Its function score fell by 56 while other code in the same file gained 70, so the file total rose by 14. **Other code** is the file delta minus the selected function delta. Inspect the diff for new branches or extracted helpers before interpreting the change as an improvement across the file.
+
 | Priority | What to do |
 | --- | --- |
 | High | Check the impact of high-severity findings first. Trace inputs for executable code and verify any text-only matches manually. |

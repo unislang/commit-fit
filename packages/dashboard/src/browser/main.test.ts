@@ -2,6 +2,7 @@
 /** @file Test repository and portfolio initialization and linked filters. */
 
 import { test, expect, vi } from 'vitest'
+import { encodeSnapshot } from '../history.js'
 import { readFileSync } from 'node:fs'
 import { analyze, compile, measureComplexity } from '@commit-fit/analysis'
 const chart = vi.hoisted(() => ({
@@ -177,13 +178,21 @@ test('charts, search, contributor history, pagination and expanded ranges stay i
   await import('./main.js')
   expect(chart.resize).toHaveBeenCalled()
   expect(chart.labels).toContain('53 · 98%')
-  expect(document.querySelectorAll('#log details')).toHaveLength(50)
+  expect(
+    document.querySelectorAll(
+      '#log details, #projects article, #health article, #trends article',
+    ),
+  ).toHaveLength(0)
   node('.skip').click()
   node('#dimension').dispatchEvent(new Event('input'))
   node('#files-toggle').click()
   node('#files-data button').click()
   node('#reset').click()
   node('#files-toggle').click()
+  await navigate(() => {
+    location.hash = '#changes'
+  })
+  expect(document.querySelectorAll('#log details')).toHaveLength(50)
   node('#more').click()
   expect(document.querySelectorAll('#log details')).toHaveLength(54)
   const details = node('#log details')
@@ -214,6 +223,10 @@ test('charts, search, contributor history, pagination and expanded ranges stay i
       action()
     })
   }
+  await navigate(() => {
+    location.hash = '#overview'
+  })
+  expect(node('#log').childElementCount).toBe(0)
   node('#author').dispatchEvent(new Event('input'))
   node('#jump button').click()
   expect(document.activeElement?.id).toBe('exploreHome')
@@ -252,8 +265,11 @@ test('charts, search, contributor history, pagination and expanded ranges stay i
   await navigate(() => {
     location.hash = '#reports'
   })
-  node('.roles button').click()
-  node('.report-shortcuts button').click()
+  expect(node('#history').hidden).toBe(true)
+  node('.report-scope').click()
+  expect(node('#history').hidden).toBe(false)
+  node('.report-scope').click()
+  expect(node('.report-scope').getAttribute('aria-expanded')).toBe('false')
   const picker = node('#persona')
   if (!(picker instanceof HTMLSelectElement)) throw Error()
   picker.selectedIndex = 2
@@ -313,7 +329,7 @@ test('charts, search, contributor history, pagination and expanded ranges stay i
   await navigation
   expect(node('#overview').hidden).toBe(true)
   expect(node('#changes').hidden).toBe(false)
-  expect(node('#metrics strong').textContent).toBe('1')
+  expect(node('#navCount').textContent).toBe('1')
   node('#reset').click()
   const other = document.querySelectorAll('#log details')[4]
   other?.setAttribute('open', '')
@@ -402,4 +418,68 @@ test('fails clearly when the dashboard controls are missing or malformed', async
       '</script>'
     await expect(import('./main.js')).rejects.toThrow(reason)
   }
+})
+
+test('opens a segmented snapshot and cancels stale large-history searches on reset', async (t) => {
+  vi.resetModules()
+  t.onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      /** Ignore chart layout in this DOM fixture. */
+      observe() {}
+    },
+  )
+  window.history.replaceState(null, '', '#changes')
+  const base = analyze({
+    id: 'a',
+    name: 'A',
+    email: 'a',
+    parents: [],
+    date: '2025-01-01',
+    subject: 'sample',
+    message: '',
+    diff: '',
+    files: [],
+  })
+  delete base.tags
+  const commits = Array.from({ length: 501 }, (_, i) => ({
+    ...base,
+    id: 'id-' + String(i),
+  }))
+  const data = encodeSnapshot({
+    repo: 'sample',
+    head: 'id-500',
+    provider: 'offline',
+    generated: 'now',
+    profiles: [],
+    commits,
+  })
+  document.documentElement.innerHTML = readFileSync(
+    'packages/dashboard/src/browser/index.html',
+    'utf8',
+  )
+    .replace('__APP_CSS__', '')
+    .replace('__REPORT_JSON__', () => data)
+  await import('./main.js')
+  await vi.waitFor(() => {
+    expect(node('#navCount').textContent).toBe('501')
+  })
+  const search = node('#filters input')
+  if (!(search instanceof HTMLInputElement)) throw Error()
+  search.value = 'id-410'
+  search.dispatchEvent(new Event('input'))
+  expect(node('#navCount').textContent).toBe('501')
+  await vi.waitFor(() => {
+    expect(node('#navCount').textContent).toBe('1')
+  })
+  expect(node('#log summary').textContent).toContain('id-410')
+  search.value = 'unused'
+  search.dispatchEvent(new Event('input'))
+  node('#reset').click()
+  expect(node('#navCount').textContent).toBe('501')
+  expect(document.querySelectorAll('#log > details')).toHaveLength(50)
+  window.history.replaceState(null, '', '#overview')
 })

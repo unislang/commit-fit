@@ -92,6 +92,10 @@ test('all dashboard dimensions and search fields are available', () => {
     'Tag',
   ])
     assert.equal(keys(c, k).length, 1)
+  const boundary = { ...c, diffUnavailable: 'shallow' as const }
+  for (const dim of ['Files', 'Lines'])
+    assert.deepEqual(keys(boundary, dim), [])
+  assert.deepEqual(keys(boundary, 'Author'), [c.author])
   assert.throws(() => keys(c, 'invalid'))
   for (const dim of ['Manager', 'Tool', 'Library', 'Language'])
     assert.deepEqual(keys(c, dim), [])

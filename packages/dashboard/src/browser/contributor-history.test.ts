@@ -62,3 +62,43 @@ test('aligns counts with both sides of every follow-up and filters the right aut
   expect(filter.mock.calls).toEqual([['ada'], ['pat']])
   expect(open.mock.calls).toEqual([['0123456789a'], ['abcdef01234']])
 })
+
+test('pages contributors independently from each author’s follow-ups and rules', () => {
+  const profiles: Profile[] = Array.from({ length: 21 }, (_, i) => ({
+    author: String(i),
+    name: 'Member ' + String(i),
+    count: 25,
+    churn: 25,
+    review: false,
+    patterns: Object.fromEntries(
+      Array.from({ length: 25 }, (_, j) => ['Rule ' + String(j), 1]),
+    ),
+    signals: Array.from({ length: 25 }, (_, j) => ({
+      kind: 'fix',
+      source: 'fix' + String(j),
+      id: String(j),
+      date: '2025-01-01',
+    })),
+  }))
+  const root = document.createElement('div')
+  contributorHistory(
+    root,
+    profiles,
+    new Set(profiles.map((p) => p.author)),
+    vi.fn(),
+    vi.fn(),
+  )
+  expect(root.querySelectorAll('details')).toHaveLength(20)
+  root.querySelectorAll('button')[1]?.click()
+  expect(root.querySelectorAll('details')).toHaveLength(1)
+  const item = root.querySelector('details')
+  if (!item) throw Error()
+  item.open = true
+  item.dispatchEvent(new Event('toggle'))
+  for (const pane of item.querySelectorAll('section')) {
+    expect(pane.querySelectorAll('tbody tr')).toHaveLength(20)
+    pane.querySelectorAll('button')[1]?.click()
+    expect(pane.querySelectorAll('tbody tr')).toHaveLength(5)
+  }
+  expect(root.textContent).toContain('fix24')
+})

@@ -8,6 +8,7 @@ import type { Task } from '../../../../../manifest.js'
 import { implementTaskInputsSchema, type Variant } from './inputs.schema.js'
 import { implementTaskOutputsSchema } from './outputs.schema.js'
 
+/** Shared trial inputs. Each variant receives its own writable copy of the initial files. */
 export interface ImplementationContext {
   task: Task
   initial: ReadonlyMap<string, string>
@@ -42,14 +43,10 @@ export function createImplementTaskStep({
      */
     execute: async ({ inputData: { variant } }) => {
       const files = new Map(initial)
-      const usage = await implement(
-        task,
-        files,
-        guidance[variant],
-        options,
+      const usage = await implement(task, files, guidance[variant], options, {
         maxSteps,
         factory,
-      )
+      })
       const edits = task.files
         .filter((path) => initial.get(path) !== files.get(path))
         .map((path) => ({ path, content: files.get(path) ?? null }))

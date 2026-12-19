@@ -80,6 +80,8 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
   const next = el(controls, 'button', '→')
   next.setAttribute('aria-label', 'Next period')
   const period = el(controls, 'select')
+  const windowLabel = el(panel, 'small', undefined, 'time-window')
+  panel.insertBefore(windowLabel, frame)
   period.setAttribute('aria-label', 'Selected period')
   panel.insertBefore(controls, frame)
   const insight = el(panel, 'div', undefined, 'row time-insight')
@@ -94,6 +96,10 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
   const context = el(panel, 'section', undefined, 'time-context')
   let rows: Commit[] = []
   let series: Period[] = []
+  const windowSize = 120
+  let visible: Period[] = []
+  let plotted = -1
+  let start = -1
   let scope = ''
   let index = 0
   let timer: number | undefined
@@ -118,22 +124,36 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
     play.textContent = 'Play'
   }
   /**
-   * Move all time-dependent views to the selected period.
-   * @param at - Requested period index.
+   * Keep the period menu and table aligned to the current newest-first window.
    */
-  function show(at: number) {
-    index = at
-    const point = series[index]
-    numbers.replaceChildren()
-    context.hidden = !point
-    controls.hidden = frame.hidden = !point
-    if (!point) return
-    track.show(index, point)
-    period.selectedIndex = index
-    previous.disabled = index === 0
-    next.disabled = index === series.length - 1
-    play.disabled = series.length < 2
-    const cc = complexity()
+  function pageForSelection() {
+    const laterPages = Math.floor((series.length - 1 - index) / windowSize)
+    const limit = series.length - laterPages * windowSize
+    const offset = Math.max(0, limit - windowSize)
+    if (offset !== start) {
+      plotted = -1
+      start = offset
+      visible = series.slice(start, limit)
+      period.replaceChildren()
+      for (const entry of visible) period.add(new Option(entry.date))
+      if (!tableArea.hidden) tabulate()
+      windowLabel.hidden = series.length <= windowSize
+      windowLabel.textContent =
+        'Periods ' +
+        number(start + 1) +
+        '–' +
+        number(limit) +
+        ' of ' +
+        number(series.length) +
+        ' · Move through history to change the visible range.'
+    }
+  }
+  /**
+   * Describe the selected period in the active metric's units.
+   * @param point - Current observation.
+   * @param cc - Whether the measurement tracks complexity.
+   */
+  function readout(point: Period, cc: boolean) {
     const prior = previousPeriod(series, index)
     const suffix = cc ? '' : '%'
     /**
@@ -158,13 +178,9 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
       el(list, 'dt', label)
       el(list, 'dd', value)
     }
-    const diff =
-      point.close !== null && prior !== null ? point.close - prior : null
     stat(
       'vs prior ' + scale.value.toLowerCase(),
-      diff === null
-        ? '—'
-        : (diff > 0 ? '+' : '') + number(diff) + (cc ? '' : ' pp'),
+      difference(point.close, prior, cc),
     )
     stat(rolling.value + '-period mean', fmt(point.average))
     stat('Measured', number(point.eligible) + ' / ' + number(point.rows.length))
@@ -176,19 +192,13 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
         '+' + number(point.increases) + ' / −' + number(point.decreases),
       )
     }
-    closer.hidden = scale.selectedIndex === 2
-    closer.textContent =
-      scale.selectedIndex === 0 ? 'Explore months' : 'Explore days'
-    affected.disabled = !point.selected.length
-    affected.textContent =
-      'Open matching commits (' + String(point.selected.length) + ')'
-    affected.onclick = () => {
-      pause()
-      open(
-        point.date + ' · ' + metric(),
-        point.selected.map((c) => c.id),
-      )
-    }
+  }
+  /**
+   * Explain the magnitude of changes behind the closing balance or affected share.
+   * @param point - Selected period.
+   * @param cc - Whether the measurement tracks complexity.
+   */
+  function describeMovement(point: Period, cc: boolean) {
     tip.textContent = !point.eligible
       ? 'No eligible changes in this period. Missing measurements are shown as gaps.'
       : cc
@@ -205,28 +215,76 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
           ' affected commits out of ' +
           String(point.eligible) +
           ' measured. Differences are in percentage points.'
-    inspectPeriod(context, point, metric(), open)
+  }
+  /**
+   * Update just the active visualization.
+   * @param point - Selected period.
+   * @param localIndex - Offset within the visible time window.
+   * @param cc - Whether the measurement tracks complexity.
+   */
+  function displayPeriod(point: Period, localIndex: number, cc: boolean) {
     if (!map.root.hidden) map.update(point.rows)
-    else if (!chartArea.hidden)
-      chart?.setOption(
-        qualityOptions(
-          series,
-          cc,
-          Number(rolling.value),
-          at,
-          scale.value.toLowerCase(),
-        ),
-        true,
+    else if (!chartArea.hidden) {
+      const options = qualityOptions(
+        visible,
+        cc,
+        Number(rolling.value),
+        { index: localIndex, previous: plotted },
+        scale.value.toLowerCase(),
       )
-    else {
-      tableArea
-        .querySelector('[aria-pressed="true"]')
-        ?.setAttribute('aria-pressed', 'false')
-      const selected = tableArea.querySelector('tbody')?.rows[at]
-      selected?.querySelector('button')?.setAttribute('aria-pressed', 'true')
-      if (selected)
-        tableArea.scrollTop = selected.offsetTop - tableArea.clientHeight / 2
+      chart?.setOption(options, { notMerge: !options.animation })
+      plotted = localIndex
+    } else highlightPeriod(localIndex)
+  }
+  /**
+   * Move the selected table row into view and synchronize native button state.
+   * @param localIndex - Position inside the bounded table window.
+   */
+  function highlightPeriod(localIndex: number) {
+    tableArea
+      .querySelector('[aria-pressed="true"]')
+      ?.setAttribute('aria-pressed', 'false')
+    const selected = tableArea.querySelector('tbody')?.rows[localIndex]
+    selected?.querySelector('button')?.setAttribute('aria-pressed', 'true')
+    if (selected)
+      tableArea.scrollTop = selected.offsetTop - tableArea.clientHeight / 2
+  }
+  /**
+   * Move all time-dependent views to the selected period.
+   * @param at - Requested period index.
+   */
+  function show(at: number) {
+    index = at
+    const point = series[index]
+    numbers.replaceChildren()
+    context.hidden = !point
+    controls.hidden = frame.hidden = !point
+    if (!point) return
+    track.show(index, point)
+    pageForSelection()
+    const localIndex = index - start
+    period.selectedIndex = localIndex
+    previous.disabled = index === 0
+    next.disabled = index === series.length - 1
+    play.disabled = series.length < 2
+    const cc = complexity()
+    readout(point, cc)
+    closer.hidden = scale.selectedIndex === 2
+    closer.textContent =
+      scale.selectedIndex === 0 ? 'Explore months' : 'Explore days'
+    affected.disabled = !point.selected.length
+    affected.textContent =
+      'Open matching commits (' + String(point.selected.length) + ')'
+    affected.onclick = () => {
+      pause()
+      open(
+        point.date + ' · ' + metric(),
+        point.selected.map((c) => c.id),
+      )
     }
+    describeMovement(point, cc)
+    inspectPeriod(context, point, metric(), open)
+    displayPeriod(point, localIndex, cc)
   }
   /**
    * Rebuild the equivalent time series table.
@@ -247,13 +305,13 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
     ])
       el(header, 'th', label).scope = 'col'
     const body = table.createTBody()
-    for (const [i, p] of series.entries()) {
+    for (const [i, p] of visible.entries()) {
       const tr = body.insertRow()
       const button = el(tr.insertCell(), 'button', p.date, 'link')
       button.setAttribute('aria-pressed', 'false')
       button.onclick = () => {
         pause()
-        show(i)
+        show(start + i)
       }
       const stats = cc
         ? [p.open, p.low, p.high, p.close, p.increases - p.decreases]
@@ -268,26 +326,10 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
     }
   }
   /**
-   * Recompute the series while preserving a preferred calendar selection.
-   * @param date - Optional date to keep in view.
+   * Render the active mode, measurement guidance, legend and reversal shortcut.
+   * @param cc - Whether to display the candle legend and offset control.
    */
-  function draw(date?: string) {
-    pause()
-    series = qualitySeries(
-      rows,
-      metric(),
-      Number(rolling.value),
-      scales[scale.selectedIndex],
-      scope,
-    )
-    period.replaceChildren()
-    for (const p of series) period.add(new Option(p.date))
-    track.draw(series)
-    broader.disabled = !scope
-    const cc = complexity()
-    heading.textContent = series.length
-      ? metric() + ' · ' + (scope || 'All dates')
-      : 'No dated non-merge commits in this selection'
+  function describeView(cc: boolean) {
     for (const button of [trend, files, data])
       button.setAttribute('aria-pressed', String(active === button))
     chartArea.hidden = active !== trend
@@ -311,6 +353,13 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
     el(legend, 'span', cc ? 'Close' : 'Rate', 'key-line')
     el(legend, 'span', rolling.value + '-period mean', 'key-mean')
     tip.textContent = ''
+    linkReversal(cc)
+  }
+  /**
+   * Link the largest observed reversal in the filtered history to its period.
+   * @param cc - Whether reversal measurements apply.
+   */
+  function linkReversal(cc: boolean) {
     const peak = series.reduce<Period | undefined>(
       (best, p) => (p.reversal > (best?.reversal ?? 0) ? p : best),
       undefined,
@@ -324,10 +373,37 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
         show(series.indexOf(peak))
       }
     }
+  }
+  /**
+   * Recompute the series while preserving a preferred calendar selection.
+   * @param date - Optional date to keep in view.
+   * @param reuse - Keep the existing measurements when only the display mode changes.
+   */
+  function draw(date?: string, reuse = false) {
+    pause()
+    if (!reuse)
+      series = qualitySeries(
+        rows,
+        metric(),
+        Number(rolling.value),
+        scales[scale.selectedIndex],
+        scope,
+      )
+    start = -1
+    visible = []
+    windowLabel.hidden = true
+    tableArea.replaceChildren()
+    period.replaceChildren()
+    track.draw(series)
+    broader.disabled = !scope
+    const cc = complexity()
+    heading.textContent = series.length
+      ? metric() + ' · ' + (scope || 'All dates')
+      : 'No dated non-merge commits in this selection'
+    describeView(cc)
     const saved = series.findLastIndex(
       (p) => date?.startsWith(p.date) || (date && p.date.startsWith(date)),
     )
-    if (!tableArea.hidden) tabulate()
     show(saved < 0 ? series.length - 1 : saved)
   }
   /**
@@ -350,7 +426,7 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
   for (const button of [trend, files, data])
     button.onclick = () => {
       active = button
-      draw(period.value)
+      draw(period.value, true)
       if (active === trend) chart?.resize()
     }
   measure.onchange = rolling.onchange = () => {
@@ -362,7 +438,7 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
   }
   period.onchange = () => {
     pause()
-    show(period.selectedIndex)
+    show(start + period.selectedIndex)
   }
   previous.onclick = () => {
     pause()
@@ -394,10 +470,10 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
       if (!chart) {
         chart = init(plot, undefined, { renderer: 'canvas' })
         chart.on('click', (p) => {
-          const at = series.findIndex((item) => item.date === p.name)
+          const at = visible.findIndex((item) => item.date === p.name)
           if (at >= 0) {
             pause()
-            show(at)
+            show(start + at)
           }
         })
         new ResizeObserver(() => chart?.resize()).observe(plot)
@@ -407,7 +483,19 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
         items.some((item, i) => item !== rows[i])
       rows = items
       if (changed) reset()
-      else draw(period.value)
+      else draw(period.value, true)
     },
   }
+}
+/**
+ * Describe a change from a comparable period in score or percentage points.
+ * @param current - Closing measurement for the selected period.
+ * @param prior - Measurement for its calendar predecessor.
+ * @param cc - Whether the values are complexity scores.
+ * @returns A signed difference or a missing-data marker.
+ */
+function difference(current: number | null, prior: number | null, cc: boolean) {
+  if (current === null || prior === null) return '—'
+  const diff = current - prior
+  return (diff > 0 ? '+' : '') + number(diff) + (cc ? '' : ' pp')
 }

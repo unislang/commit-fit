@@ -1,17 +1,27 @@
 /** @file Render role-based insight panels, task comparisons and project inventories. */
 
+import { screenings } from './features/screenings.js'
+import { outcomeView } from './outcome-view.js'
+import { pages, paginate } from './pagination.js'
 import { el as add } from './element.js'
-import { jump } from './personas.js'
 import { showCoupling } from './diagram.js'
-import type { Report, Commit, Panel, View } from '@commit-fit/domain'
-import { insights, labels, views, type Entry } from '@commit-fit/reporting'
+import type { Report, Commit, Panel } from '@commit-fit/domain'
+import { roleClient } from './role-client.js'
+import {
+  type FileScope,
+  type RoleResult as Results,
+  type Comparison,
+  labels,
+  views,
+  type Entry,
+} from '@commit-fit/reporting'
 /**
  * Format counts using browser locale conventions.
  * @param value - Numeric count.
  * @returns Localized display text.
  */
 const n = (value: number) => value.toLocaleString()
-type Results = ReturnType<typeof insights>
+
 type Select = (entry: Entry) => void
 
 /**
@@ -19,7 +29,7 @@ type Select = (entry: Entry) => void
  * @param card - Destination panel.
  * @param run - Selected replay result.
  */
-function experiment(card: HTMLElement, run: Results['experiments'][number]) {
+function experiment(card: HTMLElement, run: Comparison['experiments'][number]) {
   const { task, provider, generated, baselineHash, candidateHash } = run
   add(
     card,
@@ -42,9 +52,9 @@ function experiment(card: HTMLElement, run: Results['experiments'][number]) {
         n(trials.length) +
         ' passed',
     )
-    for (const t of trials)
+    pages(card, trials, variant + ' trials', (target, t) => {
       add(
-        card,
+        target,
         'small',
         [
           t.acceptance ? 'Passed' : 'Failed',
@@ -57,8 +67,9 @@ function experiment(card: HTMLElement, run: Results['experiments'][number]) {
           ...t.failures,
         ].join(' · '),
       )
+    })
   }
-  for (const m of task.summary)
+  for (const m of run.outcomes.summary)
     add(
       card,
       'p',
@@ -79,6 +90,47 @@ function experiment(card: HTMLElement, run: Results['experiments'][number]) {
 }
 
 /**
+ * Show the observation scope and skipped data for file-based comparisons.
+ * @param card - Parent report card.
+ * @param key - Requested dimension.
+ * @param results - Materialized role projection.
+ */
+function describePanel(card: HTMLElement, key: Panel, results: Results) {
+  const { policy, measured, paths, skipped } = results
+  if (key === 'matrix')
+    add(
+      card,
+      'small',
+      n(measured) +
+        ' of ' +
+        n(paths ?? 0) +
+        ' paths classified · ≥ ' +
+        n(policy.frequentChanges) +
+        ' changes · ≥ ' +
+        n(policy.functionComplexity) +
+        ' CC',
+    )
+  if (key === 'coupling')
+    add(
+      card,
+      'small',
+      n(skipped) +
+        ' commits above ' +
+        n(policy.cochangeMaxFiles) +
+        ' files skipped',
+    )
+  if (key === 'coupling' && results.budgetSkipped)
+    add(
+      card,
+      'p',
+      'Partial history · ' +
+        n(results.budgetSkipped) +
+        ' older commits omitted by the co-change pair budget. Narrow the selection to inspect those changes.',
+    )
+  if (key === 'coupling' && results.hubs.length)
+    showCoupling(card, results.hubs)
+}
+/**
  * Build a paged insight panel with links to supporting changes.
  * @param grid - Panel grid.
  * @param key - Panel kind.
@@ -96,32 +148,8 @@ function panel(
   card.id = 'report-' + key
   add(card, 'h2', name)
   add(card, 'small', description)
-  const { policy, measured, paths, skipped } = results
-  if (key === 'matrix')
-    add(
-      card,
-      'small',
-      n(measured) +
-        ' of ' +
-        n(paths) +
-        ' paths classified · ≥ ' +
-        n(policy.frequentChanges) +
-        ' changes · ≥ ' +
-        n(policy.functionComplexity) +
-        ' CC',
-    )
-  if (key === 'coupling')
-    add(
-      card,
-      'small',
-      n(skipped) +
-        ' commits above ' +
-        n(policy.cochangeMaxFiles) +
-        ' files skipped',
-    )
-  if (key === 'coupling' && results.hubs.length)
-    showCoupling(card, results.hubs)
-  const entries = results.panels[key]
+  describePanel(card, key, results)
+  const entries = results.panels[key] ?? []
   if (!entries.length) {
     add(
       card,
@@ -135,16 +163,12 @@ function panel(
     )
     return
   }
+  const controls = add(card, 'div')
   const list = add(card, 'div', '', 'rank')
   const max = entries.reduce((m, item) => Math.max(m, item.value), 1)
-  let start = 0
-  const more = add(card, 'button', '', 'link')
-  /**
-   * Display the next group of results for this panel.
-   */
-  function show() {
-    const end = Math.min(entries.length, start + 5)
-    for (const entry of entries.slice(start, end)) {
+  paginate(controls, entries, name, { size: 5 }, (rows, start) => {
+    list.replaceChildren()
+    for (const [index, entry] of rows.entries()) {
       const row = add(list, 'button')
       row.disabled = !entry.ids.length
       row.onclick = () => {
@@ -154,90 +178,83 @@ function panel(
       add(row, 'b', n(entry.value) + (key === 'entropy' ? '%' : ''))
       add(row, 'small', entry.detail)
       add(row, 'i').style.width = String((100 * entry.value) / max) + '%'
-      const run = results.experiments[start++]
-      if (key === 'experiments' && run) experiment(list, run)
+      const run = results.comparison?.experiments[start + index]
+      if (key === 'experiments' && run) {
+        const details = add(list, 'details', '', 'trial-records')
+        add(details, 'summary', 'Trial records and paired savings')
+        experiment(details, run)
+      }
     }
-    more.hidden = end === entries.length
-    more.textContent = 'Show more · ' + n(entries.length - end) + ' remaining'
-  }
-  more.onclick = show
-  show()
+  })
 }
 /**
- * Create the role switcher and connect insights to the change log.
+ * Connect the selected role’s insights to the change log.
  * @param root - Report focus section.
  * @param report - Complete report.
  * @param select - Drill-down callback.
- * @param choose - Optional role change handler.
  * @returns A renderer accepting filtered rows and an optional role index.
  */
-export function brief(
-  root: HTMLElement,
-  report: Report,
-  select: Select,
-  choose?: (index: number) => void,
-) {
-  const bar = add(root, 'div', '', 'row')
-  const chooser = add(bar, 'div', '', 'inline roles')
-  chooser.setAttribute('role', 'group')
-  chooser.setAttribute('aria-label', 'Report focus')
-  const print = add(bar, 'button', 'Print / PDF')
-  print.onclick = () => {
-    window.print()
-  }
+export function brief(root: HTMLElement, report: Report, select: Select) {
   const content = add(root, 'div')
+  const client = roleClient(report)
   const roles = [...views, ...(report.reporting?.views ?? [])]
-  let active = roles[0]
-  let results: Results
   /**
-   * Refresh the selected view’s panels and button state.
-   * @param view - Active report view.
-   */
-  function render(view: View) {
-    active = view
-    for (const [i, b] of [...chooser.children].entries())
-      b.setAttribute('aria-pressed', String(roles[i] === active))
-    content.replaceChildren()
-    add(content, 'p', view.description, 'question').setAttribute(
-      'role',
-      'status',
-    )
-    add(
-      content,
-      'small',
-      n(results.nonMerge) +
-        ' non-merge changes · ' +
-        n(results.paths) +
-        ' paths · Select a row to inspect the matching commits.',
-    )
-    const shortcuts = add(content, 'div', '', 'report-shortcuts')
-    add(content, 'div').id = 'exploreRole'
-    const grid = add(content, 'div', '', 'plots')
-    for (const key of new Set(view.panels)) {
-      panel(grid, key, results, select)
-      const target = grid.lastElementChild
-      const button = add(shortcuts, 'button', labels[key][0])
-      button.onclick = () => {
-        if (target instanceof HTMLElement) jump(target)
-      }
-    }
-  }
-  for (const [index, view] of roles.entries())
-    add(chooser, 'button', view.name).onclick = () => {
-      if (choose) choose(index)
-      else render(view)
-    }
-  /**
-   * Recompute role panels for the current selection.
+   * Refresh the active role with the same selection used by the history explorer.
    * @param rows - Filtered history.
-   * @param index - Optional active role index.
+   * @param index - Role index in the default and configured view list.
+   * @param ready - Attach interactive charts once the latest result is ready.
+   * @param scope - Project and language constraints for file totals.
    */
-  const updateBrief = (rows: Commit[], index?: number) => {
-    if (index !== undefined) active = roles[index]
-    results = insights(report, rows)
-    if (active) render(active)
+  const render = (
+    rows: Commit[],
+    index = 0,
+    ready?: () => void,
+    scope?: FileScope,
+  ) => {
+    const view = roles[index]
+    content.replaceChildren()
+    if (!view) return
+    add(content, 'p', 'Preparing role report…').setAttribute('role', 'status')
+    client.read(
+      rows,
+      view,
+      (results) => {
+        content.replaceChildren()
+        if (results.comparison) {
+          outcomeView(
+            content,
+            results.comparison,
+            view.panels.includes('experiments'),
+            (label, ids) => {
+              select({ label, ids, value: ids.length, detail: '' })
+            },
+          )
+          screenings(content, results.comparison.diagnostics, select)
+        }
+        add(content, 'div').id = 'exploreRole'
+        const grid = add(content, 'div', '', 'plots')
+        for (const key of new Set(view.panels))
+          panel(grid, key, results, select)
+        const footer = add(content, 'div', '', 'row report-footer')
+        const notes = add(footer, 'details')
+        add(notes, 'summary', 'About this report')
+        add(notes, 'p', view.description)
+        add(
+          notes,
+          'small',
+          n(results.nonMerge) +
+            ' non-merge changes' +
+            (results.paths === null ? '' : ' · ' + n(results.paths) + ' paths'),
+        )
+        add(footer, 'button', 'Print / PDF', 'link').onclick = () => {
+          window.print()
+        }
+        ready?.()
+      },
+      scope,
+    )
   }
-  return updateBrief
+  return Object.assign(render, { cancel: client.cancel })
 }
 
 /**
@@ -268,46 +285,60 @@ export function projects(
   search.type = 'search'
   const status = add(tools, 'small')
   status.setAttribute('role', 'status')
-  status.textContent = n(report.projects?.length ?? 0) + ' projects'
   const counts = new Map<string, number>()
   for (const c of report.commits)
     for (const path of new Set(c.files.map((f) => f.project)))
       if (path) counts.set(path, (counts.get(path) ?? 0) + 1)
+  const controls = add(root, 'div')
   const grid = add(root, 'div', '', 'plots')
-  const cards: HTMLElement[] = []
-  for (const p of report.projects ?? []) {
-    const card = add(grid, 'article', '', 'brief')
-    cards.push(card)
-    add(card, 'h2', p.root === '.' ? 'Repository root' : p.root)
-    add(card, 'p', [...p.ecosystems, ...p.managers, ...p.tools].join(' · '))
-    add(card, 'small', p.manifests.join(' · '))
-    if (p.libraries.length)
-      add(card, 'p', 'Declarations · ' + p.libraries.join(', '))
-    if (p.unparsed.length)
-      add(
-        card,
-        'small',
-        'Dependency details unavailable · ' + p.unparsed.join(', '),
-        'warn',
-      )
-    const count = counts.get(p.root) ?? 0
-    const button = add(card, 'button', 'Explore changes (' + n(count) + ')')
-    button.disabled = count === 0
-    button.setAttribute(
-      'aria-label',
-      'Explore changes (' + n(count) + ') for ' + p.root,
-    )
-    button.onclick = () => {
-      select(p.root)
-    }
-  }
-  search.oninput = () => {
+  /**
+   * Search project metadata before mounting the current page of cards.
+   */
+  function draw() {
     const term = search.value.trim().toLowerCase()
-    let visible = 0
-    for (const card of cards) {
-      card.hidden = !card.textContent.toLowerCase().includes(term)
-      if (!card.hidden) visible++
-    }
-    status.textContent = n(visible) + ' projects'
+    const matches = (report.projects ?? []).filter(
+      (p) =>
+        !term ||
+        [
+          p.root === '.' ? 'Repository root' : p.root,
+          ...p.ecosystems,
+          ...p.managers,
+          ...p.tools,
+          ...p.manifests,
+          ...p.libraries,
+          ...p.unparsed,
+        ].some((value) => value.toLowerCase().includes(term)),
+    )
+    status.textContent = n(matches.length) + ' projects'
+    paginate(controls, matches, 'projects', { size: 12 }, (rows) => {
+      grid.replaceChildren()
+      for (const p of rows) {
+        const card = add(grid, 'article', '', 'brief')
+        add(card, 'h2', p.root === '.' ? 'Repository root' : p.root)
+        add(card, 'p', [...p.ecosystems, ...p.managers, ...p.tools].join(' · '))
+        add(card, 'small', p.manifests.join(' · '))
+        if (p.libraries.length)
+          add(card, 'p', 'Declarations · ' + p.libraries.join(', '))
+        if (p.unparsed.length)
+          add(
+            card,
+            'small',
+            'Dependency details unavailable · ' + p.unparsed.join(', '),
+            'warn',
+          )
+        const count = counts.get(p.root) ?? 0
+        const button = add(card, 'button', 'Explore changes (' + n(count) + ')')
+        button.disabled = count === 0
+        button.setAttribute(
+          'aria-label',
+          'Explore changes (' + n(count) + ') for ' + p.root,
+        )
+        button.onclick = () => {
+          select(p.root)
+        }
+      }
+    })
   }
+  search.oninput = draw
+  draw()
 }

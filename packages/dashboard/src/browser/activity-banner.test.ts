@@ -3,6 +3,7 @@
 
 import { expect, test } from 'vitest'
 import { summarizeActivity } from '@commit-fit/domain'
+import { analyze } from '@commit-fit/analysis'
 import { showActivity } from './activity-banner.js'
 test('snapshot age, scope and activity remain legible with sparse history', () => {
   const el = document.createElement('section')
@@ -45,4 +46,20 @@ test('snapshot age, scope and activity remain legible with sparse history', () =
     activity: summarizeActivity([{ date: '2025-04-01' }], report.generated),
   })
   expect(el.textContent).toContain('1 commit in the last 30 days')
+  const c = analyze({
+    id: 'x',
+    name: 'Dev',
+    email: 'a',
+    parents: ['y'],
+    date: '2026-01-01',
+    message: '',
+    subject: '',
+    files: [],
+    diff: '',
+  })
+  showActivity(el, {
+    ...report,
+    commits: [{ ...c, diffUnavailable: 'shallow' }],
+  })
+  expect(el.textContent).toContain('Shallow history')
 })
