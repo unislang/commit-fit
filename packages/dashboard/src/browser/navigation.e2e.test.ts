@@ -88,9 +88,9 @@ test('audits each persona, expanded contributor and inventory with axe', async (
   )
   await audit(page)
   const mapAction = page.locator('.map-actions button').last()
-  await page
-    .locator('.map-actions')
-    .evaluate((area) => area.scrollIntoView({ block: 'start' }))
+  await page.locator('.map-actions').evaluate((area) => {
+    area.scrollIntoView({ block: 'start' })
+  })
   await mapAction.focus()
   await expect(mapAction).toBeInViewport({ ratio: 1 })
   await audit(page)
