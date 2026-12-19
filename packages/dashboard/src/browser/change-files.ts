@@ -1,5 +1,6 @@
 /** @file Paginate changed paths and exact before and after line ranges for one commit. */
 
+import { pages } from './pagination.js'
 import { el } from './element.js'
 import { showDiagram } from './diagram.js'
 import type { Commit } from '@commit-fit/domain'
@@ -17,60 +18,6 @@ type FileChange = Commit['files'][number]
  */
 const volume = (f: FileChange) => f.added + f.deleted
 const size = 20
-/**
- * Render bounded pages of items and expose the current interval.
- * @param root - List destination.
- * @param items - All matching records.
- * @param unit - Accessible item label.
- * @param render - Single row renderer.
- */
-function pages<T>(
-  root: HTMLElement,
-  items: T[],
-  unit: string,
-  render: (row: HTMLElement, item: T) => void,
-) {
-  if (items.length <= size) {
-    for (const item of items) render(root, item)
-    return
-  }
-  const controls = el(root, 'div', '', 'inline pager')
-  const status = el(controls, 'small')
-  status.setAttribute('role', 'status')
-  const prev = el(controls, 'button', 'Previous ' + unit)
-  const next = el(controls, 'button', 'Next ' + unit)
-  const list = el(root, 'div')
-  let start = 0
-  /**
-   * Replace the current list page and update its navigation controls.
-   */
-  function draw() {
-    status.textContent =
-      fmt(start + 1) +
-      '–' +
-      fmt(Math.min(start + size, items.length)) +
-      ' of ' +
-      fmt(items.length) +
-      ' ' +
-      unit
-    prev.disabled = start === 0
-    next.disabled = start + size >= items.length
-    list.replaceChildren()
-    for (const item of items.slice(start, start + size)) render(list, item)
-  }
-
-  prev.onclick = () => {
-    start -= size
-    draw()
-    if (prev.disabled) next.focus()
-  }
-  next.onclick = () => {
-    start += size
-    draw()
-    if (next.disabled) prev.focus()
-  }
-  draw()
-}
 /**
  * Show changed line volume by folder with a scoped filter.
  * @param root - Summary container.
@@ -185,20 +132,7 @@ export function changeFiles(
    * Refresh matching files and their line ranges after a filter change.
    */
   function draw() {
-    const term = search.value.toLowerCase()
-    const files = c.files.filter(
-      (f) =>
-        (!folder || folder === f.folder) && f.path.toLowerCase().includes(term),
-    )
-    if (order.selectedIndex === 1) files.sort((a, b) => volume(b) - volume(a))
-    if (order.selectedIndex === 2)
-      files.sort(
-        (a, b) =>
-          (b.complexity?.delta ?? -Infinity) -
-          (a.complexity?.delta ?? -Infinity),
-      )
-    if (order.selectedIndex === 3)
-      files.sort((a, b) => a.path.localeCompare(b.path))
+    const files = matchingFiles()
     status.textContent =
       fmt(files.length) + ' matching' + (folder ? ' · ' + folder : '')
     list.replaceChildren()
@@ -256,6 +190,31 @@ export function changeFiles(
             )
           })
       })
+  }
+  /**
+   * Preserve repository order by default and sort only a filtered copy.
+   * @returns File changes in the order selected by the user.
+   */
+  function matchingFiles() {
+    const term = search.value.toLowerCase()
+    const files =
+      !folder && !term && !order.selectedIndex
+        ? c.files
+        : c.files.filter(
+            (f) =>
+              (!folder || folder === f.folder) &&
+              (!term || f.path.toLowerCase().includes(term)),
+          )
+    if (order.selectedIndex === 1) files.sort((a, b) => volume(b) - volume(a))
+    if (order.selectedIndex === 2)
+      files.sort(
+        (a, b) =>
+          (b.complexity?.delta ?? -Infinity) -
+          (a.complexity?.delta ?? -Infinity),
+      )
+    if (order.selectedIndex === 3)
+      files.sort((a, b) => a.path.localeCompare(b.path))
+    return files
   }
   search.oninput = draw
   order.oninput = draw

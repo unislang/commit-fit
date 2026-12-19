@@ -3,15 +3,22 @@
 import { test, expect, vi } from 'vitest'
 const config = vi.hoisted(() => ({
   js: 'render()',
-  template: '__APP_CSS____REPORT_JSON____APP_JS__',
+  worker: 'worker()',
+  template:
+    '__LICENSE_TEXT____VENDOR_NOTICES____APP_CSS____REPORT_JSON____APP_JS__',
   write: vi.fn(),
 }))
 vi.mock('esbuild', () => ({
   /**
    * Substitute the bundler in the asset test.
+   * @param options - Presence of worker define identifies the app build.
    * @returns Simulated build result.
    */
-  build: () => Promise.resolve({ outputFiles: [{ text: config.js }] }),
+  build: (options: { define?: unknown }) =>
+    Promise.resolve({
+      metafile: { inputs: {} },
+      outputFiles: [{ text: options.define ? config.js : config.worker }],
+    }),
 }))
 vi.mock('node:fs', () => ({
   /**
@@ -20,7 +27,11 @@ vi.mock('node:fs', () => ({
    * @returns Fixture contents.
    */
   readFileSync: (path: string) =>
-    path.endsWith('.css') ? 'style' : config.template,
+    path.endsWith('.css')
+      ? 'style'
+      : path.endsWith('LICENSE')
+        ? '<terms>'
+        : config.template,
   mkdirSync: vi.fn(),
   writeFileSync: config.write,
 }))
@@ -28,7 +39,7 @@ test('inlines assets and rejects unsafe or malformed templates', async () => {
   await import('./build.js')
   expect(config.write).toHaveBeenCalledWith(
     'dist/dashboard.html',
-    'style__REPORT_JSON__render()',
+    '&lt;terms&gt;style__REPORT_JSON__render()',
   )
   config.template = ''
   vi.resetModules()
@@ -38,4 +49,7 @@ test('inlines assets and rejects unsafe or malformed templates', async () => {
     vi.resetModules()
     await expect(import('./build.js')).rejects.toThrow('bundle')
   }
+  config.worker = ''
+  vi.resetModules()
+  await expect(import('./build.js')).rejects.toThrow('worker bundle')
 })

@@ -1,7 +1,9 @@
-/** @file Append pages of commits and populate file and evidence details on first expansion. */
+/** @file Window the change log and populate file and evidence details on first expansion. */
 
 import { keys, type Commit, type Evidence } from '@commit-fit/domain'
 import { changeFiles } from './change-files.js'
+import { pageNumber, pages } from './pagination.js'
+import { commitWindow } from './shared/commit-window.js'
 import { el } from './element.js'
 
 const pageSize = 50
@@ -20,6 +22,18 @@ export function changeLog(
   evidence: readonly Evidence[],
   signed: (value: number) => string,
 ) {
+  const controls = document.createElement('div')
+  controls.className = 'inline pager window-controls'
+  controls.setAttribute('role', 'group')
+  controls.setAttribute('aria-label', 'Commit navigation')
+  log.before(controls)
+  const status = el(controls, 'small')
+  status.setAttribute('role', 'status')
+  const newest = el(controls, 'button', 'Newest')
+  const newer = el(controls, 'button', 'Newer commits')
+  const older = el(controls, 'button', 'Older commits')
+  const oldest = el(controls, 'button', 'Oldest')
+  const direct = el(controls, 'div')
   const linked = new Map<string, Evidence[]>()
   for (const item of evidence) {
     const items = linked.get(item.commit) ?? []
@@ -46,6 +60,28 @@ export function changeLog(
     ')'
 
   /**
+   * Summarize project metadata without expanding every dependency or tool.
+   * @param d - Active commit detail.
+   * @param c - Revision with inferred project data.
+   */
+  function projectContext(d: HTMLElement, c: Commit) {
+    for (const field of ['Project', 'Language', 'Manager', 'Tool', 'Library']) {
+      const values = keys(c, field)
+      if (values.length)
+        el(
+          d,
+          'small',
+          field +
+            ' · ' +
+            values.slice(0, 12).join(', ') +
+            (values.length > 12
+              ? ' and ' + fmt(values.length - 12) + ' more'
+              : ''),
+          'contextLine',
+        )
+    }
+  }
+  /**
    * Append a summary and defer expensive file views until the row is opened.
    * @param c - Commit to display.
    * @param expand - Whether a direct link targets this single commit.
@@ -62,19 +98,22 @@ export function changeLog(
     const tags = el(info, 'span', undefined, 'tags')
     for (const label of keys(c, 'Tag')) el(tags, 'span', label, 'tag')
     const stats = el(s, 'span', undefined, 'meta')
-    el(
-      stats,
-      'span',
-      fmt(c.files.length) +
-        (c.files.length === 1 ? ' file · ' : ' files · ') +
-        fmt(c.added + c.deleted) +
-        ' lines  (+' +
-        fmt(c.added) +
-        ' / −' +
-        fmt(c.deleted) +
-        ')',
-      'mono',
-    )
+    if (c.diffUnavailable)
+      el(stats, 'span', 'Diff unavailable · shallow history', 'warn')
+    else
+      el(
+        stats,
+        'span',
+        fmt(c.files.length) +
+          (c.files.length === 1 ? ' file · ' : ' files · ') +
+          fmt(c.added + c.deleted) +
+          ' lines  (+' +
+          fmt(c.added) +
+          ' / −' +
+          fmt(c.deleted) +
+          ')',
+        'mono',
+      )
     if (c.complexity)
       el(
         stats,
@@ -117,37 +156,20 @@ export function changeLog(
           'Partial model review. Only the beginning of the patch fit the model budget. File totals and rule checks cover the full change.',
           'warn',
         )
-      for (const field of [
-        'Project',
-        'Language',
-        'Manager',
-        'Tool',
-        'Library',
-      ]) {
-        const values = keys(c, field)
-        if (values.length)
-          el(
-            d,
-            'small',
-            field +
-              ' · ' +
-              values.slice(0, 12).join(', ') +
-              (values.length > 12
-                ? ' and ' + fmt(values.length - 12) + ' more'
-                : ''),
-            'contextLine',
-          )
-      }
-      for (const line of c.trailers ?? []) el(d, 'small', line, 'contextLine')
-      for (const item of linked.get(c.id) ?? [])
+      projectContext(d, c)
+      pages(d, c.trailers ?? [], 'trailers', (row, line) => {
+        el(row, 'small', line, 'contextLine')
+      })
+      pages(d, linked.get(c.id) ?? [], 'linked records', (row, item) => {
         el(
-          d,
+          row,
           'p',
           [item.kind, item.label, item.source, item.status, item.date].join(
             ' · ',
           ),
         )
-      changeFiles(d, c, change)
+      })
+      if (!c.diffUnavailable) changeFiles(d, c, change)
     }
 
     if (expand) d.open = true
@@ -160,24 +182,84 @@ export function changeLog(
    */
   function render(rows: readonly Commit[], focused: boolean) {
     log.replaceChildren()
-    if (!rows.length) el(log, 'p', 'No changes match these filters.')
-    let end = rows.length
+    controls.hidden = rows.length <= pageSize
+    if (!rows.length) {
+      more.hidden = true
+      more.onclick = null
+      el(log, 'p', 'No changes match these filters.')
+      return
+    }
+    let bounds = { start: 0, end: 0 }
+    direct.replaceChildren()
+    const setPage = pageNumber(
+      direct,
+      'commit history',
+      Math.max(1, Math.ceil(rows.length / pageSize)),
+      (page) => {
+        show((page - 1) * pageSize)
+      },
+    )
     /**
-     * Append the next older page, keeping earlier details and file filters intact.
-     * @returns The first appended summary, if any.
+     * Release stale detail trees while preserving an adjacent page.
+     * @param mode - Relationship between previous and target page.
      */
-    function nextPage() {
-      const start = Math.max(0, end - pageSize)
-      const page = rows.slice(start, end).reverse()
-      end = start
-      more.hidden = end === 0
-      const summaries = page.map((c) => append(c, focused && rows.length === 1))
-      return summaries[0]
+    function evict(mode: ReturnType<typeof commitWindow>['mode']) {
+      if (mode === 'replace') log.replaceChildren()
+      else
+        while (log.childElementCount > pageSize) {
+          const stale =
+            mode === 'prepend' ? log.lastElementChild : log.firstElementChild
+          stale?.remove()
+        }
     }
-    more.onclick = () => {
-      nextPage()?.focus()
+    /**
+     * Keep the adjacent page mounted for comparison. Evict everything outside
+     * the new window, including any nested diagrams and open file browsers.
+     * @param offset - Index counted from the newest commit.
+     * @param moveFocus - Focus the first newly revealed summary on navigation.
+     */
+    function show(offset: number, moveFocus = true) {
+      const next = commitWindow(bounds, offset, rows.length, pageSize)
+      bounds = next
+      const { start, end, mode, limit } = next
+      evict(mode)
+      const first = log.firstChild
+      let target: HTMLElement | undefined
+      for (const c of rows
+        .slice(rows.length - limit, rows.length - offset)
+        .reverse()) {
+        const summary = append(c, focused && rows.length === 1)
+        if (mode === 'prepend' && summary.parentElement)
+          log.insertBefore(summary.parentElement, first)
+        target ??= summary
+      }
+      newest.disabled = newer.disabled = start === 0
+      oldest.disabled = older.disabled = more.hidden = end === rows.length
+      status.textContent =
+        fmt(start + 1) + '–' + fmt(end) + ' of ' + fmt(rows.length) + ' commits'
+      setPage(1 + offset / pageSize)
+      if (moveFocus) target?.focus()
     }
-    nextPage()
+    newest.onclick = () => {
+      show(0)
+    }
+    newer.onclick = () => {
+      show(bounds.start - pageSize)
+    }
+    more.onclick = older.onclick = () => {
+      show(bounds.end)
+    }
+    oldest.onclick = () => {
+      show(Math.floor((rows.length - 1) / pageSize) * pageSize)
+    }
+    show(0, false)
   }
-  return render
+  return Object.assign(render, {
+    /** Release paged details and navigation callbacks when leaving this view. */
+    dispose() {
+      log.replaceChildren()
+      more.onclick = null
+      controls.remove()
+    },
+  })
 }

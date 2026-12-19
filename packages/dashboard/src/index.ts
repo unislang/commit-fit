@@ -1,6 +1,7 @@
 /** @file Embed repository or portfolio data in a self-contained dashboard. */
 
 import { readFileSync } from 'node:fs'
+import { encodeSnapshot } from './history.js'
 import type { Report, Portfolio } from '@commit-fit/domain'
 
 /**
@@ -14,6 +15,6 @@ export function dashboard(report: Report | Portfolio) {
     new URL('../dist/dashboard.html', import.meta.url),
     'utf8',
   )
-  const data = JSON.stringify(report).replaceAll('<', '\\u003c')
+  const data = encodeSnapshot(report)
   return template.replace('__REPORT_JSON__', () => data)
 }

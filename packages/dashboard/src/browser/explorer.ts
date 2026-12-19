@@ -211,12 +211,12 @@ export function explorer(
     }
     const body = table.createTBody()
     cells = []
-    const buckets = groups.map((item) => ({
-      item,
-      series: months.map((month) =>
-        item.rows.filter((c) => c.date.slice(0, 7) === month),
-      ),
-    }))
+    const buckets = groups.map((item) => {
+      const byMonth = new Map(months.map((month) => [month, Array<Commit>()]))
+      for (const commit of item.rows)
+        byMonth.get(commit.date.slice(0, 7))?.push(commit)
+      return { item, series: [...byMonth.values()] }
+    })
     const maximum = Math.max(
       1,
       ...buckets.flatMap((row) => row.series.map(model.value)),

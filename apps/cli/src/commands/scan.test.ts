@@ -91,20 +91,22 @@ test('respects severity thresholds', async (t) => {
     'out',
     defaults,
     { provider: 'offline' },
-    'team/service',
     {
-      comparison: { captured: 'now', keys: null },
-      sbom: undefined,
-      diagnostics: [
-        {
-          id: 'custom',
-          /**
-           * Produce a fixed extension reading.
-           * @returns Diagnostic value for policy evaluation.
-           */
-          measure: () => ({ value: 2 }),
-        },
-      ],
+      member: 'team/service',
+      metadata: {
+        comparison: { captured: 'now', keys: null },
+        sbom: undefined,
+        diagnostics: [
+          {
+            id: 'custom',
+            /**
+             * Produce a fixed extension reading.
+             * @returns Diagnostic value for policy evaluation.
+             */
+            measure: () => ({ value: 2 }),
+          },
+        ],
+      },
     },
   )
   expect(member).toMatchObject({ portfolioMember: true, repo: 'team/service' })

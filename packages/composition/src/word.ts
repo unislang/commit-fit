@@ -17,6 +17,7 @@ const contract = z
   .loose()
 export type Contract = z.infer<typeof contract>
 
+/** One reusable workflow operation with validated input and output contracts. */
 export interface Word {
   id: string
   inputSchema: Contract

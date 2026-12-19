@@ -122,6 +122,21 @@ test('attributes churn only to the selected files and preserves that scope when 
    */
   const aggregate = (group: string, rows = [commit]) =>
     activityMap(rows, group, 'Lines changed', labels).ranked
+  const direct = {
+    rule: 'one',
+    detail: 'x',
+    severity: 'medium' as const,
+    location: { path: 'packages/b.ts', basis: 'measurement' as const },
+  }
+  const flagged = { ...commit, findings: [...commit.findings, direct] }
+  expect(
+    activityMap([flagged], 'File', 'Flagged commits', labels).ranked.map(
+      (x) => x.label,
+    ),
+  ).toEqual(['packages/b.ts'])
+  expect(
+    activityMap([commit], 'Folder', 'Flagged commits', labels).ranked,
+  ).toEqual([])
   const folders = aggregate('Folder')
   expect(folders.map((g) => [g.label, g.total])).toEqual([
     ['packages', 40],
@@ -129,6 +144,7 @@ test('attributes churn only to the selected files and preserves that scope when 
     ['assets', 0],
   ])
   const selection = folders[0]?.rows ?? []
+  expect(aggregate('Folder', selection)[0]?.rows[0]).toBe(selection[0])
   expect(totals(selection)).toEqual([1, 1, 40, 1])
   expect(aggregate('File', selection).map((g) => g.total)).toEqual([32, 8])
   expect(aggregate('Author', selection)[0]?.total).toBe(40)

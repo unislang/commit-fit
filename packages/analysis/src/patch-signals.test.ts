@@ -48,8 +48,7 @@ function check(
     null,
     defaults.analysis,
     0,
-    undefined,
-    read ?? (() => new Map([[path, { before: '', after: source }]])),
+    { load: read ?? (() => new Map([[path, { before: '', after: source }]])) },
   ).findings
 }
 test('keeps executable operations in tests without flagging strings, regexes, comments or unchanged calls', () => {

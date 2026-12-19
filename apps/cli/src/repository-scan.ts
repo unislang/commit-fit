@@ -6,12 +6,18 @@ import { attachHealth, type ScanInputs } from './repository-health.js'
 import { clean } from '@commit-fit/analysis'
 import { resolveReview } from './config.js'
 import { resolve } from 'node:path'
-import type { ReviewOptions, Settings } from '@commit-fit/domain'
+import type { ReviewOptions, Settings, Commit } from '@commit-fit/domain'
 import { scanHistory } from './scan-history.js'
 import { saveBundle, alerts } from './report-store.js'
 import { dashboard } from '@commit-fit/dashboard'
-import { insights, views } from '@commit-fit/reporting'
+import {
+  insights,
+  views,
+  findingsCsv,
+  fileEvidenceCsv,
+} from '@commit-fit/reporting'
 import { attachEvidence } from './evidence.js'
+/** Command overrides, evidence locations and optional alert gates for a single scan. */
 export interface ScanOptions extends Partial<ReviewOptions> {
   sbomFile?: string
   evidence?: string
@@ -22,15 +28,28 @@ export interface ScanOptions extends Partial<ReviewOptions> {
 }
 
 /**
+ * Disclose unmeasured changes separately from the alert count.
+ * @param commits - Published revisions in the scan.
+ */
+function warnMissingDiffs(commits: readonly Commit[]) {
+  const count = commits.filter((c) => c.diffUnavailable).length
+  if (count)
+    console.warn(
+      'Shallow history · ' +
+        String(count) +
+        (count === 1 ? ' revision' : ' revisions') +
+        ' without a diff. Deepen the clone and rescan to include these changes in review gates.',
+    )
+}
+
+/**
  * Build a report and advance its health checkpoint only after saving the report files.
  * @param repo - Local worktree or bare repository.
  * @param out - Report directory.
  * @param settings - Validated workspace settings.
  * @param opts - Command overrides and evidence sources.
- * @param member - Portfolio display name.
- * @param metadata - Optional remote observations.
- * @param history - Checkpoint identity for a portfolio member.
- * @returns The published report.
+ * @param context - Optional portfolio identity, remote observations and checkpoint store.
+ * @returns The published report. A failed finding or health gate sets process.exitCode to 2 after publication.
  * @throws For invalid policy, failed analysis, invalid evidence or output errors.
  */
 export async function runScan(
@@ -38,15 +57,14 @@ export async function runScan(
   out: string,
   settings: Settings,
   opts: ScanOptions,
-  member?: string,
-  metadata?: ScanInputs,
-  history?: HistoryStore,
+  context?: {
+    member: string
+    metadata?: ScanInputs | undefined
+    history?: HistoryStore
+  },
 ) {
-  for (const level of [opts.failOn, opts.failOnHealth])
-    if (level && !['medium', 'high'].includes(level))
-      throw Error('Choose medium or high')
-  const failOn = opts.failOn ?? settings.failOn
-  const failOnHealth = opts.failOnHealth ?? settings.health.failOn
+  const { member, metadata, history } = context ?? {}
+  const gates = resolveGates(opts, settings)
   const review = resolveReview(settings, opts)
   const limit = opts.limit ?? settings.limit
   const store = history ?? {
@@ -119,11 +137,49 @@ export async function runScan(
   saveBundle(out, {
     ...artifacts,
     'insights.json': insightData,
+    'findings.csv': findingsCsv(result.review.queue),
+    'file-evidence.csv': fileEvidenceCsv(result.panels.impact),
     'knowledge.json': JSON.stringify(report, null, 2),
     'alerts.json': JSON.stringify(issues, null, 2),
     'index.html': html,
   })
   publish?.()
+  reportResults(report, result, issues, out, gates)
+  return report
+}
+/**
+ * Resolve alert and health thresholds before opening the repository.
+ * @param opts - Scan-specific overrides.
+ * @param settings - Validated workspace defaults.
+ * @returns Effective severity gates.
+ * @throws For an unsupported threshold.
+ */
+function resolveGates(opts: ScanOptions, settings: Settings) {
+  for (const level of [opts.failOn, opts.failOnHealth])
+    if (level && !['medium', 'high'].includes(level))
+      throw Error('Choose medium or high')
+  const failOn = opts.failOn ?? settings.failOn
+  const failOnHealth = opts.failOnHealth ?? settings.health.failOn
+  return { failOn, failOnHealth }
+}
+
+/**
+ * Display published evidence and set exit code 2 for a triggered policy.
+ * @param report - Published history and health observations.
+ * @param result - Calculated insights.
+ * @param issues - Individual commit findings.
+ * @param out - Directory containing the report.
+ * @param gates - Independent thresholds for health and findings.
+ */
+function reportResults(
+  report: Awaited<ReturnType<typeof attachHealth>>['report'],
+  result: ReturnType<typeof insights>,
+  issues: ReturnType<typeof alerts>,
+  out: string,
+  gates: ReturnType<typeof resolveGates>,
+) {
+  const { failOn, failOnHealth } = gates
+  warnMissingDiffs(report.commits)
   const reviews = report.health.filter((check) => check.status === 'review')
   for (const check of reviews)
     console.error(
@@ -151,9 +207,9 @@ export async function runScan(
     )
   console.log(
     String(report.commits.length) +
-      ' commits · ' +
+      (report.commits.length === 1 ? ' commit · ' : ' commits · ') +
       String(issues.length) +
-      ' alerts · ' +
+      (issues.length === 1 ? ' alert · ' : ' alerts · ') +
       resolve(out, 'index.html'),
   )
   if (
@@ -161,6 +217,4 @@ export async function runScan(
     issues.some((f) => failOn === 'medium' || f.severity === 'high')
   )
     process.exitCode = 2
-
-  return report
 }

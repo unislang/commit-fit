@@ -1,6 +1,7 @@
 /** @file Validate outputs from agent implementation. */
 
 import { editInputsSchema } from '../../changes.js'
+import { writesSchema } from '@commit-fit/domain'
 import { z } from 'zod'
 import { implementTaskInputsSchema } from './inputs.schema.js'
 
@@ -12,6 +13,7 @@ export const implementTaskOutputsSchema = implementTaskInputsSchema.extend({
   failures: z.array(z.string()),
   modelCalls: count,
   toolCalls: count,
+  writes: writesSchema.optional(),
   elapsedMs: count,
   inputTokens: count,
   outputTokens: count,

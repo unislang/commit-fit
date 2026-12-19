@@ -22,10 +22,27 @@ test('renders measured ranges, rates and a zoom window around the inspection mon
     [...Array.from({ length: 14 }, () => row), { ...row, close: null }],
     true,
     3,
-    14,
+    { index: 14, previous: 13 },
     'month',
   )
   expect(chart.dataZoom).toMatchObject([{ startValue: 1, endValue: 14 }])
   expect(chart.series).toHaveLength(4)
-  expect(qualityOptions([row], false, 6, 0, 'month').dataZoom).toEqual([])
+  expect(chart.series).toMatchObject([{}, {}, {}, { data: [] }])
+  const rate = qualityOptions(
+    [row],
+    false,
+    6,
+    { index: 0, previous: -1 },
+    'month',
+  )
+  expect(rate.dataZoom).toEqual([])
+  expect(rate.series).toMatchObject([
+    {},
+    {},
+    {},
+    { data: [{ id: 'cursor', name: row.date, value: [0, 3] }] },
+  ])
+  expect(
+    qualityOptions([], true, 3, { index: 0, previous: -1 }, 'day').series,
+  ).toMatchObject([{}, {}, {}, { data: [] }])
 })

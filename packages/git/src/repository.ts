@@ -6,7 +6,12 @@ import { createInterface } from 'node:readline'
 import { spawnSync } from 'node:child_process'
 import { planRewrite } from './rewrite.js'
 
-import { defaults, type Patch, type Report } from '@commit-fit/domain'
+import {
+  defaults,
+  type Patch,
+  type Report,
+  type Commit,
+} from '@commit-fit/domain'
 /**
  * Bind Git operations to a directory and resolve its initial HEAD.
  * @param cwd - Worktree or bare repository directory.
@@ -106,9 +111,10 @@ export function repository(cwd: string, options = defaults.git) {
    * @throws If Git or the line consumer fails.
    */
   async function streamDiff(
-    patch: Pick<Patch, 'id' | 'parents'>,
+    patch: Pick<Patch, 'id' | 'parents' | 'diffUnavailable'>,
     accept: (line: string) => void,
   ) {
+    if (patch.diffUnavailable) return
     const args = [
       ...diffArgs(patch.id, patch.parents),
       '-p',
@@ -165,6 +171,27 @@ export function repository(cwd: string, options = defaults.git) {
     )
       throw Error('Invalid commit metadata')
     const parents = parentList.split(' ').filter(Boolean)
+    if (!parents.length) {
+      // Git hides the parents of a shallow boundary in %P. The object still records them.
+      const recorded = Array.from(
+        read(id).header.matchAll(/^parent ([0-9a-f]+)$/gm),
+        (m) => String(m[1]),
+      )
+      if (recorded.length)
+        return {
+          id,
+          parents: recorded,
+          name,
+          email,
+          date,
+          committedAt,
+          subject,
+          message,
+          files: [],
+          diff: '',
+          diffUnavailable: 'shallow',
+        }
+    }
     const base = diffArgs(id, parents)
     const files = git([...base, '--numstat', '-z'])
       .split('\0')
@@ -327,8 +354,42 @@ export function repository(cwd: string, options = defaults.git) {
   function shallow() {
     return git(['rev-parse', '--is-shallow-repository']).trim() === 'true'
   }
+  /**
+   * Re-resolve mailmap identities for checkpointed revisions without reading their diffs.
+   * @param commits - Measured history in report order.
+   * @returns Equivalent history with identities from the current Git mailmap.
+   * @throws If Git fails or returns incomplete or reordered metadata.
+   */
+  function resolveAuthors(commits: readonly Commit[]) {
+    const result: Commit[] = []
+    for (let i = 0; i < commits.length; i += 256) {
+      const batch = commits.slice(i, i + 256)
+      const fields = git([
+        'log',
+        '--no-walk=unsorted',
+        '--no-notes',
+        '--no-show-signature',
+        '-z',
+        '--format=%H%x00%aN%x00%aE',
+        ...batch.map((c) => c.id),
+      ]).split('\0')
+      for (const [index, commit] of batch.entries()) {
+        const [id, name, email] = fields.slice(index * 3, index * 3 + 3)
+        if (commit.id !== id || name === undefined || email === undefined)
+          throw Error('Invalid Git author metadata')
+        result.push({
+          ...commit,
+          name,
+          email,
+          author: email.toLowerCase() || name,
+        })
+      }
+    }
+    return result
+  }
   return {
     head,
+    resolveAuthors,
     history,
     inspect,
     rewrite,

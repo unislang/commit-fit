@@ -90,8 +90,7 @@ test('separates inventory exclusions, refresh failures and successes without dis
       config,
       data.repositories.map((entry) => ({ name: entry.name, entry })),
       {},
-      defaults.github,
-      data,
+      { connection: defaults.github, inventory: data },
     )
   await expect(
     run({ ...inventory, hostname: 'other.example' }),

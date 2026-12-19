@@ -60,11 +60,23 @@ test('pages historical findings and links to both sides of a repeat and measured
     ],
   }
   reviewQueue(root, { ...report, commits: [first, second] }, open)
-  const select = root.querySelector('select')
-  const [prev, next] = root.querySelectorAll('button')
-  if (!select || !prev || !next) throw Error('missing paging controls')
+  const [all, reduced] = root.querySelectorAll<HTMLButtonElement>(
+    '.review-modes button',
+  )
+  const [prev, next] = root.querySelectorAll<HTMLButtonElement>(
+    '.review-pages button',
+  )
+  const elevated = root.querySelector<HTMLButtonElement>(
+    '.review-filters .tone-Elevated',
+  )
+  if (!all || !reduced || !prev || !next || !elevated)
+    throw Error('missing paging controls')
   expect(root.querySelectorAll('li')).toHaveLength(5)
   expect(root.querySelector('li')?.textContent).toContain('Elevated')
+  expect(root.querySelector('.review-guide')?.textContent).toContain('priority')
+  expect(root.querySelector('.review-prompt')?.textContent).toContain(
+    '1 priority finding out of 17',
+  )
   root
     .querySelectorAll('li:first-child button')
     .forEach((b) => b.dispatchEvent(new Event('click')))
@@ -77,12 +89,27 @@ test('pages historical findings and links to both sides of a repeat and measured
   prev.click()
   prev.click()
   expect(document.activeElement).toBe(next)
-  for (const value of ['Elevated', 'improved']) {
-    select.value = value
-    select.dispatchEvent(new Event('change'))
-    expect(root.querySelectorAll('li')).toHaveLength(1)
-  }
-  expect(root.textContent).toContain('11 → 7')
+  elevated.click()
+  expect(elevated.getAttribute('aria-pressed')).toBe('true')
+  expect(root.querySelectorAll('li')).toHaveLength(1)
+  elevated.click()
+  expect(root.querySelectorAll('li')).toHaveLength(5)
+  all.click()
+  reduced.click()
+  expect(reduced.getAttribute('aria-pressed')).toBe('true')
+  expect(
+    root.querySelector('.review-guide .tone-Caution')?.textContent,
+  ).toContain('≥ 10')
+  expect(
+    root.querySelector('.review-guide .tone-Improved')?.textContent,
+  ).toContain('< 10')
+  expect(root.querySelectorAll('li')).toHaveLength(1)
+  expect(
+    [...root.querySelectorAll('.review-bar b')].map(
+      (value) => value.textContent,
+    ),
+  ).toEqual(['11', '7'])
+  expect(root.textContent).toContain('3 points below threshold')
   expect(root.textContent).toContain('Net file change -4')
   first.findings = [
     {
@@ -110,6 +137,29 @@ test('pages historical findings and links to both sides of a repeat and measured
   expect(later).toBeDefined()
   later?.click()
   expect(open).toHaveBeenLastCalledWith('abc')
+  root.replaceChildren()
+  reviewQueue(
+    root,
+    {
+      ...report,
+      commits: [
+        {
+          ...first,
+          findings: [{ ...finding, severity: 'high' }, ...first.findings],
+        },
+      ],
+    },
+    open,
+  )
+  expect(root.querySelector('.review-prompt')?.textContent).toContain(
+    '2 priority findings',
+  )
+  first.findings = [finding]
+  root.replaceChildren()
+  reviewQueue(root, { ...report, commits: [first] }, open)
+  expect(root.querySelector('.review-prompt')?.textContent).toContain(
+    'No high or elevated',
+  )
   first.findings = []
   first.baseline = { findings: [finding] }
   root.replaceChildren()

@@ -22,7 +22,7 @@ This is a template for a two-revision CommonJS fixture. The base exports a funct
 
 ## Run an experiment
 
-1. Copy [experiment.json](experiment.json) and the guidance files to a trusted directory. Set `pr` to a stable PR identifier and pin `base` and `head` to local full commit IDs. Prefer the original branch point for base. The example uses relative refs for convenience.
+1. Copy [experiment.json](experiment.json) and the guidance files to a trusted directory. Set `pr` to a stable PR identifier and pin `base` and `head` to local full commit IDs. Use a strict ancestor of `head` as `base`. When branches have diverged, use their original branch point. Preparation rejects reversed or equal revisions, divergent tips and tasks without a mapped revision before any model call or container run. The example uses relative refs for convenience.
 2. Enter each original task prompt and its editable Git paths under `files`. Use `context` for additional read-only text files from the base, including unchanged tests. Tasks start independently at base. Use separate manifests for tasks with different starting revisions.
 3. Supply two ordered lists of guidance files relative to the manifest. Files can include AGENTS.md, llm.txt, SKILL.md and rule documents. The agent receives their concatenated text. Skill scripts and editor-specific rule engines are never executed. Keep task scope, model, settings and tests constant. Change one guidance element at a time to isolate its effect.
 4. Choose a model with streaming chat and tool-call support. Review all guidance, selected files and test commands. Do not include secrets. Run the following from the workspace root after building.

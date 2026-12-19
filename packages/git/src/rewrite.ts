@@ -3,10 +3,12 @@
 import { createHash } from 'node:crypto'
 import { types, type Report } from '@commit-fit/domain'
 
+/** Original commit header and raw message bytes read before planning a title change. */
 export interface Revision {
   header: string
   message: Buffer
 }
+/** Proposed title replacement for a single original commit object ID. */
 export interface Change {
   id: string
   before: string

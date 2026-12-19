@@ -51,6 +51,14 @@ function ancestorsOf(
 }
 
 /**
+ * Omit unmeasured boundaries and merge integrations from attribution.
+ * @param commit - Revision being credited or referenced.
+ * @returns Whether this change has an independently measured diff.
+ */
+function measurable(commit: Commit) {
+  return commit.parents.length < 2 && !commit.diffUnavailable
+}
+/**
  * Rebuild contributor summaries and pairing suggestions from explicit links.
  * @param input - Parent-first history.
  * @param policy - Minimum evidence and share thresholds.
@@ -73,7 +81,7 @@ export function compile(
   const byId = new Map(commits.map((c) => [c.id, c]))
   const credited = new Set<string>()
   for (const c of commits) {
-    if (c.parents.length > 1) continue
+    if (!measurable(c)) continue
     const p: Profile = people.get(c.author) ?? {
       author: c.author,
       name: c.name,
@@ -95,7 +103,7 @@ export function compile(
     const references = new Map<Commit, 'fix' | 'revert'>()
     for (const link of c.links) {
       const target = index.get(link.target)
-      if (target && target !== c && target.parents.length < 2)
+      if (target && target !== c && measurable(target))
         references.set(target, link.kind)
     }
     const ancestors = ancestorsOf(

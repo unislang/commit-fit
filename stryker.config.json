@@ -1,0 +1,41 @@
+{
+  "testRunner": "vitest",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "vitest": {
+    "configFile": "vitest.mutation.config.ts"
+  },
+  "mutate": [
+    "packages/domain/src/paired.ts",
+    "packages/reporting/src/{change-outcomes,outcome-metrics,replay-outcomes,diagnostics}.ts"
+  ],
+  "coverageAnalysis": "perTest",
+  "concurrency": 3,
+  "incremental": false,
+  "incrementalFile": "test-results/mutations/incremental.json",
+  "thresholds": {
+    "high": 90,
+    "low": 85,
+    "break": 85
+  },
+  "reporters": [
+    "clear-text",
+    "json",
+    "progress"
+  ],
+  "jsonReporter": {
+    "fileName": "test-results/mutations/report.json"
+  },
+  "tempDirName": "test-results/mutation-work",
+  "ignorePatterns": [
+    ".commit-fit/**",
+    ".commit-fit-cache/**",
+    ".pnpm-store/**",
+    "coverage/**",
+    "test-results/**",
+    "playwright-report/**",
+    "**/dist/**",
+    "examples/**",
+    "apps/**",
+    "*.log"
+  ]
+}

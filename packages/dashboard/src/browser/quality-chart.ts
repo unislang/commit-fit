@@ -8,13 +8,14 @@ import type {
   ScatterSeriesOption,
 } from 'echarts'
 import type { Period } from '@commit-fit/reporting'
+import { chartMotion, connected } from './chart-motion.js'
 import { colors } from './palette.js'
 /**
  * Align complexity candles or quality counts with trend lines and the active selection.
  * @param periods - Ordered calendar data.
  * @param complexity - Whether complexity is selected.
  * @param window - Moving average window.
- * @param index - Selected period index.
+ * @param cursor - Current and previous positions in the same calendar window.
  * @param unit - Display unit.
  * @returns Chart configuration preserving missing observations.
  */
@@ -22,9 +23,11 @@ export function qualityOptions(
   periods: Period[],
   complexity: boolean,
   window: number,
-  index: number,
+  cursor: { index: number; previous: number },
   unit: string,
 ): EChartsOption {
+  const { index, previous } = cursor
+  const selected = periods[index]
   const line = periods.map((p) => p.close)
   const source = periods.map((p) =>
     p.close === null ? [NaN, NaN, NaN, NaN] : [p.open, p.close, p.low, p.high],
@@ -81,7 +84,16 @@ export function qualityOptions(
       type: 'scatter',
       name: 'Selected',
       tooltip: { show: false },
-      data: line.map((v, i) => (i === index ? v : null)),
+      data:
+        selected && selected.close !== null
+          ? [
+              {
+                id: 'cursor',
+                name: selected.date,
+                value: [index, selected.close],
+              },
+            ]
+          : [],
       symbolSize: 16,
       itemStyle: {
         color: 'white',
@@ -93,7 +105,7 @@ export function qualityOptions(
     },
   ]
   return {
-    animation: false,
+    ...chartMotion(connected(periods, previous, index)),
     aria: { enabled: true },
     tooltip: {
       trigger: 'axis',

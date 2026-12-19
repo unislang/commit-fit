@@ -140,6 +140,18 @@ test('resumes completed work and rebuilds only reachable aggregate evidence', as
     (await scanHistory(cwd, { provider: 'offline', limit: 3 }, vi.fn()))
       .commits,
   )
+  writeFileSync(
+    join(cwd, '.mailmap'),
+    'Canonical <new@example.org> A <a@example.com>\n',
+  )
+  git('add', '.mailmap')
+  git('commit', '-qm', 'Resolve canonical author')
+  const mapped = await scanHistory(cwd, offline, vi.fn())
+  const uncached = await scanHistory(cwd, { provider: 'offline' }, vi.fn())
+  expect(mapped.reuse?.commits).toBeGreaterThan(0)
+  expect(mapped.profiles).toEqual(uncached.profiles)
+  expect(mapped.commits).toEqual(uncached.commits)
+  expect(mapped.profiles).toMatchObject([{ author: 'new@example.org' }])
   git(
     'clone',
     '--bare',
@@ -152,6 +164,42 @@ test('resumes completed work and rebuilds only reachable aggregate evidence', as
   const shallow = await scanHistory(join(cwd, 'shallow.git'), offline, vi.fn())
   expect(shallow.commits[0]?.baseline).toBeUndefined()
   expect(shallow.reuse).toMatchObject({ commits: 0, analyzed: 1 })
+  expect(shallow.activity?.limited).toBe(true)
+  expect(shallow.commits[0]).toMatchObject({
+    diffUnavailable: 'shallow',
+    parents: [git('rev-parse', 'HEAD~')],
+    files: [],
+    findings: [],
+    added: 0,
+    deleted: 0,
+  })
+  const partial = await scanHistory(
+    join(cwd, 'shallow.git'),
+    {
+      ...options,
+      settings: {
+        ...settings,
+        analysis: { ...settings.analysis, largePatch: 1 },
+      },
+    },
+    vi.fn(),
+  )
+  expect(partial.reuse?.requests).toBe(0)
+  git('-C', 'shallow.git', 'fetch', '--unshallow', 'origin')
+  const deep = await scanHistory(
+    join(cwd, 'shallow.git'),
+    { provider: 'offline' },
+    vi.fn(),
+  )
+  expect(deep.activity?.limited).toBe(false)
+  expect(deep.commits.at(-1)).toMatchObject({ added: 1 })
+  expect(deep.commits.at(-1)?.diffUnavailable).toBeUndefined()
+  const bare = join(cwd, 'shallow.git')
+  const bareOptions = { ...offline, identity: 'bare-test' }
+  await scanHistory(bare, bareOptions, vi.fn())
+  const cachedBare = await scanHistory(bare, bareOptions, vi.fn())
+  expect(cachedBare.profiles).toEqual(deep.profiles)
+  expect(cachedBare.commits).toEqual(deep.commits)
   const disabled = await scanHistory(
     cwd,
     {
@@ -164,4 +212,4 @@ test('resumes completed work and rebuilds only reachable aggregate evidence', as
     vi.fn(),
   )
   expect(disabled.reuse).toBeUndefined()
-})
+}, 90000)

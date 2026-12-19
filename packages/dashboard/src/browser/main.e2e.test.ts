@@ -42,14 +42,17 @@ test('offline report filters by file and line ranges and renders details on mobi
   assert.match(await page.locator('#projects').innerText(), /Maven/)
   await page.locator('#reportsLink').click()
   await page.locator('.coupling img').waitFor()
-  await page.getByRole('button', { name: 'AI engineering' }).click()
+  await page.selectOption('#persona', '#reports/6')
+  const trialDetails = page.locator('.experiments .trial-records')
+  await trialDetails.locator('summary').press('Enter')
+  assert.equal(await trialDetails.getAttribute('open'), '')
   assert.match(
     await page.locator('.experiments').innerText(),
     /800 median saved/,
   )
   await page.locator('.evidence .rank button').first().click()
   await page.locator('#log details[open]').waitFor()
-  assert.equal(await count(), '1')
+  assert.equal(await page.locator('#navCount').textContent(), '1')
   await page.locator('#homeLink').click()
   await page.locator('#overview').waitFor()
   assert.equal(await count(), '84')
@@ -152,9 +155,15 @@ test('offline report filters by file and line ranges and renders details on mobi
   await page.locator('.diagram img').waitFor()
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
   await page.locator('#reportsLink').click()
-  await page.locator('.roles').waitFor()
-  for (const button of await page.locator('.roles button').all()) {
-    await button.click()
+  await page.locator('#reports').waitFor()
+  for (const value of await page
+    .locator('#persona option')
+    .evaluateAll((options) =>
+      options.slice(1).map((o) => o.getAttribute('value')),
+    )) {
+    if (!value) throw Error('Missing persona')
+    await page.selectOption('#persona', value)
+    await page.locator('#reportsLink[href="' + value + '"]').waitFor()
     assert.ok(
       await page.evaluate(() => document.body.scrollWidth <= innerWidth),
     )

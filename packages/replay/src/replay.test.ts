@@ -85,6 +85,13 @@ test('executes paired Mastra workflows and checks quality before savings', async
     'baseline',
   ])
   expect(result.results[0]?.pairs[0]?.reductions[0]?.percent).toBe(25)
+  mocks.implement.mockClear()
+  mocks.prepare.mockReturnValue({
+    ...plan,
+    tasks: [data, { ...data, task: { ...task, id: 'second', check: {} } }],
+  })
+  await expect(run()).rejects.toThrow('allow-docker')
+  expect(mocks.implement).not.toHaveBeenCalled()
   mocks.prepare.mockReturnValue({
     ...plan,
     tasks: [{ ...data, task: { ...task, check: {} } }],

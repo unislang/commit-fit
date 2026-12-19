@@ -9,6 +9,7 @@ export const qualityMeasures = [
   'Corrective changes',
 ] as const
 export type QualityMeasure = (typeof qualityMeasures)[number]
+/** One UTC interval with contributing commits and the eligible denominator for the chosen metric. */
 export interface Period {
   date: string
   rows: Commit[]
@@ -74,7 +75,7 @@ export function qualitySeries(
   if (!Number.isSafeInteger(window) || window < 1)
     throw new RangeError('Expected a positive moving average window')
   const dates = commits
-    .filter((c) => c.parents.length < 2)
+    .filter((c) => c.parents.length < 2 && !c.diffUnavailable)
     .map((c) => ({ c, time: Date.parse(c.committedAt ?? c.date) }))
     .filter((r) => Number.isFinite(r.time))
     .sort((a, b) => a.time - b.time)

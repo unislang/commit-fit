@@ -7,7 +7,7 @@ import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
-import { z } from 'zod'
+import { experimentSchema, verifyPairs } from '@commit-fit/domain'
 
 test('replays a PR from Git through Mastra with isolated Docker validation', async (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'cf-replay-'))
@@ -169,26 +169,37 @@ test('replays a PR from Git through Mastra with isolated Docker validation', asy
     env: { ...process.env, COMMIT_FIT_KEY: 'fixture' },
   })
   const output = readFileSync(join(cwd, '.commit-fit/replay.json'), 'utf8')
-  const result = z
-    .object({
-      results: z.array(
-        z.object({
-          trials: z.array(
-            z.object({
-              tokens: z.number(),
-              toolCalls: z.number(),
-              acceptance: z.number(),
-              complexity: z.number(),
-            }),
-          ),
-        }),
-      ),
-    })
-    .parse(JSON.parse(output))
-  expect(result.results[0]?.trials).toEqual([
-    { tokens: 330, toolCalls: 2, acceptance: 1, complexity: 2 },
-    { tokens: 220, toolCalls: 1, acceptance: 1, complexity: 1 },
+  const task = experimentSchema.parse(JSON.parse(output)).results[0]
+  if (!task) throw Error('Missing replay task')
+  expect(task.trials).toMatchObject([
+    {
+      tokens: 330,
+      toolCalls: 2,
+      acceptance: 1,
+      completed: true,
+      passed: true,
+      changed: true,
+      complexity: 2,
+      measuredPaths: ['clamp.cjs'],
+      writes: [{ slot: 0, changed: true }],
+    },
+    {
+      tokens: 220,
+      toolCalls: 1,
+      acceptance: 1,
+      completed: true,
+      passed: true,
+      changed: true,
+      complexity: 1,
+      measuredPaths: ['clamp.cjs'],
+      writes: [{ slot: 0, changed: true }],
+    },
   ])
+  const verified = verifyPairs(task)
+  expect(verified.discrepancies).toEqual([])
+  expect(verified.summary).toContainEqual(
+    expect.objectContaining({ metric: 'complexity', pairs: 1, medianSaved: 1 }),
+  )
   expect(prompts.join('')).not.toContain('hidden historical solution')
   expect(git('rev-parse', 'HEAD')).toBe(head)
   expect(git('diff', '--stat')).toBe('')

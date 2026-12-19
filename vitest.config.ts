@@ -52,7 +52,12 @@ export default defineConfig({
       'packages/**/*.test.ts',
       'scripts/**/*.test.ts',
     ],
-    exclude: ['**/node_modules/**', '**/dist/**', '**/*.e2e.test.ts'],
+    exclude: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/*.e2e.test.ts',
+      'scripts/report-performance.test.ts',
+    ],
     testTimeout: 30000,
     restoreMocks: true,
     coverage: {

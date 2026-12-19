@@ -18,24 +18,22 @@ export function compact(value: string) {
 
 /**
  * Bind search, paging and expansion to a ranked hotspot list.
- * @param container - Results container.
- * @param status - Live page status.
- * @param prev - Previous page control.
- * @param next - Next page control.
- * @param find - Search input.
- * @param expand - Full-label toggle.
+ * @param controls - Result, status, navigation, search and path display elements.
  * @param select - Handler receiving the original label.
  * @returns An updater for new group counts.
  */
 export function hotspotList(
-  container: HTMLElement,
-  status: HTMLElement,
-  prev: HTMLButtonElement,
-  next: HTMLButtonElement,
-  find: HTMLInputElement,
-  expand: HTMLInputElement,
+  controls: {
+    container: HTMLElement
+    status: HTMLElement
+    prev: HTMLButtonElement
+    next: HTMLButtonElement
+    find: HTMLInputElement
+    expand: HTMLInputElement
+  },
   select: (value: string) => void,
 ) {
+  const { container, status, prev, next, find, expand } = controls
   let items: Group[] = []
   let page = 0
   /**

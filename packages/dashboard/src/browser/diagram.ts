@@ -94,6 +94,8 @@ export function diagram(c: Commit, start: number) {
         const hint = {
           'Loop nesting': 'Check O(n × m) · index lookup',
           'Long Method': 'Extract Function',
+          'Long Parameter List': 'Introduce Parameter Object',
+          'Missing function documentation': 'Document the contract',
           'Switch Statements': 'Consider Strategy',
           'Nested conditionals': 'Guard clauses',
         }[o.kind]
@@ -147,9 +149,7 @@ let serial = 0
 export function showDiagram(parent: HTMLElement, c: Commit) {
   mapPages(
     parent,
-    c.files.length,
-    4,
-    'files',
+    { total: c.files.length, size: 4, unit: 'files' },
     'Summary, file changes, line ranges and review hints. Full details follow.',
     (start) => diagram(c, start),
     'Up to two ranges and structural hints per path. Full details below.',
@@ -168,9 +168,7 @@ export function showCoupling(
   parent.append(text)
   mapPages(
     parent,
-    hubs.length,
-    1,
-    'hub',
+    { total: hubs.length, size: 1, unit: 'hub' },
     'Frequently co-changing paths. Edge labels show shared commit counts.',
     (start) => {
       const hub = hubs[start]
@@ -203,22 +201,19 @@ export function showCoupling(
 /**
  * Coordinate asynchronous diagram rendering, alternatives and navigation.
  * @param parent - Diagram destination.
- * @param total - Total item count.
- * @param size - Items per page.
- * @param unit - Item label.
+ * @param page - Total item count, items per page and unit label.
  * @param alt - Accessible description.
  * @param build - Graph builder accepting a start index.
  * @param note - Interpretation guidance.
  */
 function mapPages(
   parent: HTMLElement,
-  total: number,
-  size: number,
-  unit: string,
+  page: { total: number; size: number; unit: string },
   alt: string,
   build: (start: number) => string,
   note: string,
 ) {
+  const { total, size, unit } = page
   const box = document.createElement('section')
   box.className = 'diagram'
   const bar = document.createElement('div')

@@ -2,6 +2,8 @@
 
 import { expect, test, vi } from 'vitest'
 import { cacheSchema, defaults, snapshotSchema } from '@commit-fit/domain'
+import { analyze } from '@commit-fit/analysis'
+import { scanHistory } from './scan-history.js'
 import { runScan } from './repository-scan.js'
 import { save, saveBundle } from './report-store.js'
 
@@ -31,9 +33,20 @@ test('keeps the original baseline when installing the report fails', async () =>
   )
   expect(save).not.toHaveBeenCalled()
   vi.spyOn(console, 'log').mockImplementation(() => {})
-  const report = await runScan('.', 'out', defaults, {}, 'team/service')
+  const report = await runScan(
+    '.',
+    'out',
+    defaults,
+    {},
+    { member: 'team/service' },
+  )
   expect(report.repo).toBe('team/service')
   expect(saveBundle).toHaveBeenCalledTimes(2)
+  const files = vi.mocked(saveBundle).mock.lastCall?.[1]
+  expect(files?.['findings.csv']).toContain('commit,priority')
+  expect(files?.['file-evidence.csv']).toContain(
+    'path,touches,direct,associated_only',
+  )
   expect(save).toHaveBeenCalledOnce()
   expect(vi.mocked(saveBundle).mock.invocationCallOrder[1]).toBeLessThan(
     Number(vi.mocked(save).mock.invocationCallOrder[0]),
@@ -58,4 +71,43 @@ test('keeps compatible baselines across storage moves and isolates a new reviewe
   const original = await policy('one', '1')
   expect(await policy('two', '1')).toBe(original)
   expect(await policy('one', '2')).not.toBe(original)
+})
+test('reports the missing diff separately from the scan alert count', async () => {
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.spyOn(console, 'log').mockImplementation(() => {})
+  const c = analyze({
+    id: 'abc',
+    parents: ['missing'],
+    name: 'test',
+    email: 'a',
+    subject: 'a',
+    message: '',
+    date: '2026-01-01',
+    diff: '',
+    files: [],
+  })
+  const fixture = {
+    repo: 'service',
+    generated: '2026-01-01',
+    head: 'abc',
+    provider: 'offline',
+    profiles: [],
+    commits: [{ ...c, diffUnavailable: 'shallow' as const }],
+  }
+  vi.mocked(scanHistory).mockResolvedValueOnce(fixture)
+  await runScan('.', 'out', defaults, {})
+  expect(warning).toHaveBeenCalledWith(
+    expect.stringContaining('1 revision without a diff'),
+  )
+  vi.mocked(scanHistory).mockResolvedValueOnce({
+    ...fixture,
+    commits: [
+      ...fixture.commits,
+      { ...c, id: 'def', diffUnavailable: 'shallow' },
+    ],
+  })
+  await runScan('.', 'out', defaults, {})
+  expect(warning).toHaveBeenCalledWith(
+    expect.stringContaining('2 revisions without a diff'),
+  )
 })

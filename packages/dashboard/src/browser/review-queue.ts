@@ -1,134 +1,180 @@
-/** @file Explain ranked history findings and measured complexity reductions with links to their revisions. */
+/** @file Guide reviewers from a breakdown of historical evidence to the revisions that need attention. */
 
-import type { Report } from '@commit-fit/domain'
-import { priorities, reviewHistory } from '@commit-fit/reporting'
+import { defaults, type Report } from '@commit-fit/domain'
+import {
+  priorities,
+  reviewHistory,
+  type ReviewItem,
+} from '@commit-fit/reporting'
 import { el } from './element.js'
+import { reviewEvidence, type Reduction } from './review-evidence.js'
+
+type Entry = ReviewItem | Reduction
+type Tone = ReviewItem['priority'] | 'Above' | 'Below'
+type Group = {
+  name: string
+  tone: Tone
+  action: string
+  items: Entry[]
+}
+const labels = {
+  High: 'Verify impact first',
+  Elevated: 'Inspect the change next',
+  Review: 'Check during routine review',
+  Context: 'Read for background',
+}
+const symbols: Record<Tone, string> = {
+  High: 'M8 2h8l6 6v8l-6 6H8l-6-6V8Z M12 7v6m0 4h.01',
+  Elevated: 'M12 3 1.75 21h20.5Z M12 9v5m0 3h.01',
+  Review: 'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0 M16 16l6 6',
+  Context: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M12 11v6m0-10h.01',
+  Above: 'M5 4l14 6-14 6M5 20h14',
+  Below: 'M19 5 5 12l14 7',
+}
 
 /**
- * Render five observations per page with an independent filter for review priority.
- * @param root - Repository health panel.
- * @param report - Complete scanned history, in parent-first order.
- * @param open - Handler opening a commit in the change log.
+ * Group review events by urgency and reductions by what remains at the changed revision.
+ * @param queue - Historical observations in priority order.
+ * @param improved - Confirmed score reductions.
+ * @param threshold - Inclusive complexity review threshold.
+ * @returns The two independent filter sets, with zero counts preserved.
  */
-export function reviewQueue(
+function breakdown(
+  queue: ReviewItem[],
+  improved: Reduction[],
+  threshold: number,
+) {
+  const findings: Group[] = priorities.map((level) => ({
+    name: level,
+    tone: level,
+    action: labels[level],
+    items: queue.filter((entry) => entry.priority === level),
+  }))
+  const watch = improved.filter((entry) => entry.after >= threshold)
+  const reductions: Group[] = [
+    {
+      name: 'Still needs review',
+      tone: 'Above',
+      action: 'At or above ' + String(threshold) + ' after the change',
+      items: watch,
+    },
+    {
+      name: 'Below threshold',
+      tone: 'Below',
+      action: 'Under ' + String(threshold) + ' after the change',
+      items: improved.filter((entry) => entry.after < threshold),
+    },
+  ]
+  return { findings, reductions, remaining: watch.length }
+}
+
+/**
+ * Draw a decorative outline symbol alongside its explicit text equivalent.
+ * @param parent - Filter button containing the visible label.
+ * @param tone - Semantic group name.
+ */
+function icon(parent: HTMLElement, tone: Tone) {
+  const namespace = 'http://www.w3.org/2000/svg'
+  const svg = document.createElementNS(namespace, 'svg')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS(namespace, 'path')
+  path.setAttribute('d', symbols[tone])
+  svg.append(path)
+  parent.append(svg)
+}
+
+/**
+ * Build a labeled set of related native controls.
+ * @param parent - Panel containing the grouping.
+ * @param name - Accessible group name.
+ * @param cls - Component class.
+ * @returns A group that keeps the controls in the normal keyboard order.
+ */
+function controls(parent: HTMLElement, name: string, cls: string) {
+  const group = el(parent, 'div', undefined, cls)
+  group.setAttribute('role', 'group')
+  group.setAttribute('aria-label', name)
+  return group
+}
+
+/**
+ * Create a row of selectable evidence counts. A second press clears the selection.
+ * @param root - Persistent filter group.
+ * @param groups - Outcome or priority breakdown.
+ * @param show - Page-reset action receiving the active subset, or no filter.
+ */
+function filters(
   root: HTMLElement,
+  groups: Group[],
+  show: (group?: Group) => void,
+) {
+  root.replaceChildren()
+  const total = groups.reduce((sum, g) => sum + g.items.length, 0)
+  for (const group of groups) {
+    const button = el(root, 'button', undefined, 'tone-' + group.tone)
+    button.setAttribute('aria-pressed', 'false')
+    button.disabled = !group.items.length
+    button.style.setProperty(
+      '--portion',
+      String((group.items.length / Math.max(total, 1)) * 100) + '%',
+    )
+    icon(button, group.tone)
+    el(button, 'b', group.name)
+    el(button, 'span', group.items.length)
+    el(button, 'small', group.action)
+    button.onclick = () => {
+      const active = button.getAttribute('aria-pressed') === 'true'
+      for (const other of root.querySelectorAll('button'))
+        other.setAttribute('aria-pressed', String(!active && other === button))
+      show(active ? undefined : group)
+    }
+  }
+}
+
+/**
+ * Keep pagination and focus consistent for both comparison modes.
+ * @param panel - Review panel.
+ * @param report - Parent-first history for source references.
+ * @param threshold - Inclusive function review score.
+ * @param open - Action opening a linked revision.
+ * @returns An action to replace the visible selection at page one.
+ */
+function pager(
+  panel: HTMLElement,
   report: Report,
+  threshold: number,
   open: (id: string) => void,
 ) {
-  const { queue, inventory, improved } = reviewHistory(
-    report.commits,
-    report.reporting?.functionComplexity,
-  )
-  if (!queue.length && !inventory && !improved.length) return
-  const panel = el(root, 'article', undefined, 'review-queue')
-  const heading = el(panel, 'div', undefined, 'row')
-  el(heading, 'h2', 'Review priorities')
-  const select = el(el(heading, 'label', 'Show evidence', 'inline'), 'select')
-  select.add(new Option('All findings · ' + String(queue.length), 'all'))
-  for (const level of priorities) {
-    const count = queue.filter((f) => f.priority === level).length
-    if (count) select.add(new Option(level + ' · ' + String(count), level))
-  }
-  select.add(
-    new Option(
-      'Complexity reductions · ' + String(improved.length),
-      'improved',
-    ),
-  )
-  el(
-    panel,
-    'p',
-    'Ranked across scanned history. Check the linked revisions before treating an issue as current. ' +
-      String(inventory) +
-      ' initial observations are recorded separately in the change log.',
-  )
-  const controls = el(panel, 'div', undefined, 'inline')
-  const prev = el(controls, 'button', 'Previous evidence')
-  const next = el(controls, 'button', 'Next evidence')
-  const status = el(controls, 'span')
+  const commits = new Map(report.commits.map((commit) => [commit.id, commit]))
+  const bar = el(panel, 'div', undefined, 'review-pages')
+  const status = el(bar, 'b')
   status.setAttribute('role', 'status')
+  const prev = el(bar, 'button', 'Previous')
+  const next = el(bar, 'button', 'Next')
   const list = el(panel, 'ol')
   const size = 5
   let offset = 0
-  /**
-   * Link to the evidence without changing the report.
-   * @param node - Container of the drill-down button.
-   * @param label - Action describing the target revision.
-   * @param id - Complete Git revision.
-   */
-  function link(node: HTMLElement, label: string, id: string) {
-    el(node, 'button', label + ' ' + id.slice(0, 9), 'link').onclick = () => {
-      open(id)
-    }
-  }
-  /**
-   * Show a new evidence page from the active selection.
-   */
+  let items: Entry[] = []
+  let label = ''
+  /** Render at most five complete observations, retaining native navigation and readable range labels. */
   function draw() {
-    const items =
-      select.value === 'improved'
-        ? improved
-        : queue.filter(
-            (item) => select.value === 'all' || item.priority === select.value,
-          )
+    const end = Math.min(offset + size, items.length)
     prev.disabled = offset === 0
-    next.disabled = offset + size >= items.length
+    next.disabled = end === items.length
     status.textContent = items.length
-      ? String(offset + 1) +
+      ? label +
+        ' · ' +
+        String(offset + 1) +
         '–' +
-        String(Math.min(items.length, offset + size)) +
+        String(end) +
         ' of ' +
         String(items.length)
       : 'No matching evidence'
     list.replaceChildren()
     list.start = offset + 1
-    for (const entry of items.slice(offset, offset + size)) {
-      const li = el(list, 'li')
-      const title = el(li, 'div', undefined, 'inline')
-      if ('priority' in entry) {
-        el(title, 'strong', entry.priority, 'level level-' + entry.priority)
-        el(title, 'b', entry.rule)
-        el(li, 'p', entry.detail)
-        el(
-          li,
-          'small',
-          entry.reason +
-            ' · ' +
-            String(entry.occurrences) +
-            (entry.occurrences === 1
-              ? ' matching revision'
-              : ' matching revisions'),
-        )
-      } else {
-        el(
-          title,
-          'strong',
-          String(entry.before) + ' → ' + String(entry.after),
-          'level level-reduced',
-        )
-        el(title, 'b', entry.symbol)
-        el(li, 'p', entry.path)
-        el(
-          li,
-          'small',
-          'Function complexity decreased by ' +
-            String(-entry.delta) +
-            '. Net file change ' +
-            (entry.fileDelta > 0 ? '+' : '') +
-            String(entry.fileDelta) +
-            '.',
-        )
-      }
-      const links = el(li, 'div', undefined, 'inline')
-      link(links, 'Open', entry.id)
-      if ('previous' in entry && entry.previous)
-        link(links, 'Earlier match', entry.previous)
-      if ('later' in entry) link(links, 'Later reduction', entry.later.id)
-    }
-  }
-  select.onchange = () => {
-    offset = 0
-    draw()
+    for (const entry of items.slice(offset, end))
+      reviewEvidence(list, entry, commits.get(entry.id), threshold, open)
   }
   prev.onclick = () => {
     offset -= size
@@ -140,5 +186,151 @@ export function reviewQueue(
     draw()
     if (next.disabled) prev.focus()
   }
-  draw()
+  return (rows: Entry[], name: string) => {
+    items = rows
+    label = name
+    offset = 0
+    draw()
+  }
+}
+
+/**
+ * Use the actual mix of findings to identify where to start, even in a quiet history.
+ * @param queue - Observations in priority order.
+ * @returns Scan-specific first action.
+ */
+function firstAction(queue: ReviewItem[]) {
+  const count = queue.filter(
+    (item) => item.priority === 'High' || item.priority === 'Elevated',
+  ).length
+  if (!queue.length) return 'No findings in the scanned history.'
+  if (!count)
+    return 'No high or elevated findings. Review routine changes and their tests.'
+  return (
+    'Start with ' +
+    String(count) +
+    (count === 1 ? ' priority finding' : ' priority findings') +
+    ' out of ' +
+    String(queue.length) +
+    '.'
+  )
+}
+
+/**
+ * Explain the active row indicators separately from the function-only threshold controls.
+ * @param guide - Persistent reading guide above the rows.
+ * @param reduced - Whether function and file outcomes are being compared.
+ * @param threshold - Configured function complexity threshold.
+ */
+function explainBars(guide: HTMLElement, reduced: boolean, threshold: number) {
+  guide.replaceChildren()
+  if (!reduced) {
+    guide.textContent =
+      'The left bar matches the finding’s priority above. Check the latest code before acting. Review functions with ' +
+      String(threshold) +
+      ' or more independent paths.'
+    return
+  }
+  el(guide, 'b', 'Left bar')
+  el(
+    guide,
+    'span',
+    'Function score ≥ ' + String(threshold) + ' or file complexity rose',
+    'tone-Caution',
+  )
+  el(
+    guide,
+    'span',
+    'Function score < ' +
+      String(threshold) +
+      ' and file complexity held or fell',
+    'tone-Improved',
+  )
+}
+
+/**
+ * Render ranked observations and reductions with a filterable, labeled guide to each interpretation.
+ * @param root - Repository health panel.
+ * @param report - Complete scanned history, in parent-first order.
+ * @param open - Handler opening a commit in the change log.
+ */
+export function reviewQueue(
+  root: HTMLElement,
+  report: Report,
+  open: (id: string) => void,
+) {
+  const threshold =
+    report.reporting?.functionComplexity ??
+    defaults.reporting.functionComplexity
+  const { queue, inventory, improved } = reviewHistory(
+    report.commits,
+    threshold,
+  )
+  if (!queue.length && !inventory && !improved.length) return
+  const { findings, reductions, remaining } = breakdown(
+    queue,
+    improved,
+    threshold,
+  )
+  const start = firstAction(queue)
+  const panel = el(root, 'article', undefined, 'review-queue')
+  const heading = el(panel, 'div', undefined, 'row')
+  el(heading, 'h2', 'Review priorities')
+  const modes = controls(heading, 'Evidence view', 'review-modes')
+  const all = el(modes, 'button', 'Findings ' + String(queue.length))
+  const changes = el(
+    modes,
+    'button',
+    'Complexity reductions ' + String(improved.length),
+  )
+  changes.disabled = !improved.length
+  const prompt = el(panel, 'div', undefined, 'review-prompt')
+  const groups = controls(panel, 'Filter evidence', 'review-filters')
+  const guide = el(panel, 'div', undefined, 'review-guide')
+  const show = pager(panel, report, threshold, open)
+  el(
+    panel,
+    'small',
+    'Based on ' +
+      String(report.commits.length) +
+      ' scanned commits. Each chart starts at zero and has its own scale.' +
+      (inventory
+        ? ' The change log lists ' +
+          String(inventory) +
+          ' initial observations separately.'
+        : ''),
+  )
+  /**
+   * Switch the breakdown, reading guide and result set together.
+   * @param reduced - Whether to display measured improvements.
+   */
+  function display(reduced: boolean) {
+    all.setAttribute('aria-pressed', String(!reduced))
+    changes.setAttribute('aria-pressed', String(reduced))
+    const rows = reduced ? improved : queue
+    const name = reduced ? 'All reductions' : 'All findings'
+    prompt.replaceChildren()
+    const outcome =
+      String(remaining) +
+      ' of ' +
+      String(improved.length) +
+      (improved.length === 1 ? ' reduction' : ' reductions') +
+      ' left a score of ' +
+      String(threshold) +
+      ' or more.'
+    el(prompt, 'b', reduced ? outcome : start)
+    prompt.append(' Select a group to filter. Select it again to clear.')
+    explainBars(guide, reduced, threshold)
+    filters(groups, reduced ? reductions : findings, (group) => {
+      show(group?.items ?? rows, group?.name ?? name)
+    })
+    show(rows, name)
+  }
+  all.onclick = () => {
+    display(false)
+  }
+  changes.onclick = () => {
+    display(true)
+  }
+  display(!queue.length && improved.length > 0)
 }

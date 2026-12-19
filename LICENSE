@@ -1,0 +1,59 @@
+Commit Fit Personal Use License
+Version 1.0
+
+Copyright © 2026 Robert Lindley. All rights reserved.
+
+1. Scope
+
+This license covers the original Commit Fit software, its dashboard code,
+and accompanying documentation (the Software). Robert Lindley is the
+licensor. Rights not expressly granted are reserved.
+
+2. Personal use
+
+An individual may download, install, run, copy, and privately modify the
+Software without charge for that individual's own personal, noncommercial
+purposes. This includes learning, experimentation, and personal projects
+undertaken independently of any organization, employer, or client.
+
+You may share an official, unmodified release with other individuals at no
+charge for the same personal use. Keep this license and all attribution
+and third-party notices intact. Recipients receive their permission directly
+from the licensor under these terms. You may not sell, sublicense, publicly
+host as a service, or distribute modified copies of the Software under
+this license.
+
+3. Separate written license required
+
+Corporate, enterprise, commercial, and other organizational use requires
+an explicit written license from Robert Lindley in advance. This includes
+internal evaluation, development, production, automation, consulting,
+client work, and use by an employee or contractor for the benefit of a
+business or other organization. This applies even on personal equipment,
+when no fee is charged, or when the repository being examined is public.
+Downloading or installing the Software grants no such permission.
+
+4. Data and reports
+
+You retain your rights in the input data and resulting analysis. This
+license grants no rights in repositories or data belonging to others.
+You may share reports generated during permitted use for personal,
+noncommercial purposes, including the embedded dashboard as part of the
+report, provided you retain its notices and have permission to share the
+underlying information.
+
+5. Third-party components
+
+Third-party components remain subject to their own licenses. This license
+does not limit rights granted by those licenses or rights that applicable
+law does not allow the licensor to restrict.
+
+6. Termination and warranty
+
+The permissions granted here end if you violate these terms. On termination,
+stop using the Software and delete your copies, subject to applicable law.
+
+To the extent permitted by law, the Software is provided as is, without
+warranty of any kind, including warranties of merchantability, fitness for
+a particular purpose, and noninfringement. To the extent permitted by law,
+the licensor is not liable for damages arising from use of the Software.

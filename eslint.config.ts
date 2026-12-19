@@ -8,6 +8,8 @@ export default defineConfig(
   {
     ignores: [
       'coverage/**',
+      '.commit-fit/**',
+      '.commit-fit-cache/**',
       'test-results/**',
       'playwright-report/**',
       '**/dist/**',
@@ -28,6 +30,16 @@ export default defineConfig(
       '@typescript-eslint/no-unsafe-type-assertion': 'error',
       '@typescript-eslint/no-unnecessary-condition': 'error',
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
+    },
+  },
+  {
+    files: ['apps/*/src/**/*.ts', 'packages/*/src/**/*.ts'],
+    ignores: ['**/*.test.ts', '**/*.d.ts'],
+    rules: {
+      '@typescript-eslint/max-params': [
+        'error',
+        { max: 5, countVoidThis: false },
+      ],
     },
   },
   {

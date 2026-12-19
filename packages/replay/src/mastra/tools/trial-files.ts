@@ -2,15 +2,21 @@
 
 import { createTool } from '@mastra/core/tools'
 import { z } from 'zod'
+import type { Writes } from '@commit-fit/domain'
 import type { Files } from '../../manifest.js'
 
 /**
  * Construct read and write tools with a fixed edit allowlist.
  * @param files - Private map owned by one trial.
  * @param editable - Paths the agent may change.
+ * @param writes - Optional trial-owned trace of file slots and actual state transitions.
  * @returns Mastra tools bound to this snapshot.
  */
-export function trialFiles(files: Files, editable: readonly string[]) {
+export function trialFiles(
+  files: Files,
+  editable: readonly string[],
+  writes?: Writes,
+) {
   const readFile = createTool({
     id: 'readFile',
     description: 'Read a listed UTF-8 file',
@@ -39,7 +45,9 @@ export function trialFiles(files: Files, editable: readonly string[]) {
      * @returns Whether the trial map was updated.
      */
     execute: ({ path, content }) => {
-      if (!editable.includes(path)) return Promise.resolve({ saved: false })
+      const slot = editable.indexOf(path)
+      if (slot < 0) return Promise.resolve({ saved: false })
+      writes?.push({ slot, changed: (files.get(path) ?? null) !== content })
       if (content === null) files.delete(path)
       else files.set(path, content)
       return Promise.resolve({ saved: true })

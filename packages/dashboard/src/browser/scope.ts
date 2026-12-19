@@ -1,7 +1,11 @@
 /** @file Filter report history by date, revision and repository dimensions. */
 
 import { keys, type Report } from '@commit-fit/domain'
-import { sinceRevision } from '@commit-fit/reporting'
+import {
+  sinceRevision,
+  scopeCommit,
+  type FileScope,
+} from '@commit-fit/reporting'
 
 /**
  * Bind history filters to the dashboard selection.
@@ -39,21 +43,42 @@ export function scope(root: HTMLElement, data: Report, change: () => void) {
   const names = new Map<string, Set<string>>()
   for (const c of data.commits)
     names.set(c.name, (names.get(c.name) ?? new Set<string>()).add(c.author))
-  const authors = new Map(
-    data.commits.map((c) => [
+  const authors = new Map<string, string>()
+  for (const c of data.commits)
+    authors.set(
       c.author,
       names.get(c.name)?.size === 1 ? c.name : c.name + ' · ' + c.author,
-    ]),
-  )
-  const fields = ['Author', 'Project', 'Language', 'Manager'].map((key) => {
-    const values = [
-      ...new Set(data.commits.flatMap((c) => keys(c, key))),
-    ].sort()
+    )
+  /**
+   * Collect the values available for one repository dimension.
+   * @param key - Name of a supported grouping.
+   * @returns Selector populated from the entire history.
+   */
+  function dimension(key: string) {
+    const distinct = new Set<string>()
+    for (const c of data.commits)
+      for (const value of keys(c, key)) distinct.add(value)
+    const values = [...distinct].sort()
     const control = select(
       key,
       values.map((v) => [v, key === 'Author' ? String(authors.get(v)) : v]),
     )
-    return { key, control }
+    return control
+  }
+  const author = dimension('Author')
+  const project = dimension('Project')
+  const language = dimension('Language')
+  const fields = [
+    { key: 'Author', control: author },
+    { key: 'Manager', control: dimension('Manager') },
+  ]
+  /**
+   * Capture the file constraints independently of whole-commit selectors.
+   * @returns Active path filters.
+   */
+  const fileScope = (): FileScope => ({
+    project: project.value,
+    language: language.value,
   })
   const days = select(
     'Period',
@@ -72,21 +97,36 @@ export function scope(root: HTMLElement, data: Report, change: () => void) {
     const history = baseline.value
       ? sinceRevision(data.commits, baseline.value)
       : data.commits
+    const active = fields.filter(({ control }) => control.value)
+    const period = Number(days.value)
+
     const end = Date.parse(data.generated)
-    return history.filter((c) => {
-      const elapsed = end - Date.parse(c.committedAt ?? c.date)
-      return (
-        (!days.value ||
-          (elapsed >= 0 && elapsed <= Number(days.value) * 86400000)) &&
-        fields.every(
-          ({ key, control }) =>
-            !control.value || keys(c, key).includes(control.value),
-        )
-      )
-    })
+    const selected =
+      !period && !active.length
+        ? history
+        : history.filter((c) => {
+            const elapsed = period
+              ? end - Date.parse(c.committedAt ?? c.date)
+              : 0
+            return (
+              elapsed >= 0 &&
+              elapsed <= period * 86400000 &&
+              active.every(({ key, control }) =>
+                keys(c, key).includes(control.value),
+              )
+            )
+          })
+    const fileFilters = fileScope()
+    if (!fileFilters.project && !fileFilters.language) return selected
+    return selected
+      .map((c) => scopeCommit(c, fileFilters))
+      .filter((c) => c.files.length)
   }
   return {
     rows,
+    fileScope,
+    project,
+    language,
     /**
      * Restore every scope selector to its unrestricted option.
      */

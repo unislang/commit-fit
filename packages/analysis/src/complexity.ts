@@ -31,10 +31,11 @@ const decisions = new Set<string>([
  * Parse a single source version and measure functions in lexical scope.
  * @param source - File contents.
  * @param syntax - Selected parser dialect.
+ * @param policy - Structural analysis and documentation settings.
  * @returns Function scores and structural measurements.
  * @throws If parsing or tree traversal fails.
  */
-function snapshot(source: string, syntax: Syntax) {
+function snapshot(source: string, syntax: Syntax, policy: Policy) {
   const tree = parse(source, {
     sourceType: 'unambiguous',
     allowReturnOutsideFunction: true,
@@ -43,7 +44,7 @@ function snapshot(source: string, syntax: Syntax) {
       ...(syntax === 'jsx' || syntax === 'tsx' ? ['jsx' as const] : []),
     ],
   })
-  const shape = structure()
+  const shape = structure(policy.documentation)
   const scores = new Map<string, number>()
   const stack: string[] = []
   const occurrences = new Map<string, number>()
@@ -73,7 +74,7 @@ function snapshot(source: string, syntax: Syntax) {
         stack.push(key)
         scores.set(key, 1)
       }
-      shape.enter(node, stack.at(-1) ?? '(module)')
+      shape.enter(node, stack.at(-1) ?? '(module)', ancestors)
       if (
         decisions.has(node.type) ||
         (ast.isSwitchCase(node) && node.test !== null) ||
@@ -112,8 +113,8 @@ export function compareComplexity(
   syntax: Syntax,
   policy: Policy = defaults.analysis.complexity,
 ): Complexity {
-  const { scores: old, shape: left } = snapshot(pair.before, syntax)
-  const { scores: current, shape: right } = snapshot(pair.after, syntax)
+  const { scores: old, shape: left } = snapshot(pair.before, syntax, policy)
+  const { scores: current, shape: right } = snapshot(pair.after, syntax, policy)
   /**
    * Sum the complexity contributions for one file revision.
    * @param values - Function scores for the revision.
@@ -144,6 +145,8 @@ const measurementRules = new Set([
   'Complexity increase',
   'Loop nesting',
   'Long Method',
+  'Long Parameter List',
+  'Missing function documentation',
   'Nested conditionals',
   'Switch Statements',
 ])

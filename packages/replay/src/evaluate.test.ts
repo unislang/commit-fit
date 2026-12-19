@@ -8,6 +8,8 @@ test('comparison withholds unmeasured and failing savings', () => {
   const a: Trial = {
     variant: 'baseline',
     completed: true,
+    passed: true,
+    changed: true,
     tokens: 20,
     inputTokens: 15,
     outputTokens: 5,

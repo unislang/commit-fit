@@ -38,6 +38,8 @@ test('scrubs, plays, zooms and drills to the same commits from the chart and dat
       }
     },
   )
+  const motion = { matches: true }
+  vi.stubGlobal('matchMedia', vi.fn().mockReturnValue(motion))
   const root = document.createElement('section')
   const open = vi.fn()
   const view = timeExplorer(root, open)
@@ -83,6 +85,21 @@ test('scrubs, plays, zooms and drills to the same commits from the chart and dat
   for (const row of rows.slice(1))
     row.complexity = { before: 2, after: 4, delta: 2, measured: 1 }
   view.update(rows)
+  expect(chart.setOption).toHaveBeenLastCalledWith(
+    expect.objectContaining({ animation: false }),
+    { notMerge: true },
+  )
+  click('←')
+  expect(chart.setOption).toHaveBeenLastCalledWith(
+    expect.objectContaining({ animation: true }),
+    { notMerge: false },
+  )
+  motion.matches = false
+  click('→')
+  expect(chart.setOption).toHaveBeenLastCalledWith(
+    expect.objectContaining({ animation: false }),
+    { notMerge: true },
+  )
   view.update(rows)
   click('Play')
   vi.advanceTimersByTime(1500)
@@ -121,6 +138,28 @@ test('scrubs, plays, zooms and drills to the same commits from the chart and dat
   click('Open matching')
   expect(open).toHaveBeenCalledWith(expect.any(String), ['2025-02-06'])
   change(measure, -1)
+  const dates = Array.from({ length: 251 }, (_, i) => {
+    const date = new Date(Date.UTC(2020, 0, i + 1)).toISOString().slice(0, 10)
+    return { ...correction, id: date, date }
+  })
+  view.update(dates)
+  click('Data table')
+  expect(period.options).toHaveLength(120)
+  expect(root.querySelectorAll('.inventory-table tbody tr')).toHaveLength(120)
+  expect(range.max).toBe('250')
+  range.value = '10'
+  range.dispatchEvent(new Event('input'))
+  expect(period.options).toHaveLength(11)
+  expect(period.value).toBe(dates[10]?.date)
+  click('→')
+  expect(period.selectedIndex).toBe(0)
+  change(period, 5)
+  expect(range.value).toBe('16')
+  click(String(dates[12]?.date))
+  expect(range.value).toBe('12')
+  click('Trend')
+  chart.on.mock.calls[0]?.[1]({ name: String(dates[29]?.date) })
+  expect(range.value).toBe('29')
   view.update([])
   expect(root.textContent).toContain('No dated')
 })

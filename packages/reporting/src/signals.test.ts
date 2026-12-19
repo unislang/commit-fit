@@ -2,7 +2,13 @@
 
 import { test, expect } from 'vitest'
 import { defaults, type Commit } from '@commit-fit/domain'
-import { entropy, signals, sinceRevision } from './signals.js'
+import {
+  entropy,
+  inventory,
+  coupling,
+  dispersion,
+  sinceRevision,
+} from './signals.js'
 test('dispersion, coupled paths, observed peaks, owners and ancestry remain distinct', () => {
   const c: Commit = {
     id: 'a',
@@ -70,25 +76,59 @@ test('dispersion, coupled paths, observed peaks, owners and ancestry remain dist
     third,
     { ...c, id: 'd', files: [], parents: ['b', 'c'] },
   ]
-  const result = signals(all, {
+  const policy = {
     ...defaults.reporting,
     entropyFiles: 2,
     cochangeMaxFiles: 2,
     frequentChanges: 2,
+  }
+  const result = coupling(all, policy)
+  const capped = coupling([{ ...c, id: 'old' }, ...all], {
+    ...policy,
+    cochangePairBudget: 2,
   })
+  expect(capped).toMatchObject({
+    skipped: 1,
+    budgetSkipped: 1,
+    coupled: [{ a: 'a', b: 'z', ids: ['a', 'b'] }],
+  })
+  const mixed = coupling(
+    [c, other, { ...third, files: [...third.files, ...c.files] }],
+    { ...policy, cochangeMaxFiles: 5 },
+  )
+  expect(mixed.coupled).toEqual([{ a: 'a', b: 'z', ids: ['a', 'b', 'c'] }])
+  expect(
+    coupling([third, c], {
+      ...policy,
+      cochangeMaxFiles: 3,
+      cochangePairBudget: 2,
+    }),
+  ).toMatchObject({ budgetSkipped: 1, coupled: [] })
   expect(result.skipped).toBe(1)
   expect(result.coupled).toEqual([{ a: 'a', b: 'z', ids: ['a', 'b'] }])
-  expect(result.inventory[0]).toMatchObject({
+  expect(inventory(all, policy)[0]).toMatchObject({
     complex: true,
     authors: ['Sam', 'Lee'],
-    flags: 1,
+    flags: 0,
+    associatedOnly: 1,
     frequent: true,
   })
-  expect(result.spread).toHaveLength(2)
+  const direct = {
+    rule: 'Long Method',
+    detail: 'x',
+    severity: 'medium' as const,
+    location: { path: 'z', basis: 'measurement' as const },
+  }
+  const findings = [...other.findings, direct, direct]
+  expect(inventory([c, { ...other, findings }], policy)).toMatchObject([
+    { path: 'z', flags: 1, associatedOnly: 0 },
+    { path: 'a', flags: 0, associatedOnly: 1 },
+  ])
+  expect(dispersion(all, policy)).toHaveLength(2)
   expect(sinceRevision(all, 'b').map((x) => x.id)).toEqual(['c', 'd'])
   expect(sinceRevision(all, 'd')).toEqual([])
   expect(
-    signals([c], { ...defaults.reporting, entropyFiles: 2, entropyShare: 1 })
+    coupling([c], { ...defaults.reporting, entropyFiles: 2, entropyShare: 1 })
       .coupled,
   ).toHaveLength(0)
 })

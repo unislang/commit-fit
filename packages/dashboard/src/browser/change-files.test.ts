@@ -84,7 +84,7 @@ test('bounds rows for 5,001 files, 201 hunks, alerts and functions and finds the
     click('Previous ' + name)
     click('Previous ' + name)
   }
-  const input = root.querySelector('input')
+  const input = root.querySelector<HTMLInputElement>('input[type="search"]')
   const sort = root.querySelector('select')
   if (!input || !sort) throw Error('missing')
   for (const index of [1, 2, 3]) {

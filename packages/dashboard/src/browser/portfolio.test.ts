@@ -91,7 +91,7 @@ test('compares independent organizations and preserves the chosen role in report
   })
   expect(picker.value).toBe('#reports/3')
   expect(long.querySelectorAll('article')).toHaveLength(12)
-  long.querySelector('button')?.click()
-  expect(long.querySelectorAll('article')).toHaveLength(15)
+  long.querySelectorAll('button')[1]?.click()
+  expect(long.querySelectorAll('article')).toHaveLength(3)
   location.hash = ''
 })

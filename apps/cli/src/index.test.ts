@@ -436,3 +436,34 @@ test('streams a real 2,506-path monorepo import beyond the Git patch buffer and 
   assert.equal(summary.skipped, 1)
   assert.deepEqual(summary.panels.coupling, [])
 })
+
+test('displays the distributed license and offers help without a subcommand', async (t) => {
+  const original = process.argv
+  const code = process.exitCode
+  t.onTestFinished(() => {
+    process.argv = original
+    process.exitCode = code
+    vi.resetModules()
+  })
+  process.argv = ['node', 'commit-fit', 'license']
+  vi.resetModules()
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  await import('./index.js')
+  expect(log).toHaveBeenCalledWith(readFileSync('LICENSE', 'utf8').trimEnd())
+  vi.resetModules()
+  process.argv = ['node', 'commit-fit']
+  const { Command } = await import('commander')
+  const parse = vi
+    .spyOn(Command.prototype, 'parseAsync')
+    .mockRejectedValue(
+      new Error(
+        "Cannot find package '@mastra/core' imported from the reviewer",
+      ),
+    )
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await import('./index.js')
+  expect(parse).toHaveBeenCalledWith(['node', 'commit-fit', '--help'])
+  expect(error).toHaveBeenCalledWith(
+    expect.stringContaining('--include=optional'),
+  )
+})

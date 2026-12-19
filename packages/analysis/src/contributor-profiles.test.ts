@@ -1,6 +1,6 @@
 /** @file Test ancestry evidence and contributor aggregation. */
 
-import { test } from 'vitest'
+import { test, expect } from 'vitest'
 import assert from 'node:assert/strict'
 import { analyze } from '@commit-fit/analysis'
 import { compile, baseline } from '@commit-fit/analysis'
@@ -116,4 +116,14 @@ test('counts repeated patterns once per change and skips missing history', () =>
     compile([a, b, outside, merge, last]).profiles[0]?.patterns.Test,
     2,
   )
+})
+test('does not attribute a shallow boundary or link a correction to an unavailable diff', () => {
+  const boundary = {
+    ...commit('a0000000', ['missing']),
+    diffUnavailable: 'shallow' as const,
+  }
+  const next = commit('b0000000', [boundary.id], 'Fixes: a0000000')
+  expect(compile([boundary, next]).profiles).toMatchObject([
+    { count: 1, signals: [] },
+  ])
 })

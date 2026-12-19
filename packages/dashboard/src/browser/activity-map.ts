@@ -1,5 +1,6 @@
 /** @file Build the grouped monthly activity data behind the interactive explorer. */
 
+import { locatedPaths } from '@commit-fit/reporting'
 import { keys, type Report, type Commit } from '@commit-fit/domain'
 
 export const groups = [
@@ -78,6 +79,7 @@ const fileGroups = new Map<string, (file: ChangedFile) => string | undefined>([
  * @param commit - Source revision or an already scoped selection.
  * @param group - Requested activity dimension.
  * @param groupsFor - Resolver for dimensions that apply to whole commits.
+ * @param flagged - Restrict file groups to directly implicated paths.
  * @returns One selection per distinct label with scoped line counts and original revision IDs.
  * @throws For an unknown dimension.
  */
@@ -85,6 +87,7 @@ function selections(
   commit: Commit,
   group: string,
   groupsFor: ReturnType<typeof associations>,
+  flagged: boolean,
 ): [string, Commit][] {
   const labelFor = fileGroups.get(group)
   if (!labelFor)
@@ -93,7 +96,9 @@ function selections(
       commit,
     ])
   const groups = new Map<string, ChangedFile[]>()
+  const direct = flagged ? locatedPaths(commit) : null
   for (const file of commit.files) {
+    if (direct && !direct.has(file.path)) continue
     const label = labelFor(file)
     if (!label) continue
     const subset = groups.get(label) ?? []
@@ -102,12 +107,14 @@ function selections(
   }
   return Array.from(groups, ([label, files]) => [
     label,
-    {
-      ...commit,
-      files,
-      added: files.reduce((total, file) => total + file.added, 0),
-      deleted: files.reduce((total, file) => total + file.deleted, 0),
-    },
+    files.length === commit.files.length
+      ? commit
+      : {
+          ...commit,
+          files,
+          added: files.reduce((total, file) => total + file.added, 0),
+          deleted: files.reduce((total, file) => total + file.deleted, 0),
+        },
   ])
 }
 
@@ -127,12 +134,6 @@ export function activityMap(
 ) {
   const labels = new Map<string, Commit[]>()
   const months = new Set<string>()
-  const accepted = rows.filter((c) => {
-    if (measure === 'Flagged commits') return c.findings.length > 0
-    if (measure === 'Corrective commits')
-      return ['fix', 'defect', 'regression', 'revert'].includes(c.type)
-    return true
-  })
   /**
    * Compute the selected measure for a subset.
    * @param items - Already filtered commits.
@@ -142,9 +143,20 @@ export function activityMap(
     measure === 'Lines changed'
       ? items.reduce((sum, c) => sum + c.added + c.deleted, 0)
       : items.length
-  for (const c of accepted) {
-    months.add(c.date.slice(0, 7))
-    for (const [label, scoped] of selections(c, group, groupsFor)) {
+  for (const c of rows) {
+    if (measure === 'Flagged commits' && !c.findings.length) continue
+    if (
+      measure === 'Corrective commits' &&
+      !['fix', 'defect', 'regression', 'revert'].includes(c.type)
+    )
+      continue
+    for (const [label, scoped] of selections(
+      c,
+      group,
+      groupsFor,
+      measure === 'Flagged commits',
+    )) {
+      months.add(c.date.slice(0, 7))
       const list = labels.get(label) ?? []
       list.push(scoped)
       labels.set(label, list)

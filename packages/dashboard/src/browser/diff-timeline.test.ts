@@ -2,7 +2,7 @@
 
 import { test, expect } from 'vitest'
 import { analyze, measureComplexity } from '@commit-fit/analysis'
-import { describe, diffTimeline } from './diff-timeline.js'
+import { describe, diffTimeline, chronologicalOrder } from './diff-timeline.js'
 test('timeline follows committer dates with signed churn and plain text summary tooltips', () => {
   let c = analyze({
     name: 'Alex',
@@ -26,10 +26,9 @@ test('timeline follows committer dates with signed churn and plain text summary 
   expect(describe({ ...c, baseline: { findings: [] } })).toContain(
     'Baseline CC 1',
   )
-  const { delta, table } = diffTimeline([
-    c,
-    { ...c, id: 'b', committedAt: '2024-12-01' },
-  ])
+  const { delta, table } = diffTimeline(
+    chronologicalOrder([c, { ...c, id: 'b', committedAt: '2024-12-01' }]),
+  )
   expect(table[0]?.[0]).toBe('b')
   expect(delta.series).toMatchObject([{ data: [5, 5] }, { data: [-2, -2] }])
   const tip = delta.tooltip

@@ -45,15 +45,21 @@ export function describe(c: Commit | undefined) {
     .join('\n')
 }
 /**
- * Order changes for chronological display and align chart positions with commit IDs.
- * @param rows - Selected commits.
+ * Order a selection once before paging rather than sorting dates inside each view.
+ * @param rows - Selected commits in repository order.
+ * @returns Stable chronological order with original tie ordering.
+ */
+export function chronologicalOrder(rows: readonly Commit[]) {
+  const times = new Map<Commit, number>()
+  for (const c of rows) times.set(c, Date.parse(c.committedAt ?? c.date))
+  return [...rows].sort((a, b) => Number(times.get(a)) - Number(times.get(b)))
+}
+/**
+ * Align the current chart window with commit IDs.
+ * @param chronological - Visible commits ordered by committer date.
  * @returns Equivalent table rows and ECharts options.
  */
-export function diffTimeline(rows: Commit[]) {
-  const chronological = [...rows].sort(
-    (a, b) =>
-      Date.parse(a.committedAt ?? a.date) - Date.parse(b.committedAt ?? b.date),
-  )
+export function diffTimeline(chronological: Commit[]) {
   const byId = new Map(
     chronological.map((c) => [c.id, (c.committedAt ?? c.date).slice(0, 10)]),
   )
@@ -105,7 +111,7 @@ export function diffTimeline(rows: Commit[]) {
         type: 'slider',
         height: 18,
         bottom: 4,
-        startValue: Math.max(0, rows.length - 55),
+        startValue: Math.max(0, chronological.length - 55),
         showDetail: false,
       },
     ],

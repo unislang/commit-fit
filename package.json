@@ -1,12 +1,20 @@
 {
   "name": "commit-fit-workspace",
   "private": true,
+  "author": "Robert Lindley",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/unislang/commit-fit.git"
+  },
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "engines": {
     "node": ">=22.13"
   },
   "scripts": {
+    "package:cli": "pnpm build && pnpm verify:package",
+    "verify:package": "vitest run scripts/distribution.test.ts",
     "build": "pnpm -r run build",
     "start": "node apps/cli/dist/index.js",
     "typecheck": "pnpm -r run typecheck && tsc --noEmit && tsc -p apps/cli/scripts",
@@ -21,6 +29,8 @@
     "test:playwright:bindings": "pnpm demo && playwright test bindings.e2e.test.ts",
     "check": "pnpm build && pnpm format:check && pnpm typecheck && pnpm lint && pnpm coverage",
     "coverage": "vitest run --coverage",
+    "test:performance": "vitest run --config vitest.performance.config.ts",
+    "test:mutation": "stryker run stryker.config.json",
     "test:replay": "pnpm build && vitest run --config vitest.replay.config.ts"
   },
   "devDependencies": {
@@ -31,10 +41,14 @@
     "@commit-fit/git": "workspace:*",
     "@commit-fit/replay": "workspace:*",
     "@eslint/js": "^10.0.1",
+    "@stryker-mutator/core": "10.2.0",
+    "@stryker-mutator/vitest-runner": "10.2.0",
     "@types/node": "^22.20.8",
     "@vitest/coverage-v8": "^4.1.12",
     "axe-core": "^4.13.0",
     "eslint": "^10.17.0",
+    "eslint-plugin-sonarjs": "4.2.3",
+    "fast-check": "^4.11.1",
     "jiti": "^2.7.0",
     "jsdom": "^27.4.0",
     "playwright": "^1.66.0",

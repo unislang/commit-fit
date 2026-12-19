@@ -3,7 +3,7 @@
 import type { Report, Check, Sbom, Automation } from '@commit-fit/domain'
 import { reviewQueue } from './review-queue.js'
 import { el } from './element.js'
-import { jump } from './personas.js'
+import { paginate, pages } from './pagination.js'
 
 const state = { review: 'Review', unknown: 'Unknown', clear: 'Clear' }
 const operators = {
@@ -38,62 +38,33 @@ function screening(
       ),
     )
   }
+  const controls = el(section, 'div')
   const rows = el(section, 'div', undefined, 'diagnostics')
   rows.setAttribute('aria-live', 'polite')
   /**
    * Refresh visible checks and status counts.
    */
   function draw() {
-    rows.replaceChildren()
-    for (const key of ['review', 'unknown', 'clear']) {
-      if (select.value && select.value !== key) continue
-      for (const check of checks.filter((c) => c.status === key)) {
+    const matches = ['review', 'unknown', 'clear'].flatMap((key) =>
+      checks.filter(
+        (c) => c.status === key && (!select.value || select.value === key),
+      ),
+    )
+    paginate(controls, matches, 'checks', { size: 20 }, (visible) => {
+      rows.replaceChildren()
+      for (const check of visible) {
         const row = el(rows, 'details')
         const summary = el(row, 'summary')
         el(summary, 'b', check.title)
         el(summary, 'span', state[check.status], 'status-' + check.status)
         const body = el(row, 'div', undefined, 'check-body')
-        const terms =
-          'all' in check.conditions
-            ? check.conditions.all
-            : check.conditions.any
-        const mode =
-          'all' in check.conditions ? 'All conditions' : 'Any condition'
-        const meta = el(body, 'div', undefined, 'check-meta')
-        el(meta, 'span', mode)
-        el(meta, 'span', check.severity + ' priority')
-        const criteria = el(body, 'table')
-        criteria.setAttribute('aria-label', check.title + ' criteria')
-        const header = criteria.createTHead().insertRow()
-        for (const label of ['Measure', 'Review if', 'Observed'])
-          el(header, 'th', label).scope = 'col'
-        const values = criteria.createTBody()
-        const evidence = el(body, 'div', undefined, 'check-evidence')
-        for (const term of terms) {
-          const observed = check.observations[term.fact]
-          const tr = values.insertRow()
-          el(tr, 'th', term.fact, 'mono').scope = 'row'
-          tr.insertCell().textContent =
-            operators[term.operator] + ' ' + String(term.value)
-          el(tr.insertCell(), 'b', observed?.value ?? 'Unknown')
-          for (const example of observed?.examples ?? []) {
-            const id = example.commit
-            if (id) {
-              const button = el(evidence, 'button', undefined, 'link')
-              el(button, 'span', example.label)
-              el(button, 'span', id.slice(0, 9), 'mono')
-              button.onclick = () => {
-                open(id)
-              }
-            } else el(evidence, 'small', example.label)
-          }
-        }
+        criteriaTable(body, check, open)
         if (check.status === 'review') el(body, 'p', check.action)
         if (check.status === 'unknown')
           el(body, 'p', 'This scan lacks one or more required measurements.')
       }
-    }
-    if (!rows.childElementCount) el(rows, 'p', 'No checks to show.')
+      if (!rows.childElementCount) el(rows, 'p', 'No checks to show.')
+    })
   }
   select.onchange = draw
   draw()
@@ -102,20 +73,19 @@ function screening(
 /**
  * Create a searchable paged evidence table.
  * @param root - Parent section.
- * @param name - Accessible inventory name.
- * @param entries - Available records.
+ * @param dataset - Accessible inventory name and records to display.
  * @param headings - Column labels.
  * @param cells - Row cell projector.
  * @param filters - Named filter predicates.
  */
 function inventory<T>(
   root: HTMLElement,
-  name: string,
-  entries: T[],
+  dataset: { name: string; entries: T[] },
   headings: string[],
   cells: (entry: T) => string[],
   filters: Record<string, (entry: T) => boolean>,
 ) {
+  const { name, entries } = dataset
   const tools = el(root, 'div', undefined, 'row tools')
   const search = el(el(tools, 'label', 'Search ' + name), 'input')
   search.type = 'search'
@@ -124,6 +94,7 @@ function inventory<T>(
   for (const option of Object.keys(filters)) filter.add(new Option(option))
   const status = el(tools, 'small')
   status.setAttribute('role', 'status')
+  const controls = el(root, 'div')
   const wrapper = el(root, 'div', undefined, 'inventory-table')
   wrapper.tabIndex = 0
   wrapper.setAttribute('role', 'region')
@@ -132,8 +103,6 @@ function inventory<T>(
   const header = table.createTHead().insertRow()
   for (const h of headings) el(header, 'th', h).scope = 'col'
   const body = table.createTBody()
-  const more = el(root, 'button', 'Show more ' + name)
-  let limit = 20
   /**
    * Apply text and category filters before rendering the current page.
    */
@@ -145,34 +114,25 @@ function inventory<T>(
         (!include || include(e)) &&
         (!term || cells(e).join(' ').toLowerCase().includes(term)),
     )
-    body.replaceChildren()
-    for (const item of matches.slice(0, limit)) {
-      const row = body.insertRow()
-      for (const [i, value] of cells(item).entries()) {
-        if (i === 0) el(row, 'th', value).scope = 'row'
-        else row.insertCell().textContent = value
+    paginate(controls, matches, name, { size: 20 }, (rows) => {
+      body.replaceChildren()
+      for (const item of rows) {
+        const row = body.insertRow()
+        for (const [i, value] of cells(item).entries()) {
+          if (i === 0) el(row, 'th', value).scope = 'row'
+          else row.insertCell().textContent = value
+        }
       }
-    }
-    status.textContent =
-      String(body.rows.length) +
-      ' of ' +
-      String(matches.length) +
-      ' matching ' +
-      name
-    more.hidden = matches.length <= limit
-    wrapper.hidden = !matches.length
+      status.textContent =
+        String(body.rows.length) +
+        ' of ' +
+        String(matches.length) +
+        ' matching ' +
+        name
+      wrapper.hidden = !matches.length
+    })
   }
-  more.onclick = () => {
-    const start = limit
-    limit += 20
-    draw()
-    const row = body.rows.item(start)
-    if (row) jump(row)
-  }
-  filter.onchange = search.oninput = () => {
-    limit = 20
-    draw()
-  }
+  filter.onchange = search.oninput = draw
   draw()
 }
 /**
@@ -213,8 +173,7 @@ function dependencies(root: HTMLElement, data: Sbom) {
   )
   inventory(
     section,
-    'packages',
-    data.packages,
+    { name: 'packages', entries: data.packages },
     [
       'Package',
       'Ecosystem',
@@ -274,7 +233,9 @@ function automation(root: HTMLElement, data: Automation) {
     ['Dependabot configuration', data.dependabot],
   ] as const) {
     el(section, 'p', name + ' · ' + String(paths.length))
-    for (const path of paths) el(section, 'small', path, 'mono')
+    pages(section, paths, name, (node, path) => {
+      el(node, 'small', path, 'mono')
+    })
   }
   const comparison = data.comparison
   if (!comparison) {
@@ -301,8 +262,7 @@ function automation(root: HTMLElement, data: Automation) {
   )
   inventory(
     section,
-    'keys',
-    comparison.keys,
+    { name: 'keys', entries: comparison.keys },
     ['Key name', 'Actions updated', 'Dependabot updated', 'Comparison'],
     (k) => [k.name, k.actions ?? '—', k.dependabot ?? '—', k.state],
     {
@@ -349,11 +309,11 @@ export function showHealth(
       change.previousScan + ' · ' + change.previousHead.slice(0, 9),
     )
     if (!change.changes.length) el(panel, 'p', 'No changes in check status.')
-    for (const item of change.changes) {
-      const row = el(panel, 'div', undefined, 'row')
+    pages(panel, change.changes, 'changed checks', (node, item) => {
+      const row = el(node, 'div', undefined, 'row')
       el(row, 'b', item.title)
       el(row, 'span', state[item.from] + ' → ' + state[item.to])
-    }
+    })
   }
   reviewQueue(root, report, open)
   screening(root, report.health ?? [], open)
@@ -365,4 +325,48 @@ export function showHealth(
       'p',
       'No dependency snapshot attached. Use github scan --sbom or scan --sbom-file to supply one.',
     )
+}
+/**
+ * Pair each policy condition with its observed value and revision evidence.
+ * @param body - Expanded diagnostic area.
+ * @param check - Selected policy and observations.
+ * @param open - Drill-down to a revision.
+ */
+function criteriaTable(
+  body: HTMLElement,
+  check: Check,
+  open: (id: string) => void,
+) {
+  const terms =
+    'all' in check.conditions ? check.conditions.all : check.conditions.any
+  const mode = 'all' in check.conditions ? 'All conditions' : 'Any condition'
+  const meta = el(body, 'div', undefined, 'check-meta')
+  el(meta, 'span', mode)
+  el(meta, 'span', check.severity + ' priority')
+  const criteria = el(body, 'table')
+  criteria.setAttribute('aria-label', check.title + ' criteria')
+  const header = criteria.createTHead().insertRow()
+  for (const label of ['Measure', 'Review if', 'Observed'])
+    el(header, 'th', label).scope = 'col'
+  const values = criteria.createTBody()
+  const evidence = el(body, 'div', undefined, 'check-evidence')
+  for (const term of terms) {
+    const observed = check.observations[term.fact]
+    const tr = values.insertRow()
+    el(tr, 'th', term.fact, 'mono').scope = 'row'
+    tr.insertCell().textContent =
+      operators[term.operator] + ' ' + String(term.value)
+    el(tr.insertCell(), 'b', observed?.value ?? 'Unknown')
+    pages(evidence, observed?.examples ?? [], 'examples', (node, example) => {
+      const id = example.commit
+      if (id) {
+        const button = el(node, 'button', undefined, 'link')
+        el(button, 'span', example.label)
+        el(button, 'span', id.slice(0, 9), 'mono')
+        button.onclick = () => {
+          open(id)
+        }
+      } else el(node, 'small', example.label)
+    })
+  }
 }

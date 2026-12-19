@@ -3,22 +3,23 @@
 // Use plain HTML for both keyboard filtering and nonvisual chart access.
 /**
  * Link a chart and its table to the same row selection behavior.
- * @param toggle - Table visibility button.
- * @param tableArea - Table destination.
- * @param plot - Visual plot.
+ * @param view - Toggle button, data table region and associated chart.
  * @param title - Accessible table name.
  * @param headings - Column labels.
  * @param onSelect - Row selection callback.
  * @returns An updater accepting the current chart rows.
  */
 export function chartTable(
-  toggle: HTMLButtonElement,
-  tableArea: HTMLElement,
-  plot: HTMLElement,
+  view: {
+    toggle: HTMLButtonElement
+    tableArea: HTMLElement
+    plot: HTMLElement
+  },
   title: string,
   headings: string[],
   onSelect: (key: string) => void,
 ) {
+  const { toggle, tableArea, plot } = view
   let data: string[][] = []
   /**
    * Build the accessible header and selectable rows from the current data.
@@ -57,6 +58,7 @@ export function chartTable(
     toggle.setAttribute('aria-label', toggle.textContent + ' for ' + title)
     toggle.setAttribute('aria-expanded', String(plot.hidden))
     if (plot.hidden) render()
+    else tableArea.replaceChildren()
   }
   /**
    * Replace table data and refresh only when visible.

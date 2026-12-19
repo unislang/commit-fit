@@ -41,6 +41,24 @@ test('preserves source order and counts a label at most once per change', () => 
   expect(stats.groups.get('src')).toEqual({ total: 2, flags: 1 })
   expect(stats.months.get('2025-01')).toEqual({ total: 2, flags: 1 })
   expect(stats).toMatchObject({ added: 10, deleted: 6, files: 1, flagged: 1 })
+  const located = {
+    ...first,
+    findings: [
+      {
+        rule: 'one',
+        detail: 'a',
+        severity: 'medium' as const,
+        location: { path: 'src/parser.ts', basis: 'pattern' as const },
+      },
+    ],
+  }
+  const summary = selectionSummary(
+    [first, located],
+    (c) => c.files.map((f) => f.path),
+    true,
+  )
+  expect(summary.groups.get('src/parser.ts')).toEqual({ total: 2, flags: 1 })
+  expect(summary.flagged).toBe(2)
   const report = {
     repo: 'widget',
     commits: [...rows],

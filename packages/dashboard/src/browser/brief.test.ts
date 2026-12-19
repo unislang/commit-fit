@@ -3,7 +3,7 @@
 
 import { test, expect, vi } from 'vitest'
 import { brief, projects } from './brief.js'
-import type { Report } from '@commit-fit/domain'
+import { defaults, type Report } from '@commit-fit/domain'
 import { analyze } from '@commit-fit/analysis'
 test('reports support print, paging, review evidence, experiments and inventory', () => {
   const root = document.createElement('div')
@@ -34,7 +34,8 @@ test('reports support print, paging, review evidence, experiments and inventory'
     if (!b) throw Error(label)
     b.click()
   }
-  click('AI engineering')
+  draw([], 6)
+  draw([], 5)
   expect(root.textContent).toContain('--evidence')
   expect(root.textContent).toContain('--replay-report')
   click('Print / PDF')
@@ -63,6 +64,20 @@ test('reports support print, paging, review evidence, experiments and inventory'
           commits: ['1'],
           oracle: 'docker',
           trials: [
+            {
+              ...stats,
+              variant: 'baseline',
+              acceptance: 1,
+              complexity: null,
+              tokens: 6,
+            },
+            {
+              ...stats,
+              variant: 'candidate',
+              acceptance: 1,
+              complexity: null,
+              tokens: 3,
+            },
             {
               ...stats,
               variant: 'baseline',
@@ -100,33 +115,52 @@ test('reports support print, paging, review evidence, experiments and inventory'
       ],
     },
   ]
-  draw(
-    Array.from({ length: 8 }, (_, i) =>
-      analyze({
-        id: String(i),
-        parents: [],
-        date: '',
-        name: '',
-        email: '',
-        subject: '',
-        message: '',
-        diff: '',
-        files: Array.from({ length: 5 }, (_, j) => ({
-          path: String((i + j) % 8),
-          binary: false,
-          added: 1,
-          deleted: 0,
-        })),
-      }),
-    ),
+  const changes = Array.from({ length: 8 }, (_, i) =>
+    analyze({
+      id: String(i),
+      parents: [],
+      date: '',
+      name: '',
+      email: '',
+      subject: '',
+      message: '',
+      diff: '',
+      files: Array.from({ length: 5 }, (_, j) => ({
+        path: String((i + j) % 8),
+        binary: false,
+        added: 1,
+        deleted: 0,
+      })),
+    }),
+  )
+  draw(changes, 5)
+  expect(root.querySelector('.outcomes')).toBeTruthy()
+  expect(root.textContent).toContain('Reported Docker acceptance')
+  click('Inspect task changes')
+  expect(select).toHaveBeenCalledWith(
+    expect.objectContaining({ ids: ['1'], label: 'PR1 / job' }),
   )
   click('PR1')
   expect(select).toHaveBeenCalled()
-  expect(root.textContent).toContain('median saved')
-  click('Development')
+  expect(root.textContent).toContain('No paired result')
+  expect(root.textContent).toContain('3 median saved (50%)')
+  draw(changes, 4)
   expect(root.textContent).toContain('Shotgun Surgery')
-  click('Show more')
-  expect(root.querySelectorAll('.impact .rank button')).toHaveLength(8)
+  const next = root.querySelectorAll('.impact .pager button')[1]
+  if (!(next instanceof HTMLButtonElement)) throw Error('Missing next page')
+  next.click()
+  expect(root.querySelectorAll('.impact .rank button')).toHaveLength(3)
+  const limited = brief(
+    root,
+    {
+      ...report,
+      commits: changes,
+      reporting: { ...defaults.reporting, cochangePairBudget: 10 },
+    },
+    select,
+  )
+  limited(changes, 4)
+  expect(root.textContent).toContain('7 older commits omitted')
   const p = {
     root: '.',
     ecosystems: [],
@@ -169,11 +203,53 @@ test('reports support print, paging, review evidence, experiments and inventory'
     },
     apply,
   )
-  const input = root.querySelectorAll('input')[1]
+  const input = root.querySelectorAll<HTMLInputElement>(
+    'input[type="search"]',
+  )[1]
   if (!input) throw Error()
   input.value = 'src'
   input.dispatchEvent(new Event('input'))
+  expect(root.textContent).not.toContain('Repository root')
   click('Explore changes (1)')
   expect(apply).toHaveBeenCalledWith('src')
   expect(root.textContent).toContain('Declarations')
+})
+
+test('searches every project before resetting the page and retaining the right drill-down', () => {
+  const root = document.createElement('div')
+  const select = vi.fn()
+  const inventory = Array.from({ length: 31 }, (_, i) => ({
+    root: 'project-' + String(i),
+    ecosystems: [],
+    managers: [],
+    tools: [],
+    libraries: ['lib-' + String(i)],
+    unparsed: [],
+    manifests: [],
+  }))
+  projects(
+    root,
+    {
+      repo: 'example',
+      head: 'tip',
+      provider: 'offline',
+      generated: 'now',
+      profiles: [],
+      projects: inventory,
+      commits: [],
+    },
+    select,
+  )
+  expect(root.querySelectorAll('article')).toHaveLength(12)
+  const field = root.querySelector<HTMLInputElement>('input[type="search"]')
+  if (!field) throw Error('Missing search')
+  root.querySelectorAll<HTMLButtonElement>('.pager button')[1]?.click()
+  expect(root.querySelector('h2')?.textContent).toBe('project-12')
+  field.value = 'lib-30'
+  field.dispatchEvent(new Event('input'))
+  expect(root.querySelectorAll('article')).toHaveLength(1)
+  expect(root.querySelector('h2')?.textContent).toBe('project-30')
+  field.value = ''
+  field.dispatchEvent(new Event('input'))
+  expect(root.querySelector('h2')?.textContent).toBe('project-0')
 })
