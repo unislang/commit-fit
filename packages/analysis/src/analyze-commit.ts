@@ -13,7 +13,7 @@ import { Minimatch } from 'minimatch'
  * Cache compiled globs for one commit.
  * @returns A predicate matching a Git path against any supplied pattern.
  */
-function matchRules() {
+export function matchRules() {
   const cache = new Map<string, Minimatch>()
   /**
    * Resolve cached globs and stop at the first match.
@@ -166,6 +166,13 @@ function classifyFiles(raw: Patch['files'], matches: Matches, policy: Policy) {
     )
     return {
       ...f,
+      role: matches(f.path, policy.tests)
+        ? 'test'
+        : matches(f.path, policy.docs)
+          ? 'docs'
+          : matches(f.path, policy.code)
+            ? 'source'
+            : 'other',
       ranges: [],
       folder: directories.slice(0, policy.folderDepth).join('/') || '(root)',
       area:
@@ -183,10 +190,10 @@ function classifyFiles(raw: Patch['files'], matches: Matches, policy: Policy) {
   const tags = new Set<string>()
   for (const [label, patterns] of Object.entries(policy.tagRules))
     if (paths.some((path) => matches(path, patterns))) tags.add(label)
-  for (const { path } of files) {
-    if (matches(path, policy.tests)) tags.add('Tests')
-    else if (matches(path, policy.docs)) tags.add('Documentation')
-    else if (matches(path, policy.code)) tags.add('Code')
+  for (const { path, role } of files) {
+    if (role === 'test') tags.add('Tests')
+    else if (role === 'docs') tags.add('Documentation')
+    else if (role === 'source') tags.add('Code')
     if (matches(path, policy.tooling)) tags.add('Tooling')
   }
 

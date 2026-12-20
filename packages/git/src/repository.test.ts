@@ -31,6 +31,9 @@ test('validates a real repository and rejects stale plans and existing branches'
   git('commit', '--date=2001-01-01T12:00:00Z', '-qm', 'add binary')
   const repo = repository(cwd)
   const { head } = repo
+  expect(repo.resolveCommit(head.slice(0, 9))).toBe(head)
+  expect(() => repo.resolveCommit('--help')).toThrow('Expected a Git commit ID')
+  expect(() => repo.resolveCommit('deadbeefdeadbeef')).toThrow()
   expect(repo.shallow()).toBe(false)
   expect(repo.sources(repo.inspect(head), []).size).toBe(0)
   expect(() => repo.sources(repo.inspect(head), ['foo\nbar'])).toThrow(

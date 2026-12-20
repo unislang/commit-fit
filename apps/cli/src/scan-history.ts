@@ -50,7 +50,7 @@ export async function scanHistory(
   const input = { repoPath, repo, settings, opts, progress }
   const cache = settings.cache
   if (!cache || (!cache.analysis && !cache.reviews)) return collect(input)
-  const policy = fingerprint([settings.analysis, settings.git])
+  const policy = fingerprint(['file-roles-v1', settings.analysis, settings.git])
   return withDatabase(cache, 'results', (db) =>
     collect(
       input,

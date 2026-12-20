@@ -53,6 +53,22 @@ export function repository(cwd: string, options = defaults.git) {
   const git = (args: string[], input?: Buffer) => gitRaw(args, input).toString()
   const head = git(['rev-parse', '--verify', 'HEAD^{commit}']).trim()
   /**
+   * Resolve an abbreviated object ID to a pinned commit before reading paths.
+   * @param revision - Full or abbreviated hexadecimal Git object ID.
+   * @returns Full ID of the selected commit.
+   * @throws If the ID is invalid, ambiguous or unavailable.
+   */
+  function resolveCommit(revision: string) {
+    if (!/^[0-9a-f]{4,64}$/i.test(revision))
+      throw Error('Expected a Git commit ID')
+    return git([
+      'rev-parse',
+      '--verify',
+      '--end-of-options',
+      revision + '^{commit}',
+    ]).trim()
+  }
+  /**
    * Enumerate reachable commits in parent-first order.
    * @param limit - Optional maximum number of recent commits.
    * @returns Ordered object IDs.
@@ -389,6 +405,7 @@ export function repository(cwd: string, options = defaults.git) {
   }
   return {
     head,
+    resolveCommit,
     resolveAuthors,
     history,
     inspect,

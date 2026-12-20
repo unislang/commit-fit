@@ -248,6 +248,14 @@ function structureChecks(
     )
   return results
 }
+export const acceptedQualityStatuses = [
+  'verified',
+  'completed',
+  'passed',
+  'ok',
+  'success',
+  'succeeded',
+] as const
 /**
  * Interpret independent CI and review measurements only when both readings exist.
  * @param events - Linked measurements from the selected scope.
@@ -256,14 +264,7 @@ function structureChecks(
  */
 function externalChecks(
   events: Evidence[],
-  statuses: readonly string[] = [
-    'verified',
-    'completed',
-    'passed',
-    'ok',
-    'success',
-    'succeeded',
-  ],
+  statuses: readonly string[] = acceptedQualityStatuses,
 ) {
   const accepted = new Set(statuses.map((s) => s.toLowerCase()))
   const results: Diagnostic[] = []

@@ -45,7 +45,14 @@ export const outcomePolicySchema = z
     'History minimum exceeds the comparison window',
   )
 export type OutcomePolicy = z.infer<typeof outcomePolicySchema>
+const contributorPolicy = z.strictObject({
+  minimumChanges: minimum.min(2).default(5),
+  followupDays: minimum.max(3650).default(30),
+  excludeAuthors: z.array(name).default([]),
+})
+export const contributorDefaults = contributorPolicy.parse({})
 export const reportingSchema = z.strictObject({
+  contributors: contributorPolicy.optional(),
   outcomes: outcomePolicySchema.optional(),
   frequentChanges: minimum.default(5),
   functionComplexity: minimum.default(10),

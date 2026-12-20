@@ -79,3 +79,47 @@ test('formatted queries include finding names', async () => {
   await ranked.parseAsync(['query', '--priorities', '--json'], { from: 'user' })
   expect(log).toHaveBeenCalledWith(expect.stringContaining('"improved"'))
 })
+test('exports comparable contributor rates and keeps a filtered singleton unranked', async () => {
+  vi.resetModules()
+  const commits = ['a', 'b', 'c'].flatMap((author, index) =>
+    Array.from({ length: 5 }, (_, i) => ({
+      id: author + String(i),
+      author,
+      name: index ? author : '',
+      parents: ['parent'],
+      date: '2025-01-01',
+      title: 'feat',
+      subject: 'change',
+      type: 'feat',
+      scope: '',
+      feature: '',
+      summary: '',
+      findings: [],
+      tags: [author],
+      files: [
+        { path: 'code', role: index === 2 ? 'docs' : 'source', added: 1 },
+        ...(index === 0 ? [{ path: 'checks', role: 'test', added: 1 }] : []),
+      ],
+    })),
+  )
+  vi.doMock('../report-store.js', () => ({
+    /** Supply unfiltered rows for author attribution.
+     * @returns Three groups and an empty corrective-link index.
+     */
+    load: () => ({ commits, profiles: [] }),
+  }))
+  const { registerQuery: register } = await import('./query.js')
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  for (const extra of [[], ['--tag', 'a', '--json']]) {
+    const cli = new Command()
+    register(cli)
+    await cli.parseAsync(['query', '--contributors', 'tests', ...extra], {
+      from: 'user',
+    })
+  }
+  expect(log).toHaveBeenCalledWith(expect.stringContaining('#1 · a · 5/5'))
+  expect(log).toHaveBeenCalledWith(
+    expect.stringContaining('Unranked · c · No observations'),
+  )
+  expect(log).toHaveBeenCalledWith(expect.stringContaining('"ranked": false'))
+})

@@ -248,6 +248,7 @@ export function inventory(reader: Reader, policy: Discovery) {
         .split(/\r?\n\s*\r?\n/)
         .slice(1)
         .at(-1) ?? ''
+    commit.coauthored = /^co-authored-by:\s*\S/im.test(footer)
     commit.trailers = footer
       .split(/\r?\n/)
       .filter((line) =>
