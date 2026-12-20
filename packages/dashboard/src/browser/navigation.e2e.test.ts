@@ -107,7 +107,7 @@ test('audits each persona, expanded contributor and inventory with axe', async (
   await page.locator('#projectsLink').click()
   await page.locator('#projects').waitFor()
   await audit(page)
-  await page.locator('#projects button:enabled').first().press('Enter')
+  await page.locator('#projects article button:enabled').first().press('Enter')
   await page.locator('#overview').waitFor()
   assert.match(await page.locator('#chips').innerText(), /Project/)
   await page.locator('#healthLink').click()
@@ -456,4 +456,37 @@ test('scans two local organizations, including a bare repository, and opens the 
   await page.locator('.scan-coverage a').click()
   await page.locator('#health').waitFor()
   assert.match(await page.locator('#repo').innerText(), /alpha\/service/)
+})
+
+test('ties contributor evidence to the selected metric and opens the exact correction', async ({
+  page,
+}) => {
+  await openReport(page)
+  const panel = page.locator('#contributions')
+  const select = panel.getByLabel('Compare by')
+  const first = panel.locator('details').first()
+  await expect(panel.locator('summary')).toHaveCount(4)
+  await expect(first.locator('summary')).toContainText('#1 · Sam Lee')
+  await expect(first.locator('.chosen b')).toHaveText('3 / 19')
+  await select.selectOption('losses')
+  await expect(panel.locator('.chosen b').first()).toBeVisible()
+  await expect(panel.locator('.contribution-gap').first()).toContainText(
+    'Review evidence',
+  )
+  await select.selectOption('followups')
+  await expect(first.locator('.chosen b')).toHaveText('6 / 18')
+  await first.locator('summary').press('Enter')
+  await expect(first.locator('.contribution-example')).toHaveCount(0)
+  await first.getByLabel('Show').selectOption({ index: 1 })
+  await expect(first.locator('.contribution-example')).toHaveCount(6)
+  await page.setViewportSize({ width: 360, height: 800 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    360,
+  )
+  const row = first.locator('.contribution-example').first()
+  const match = /Linked fix · ([a-f0-9]+)/.exec(await row.innerText())
+  assert.ok(match?.[1])
+  await row.getByText('Open correction').click()
+  await expect(page.locator('#log details')).toHaveCount(1)
+  await expect(page.locator('#log details')).toContainText(match[1].slice(0, 7))
 })

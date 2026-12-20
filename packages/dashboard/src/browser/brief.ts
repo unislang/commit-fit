@@ -2,6 +2,9 @@
 
 import { screenings } from './features/screenings.js'
 import { outcomeView } from './outcome-view.js'
+import { projectTree } from './project-tree.js'
+import { jump } from './personas.js'
+import { compact } from './hotspots.js'
 import { pages, paginate } from './pagination.js'
 import { el as add } from './element.js'
 import { showCoupling } from './diagram.js'
@@ -158,7 +161,7 @@ function panel(
         ? 'No matched trials. Import with --replay-report.'
         : key === 'evidence'
           ? 'No linked records. Import with --evidence.'
-          : 'No matching observations.',
+          : 'No matching observations. Check the filters and the measurement criteria above.',
       'empty',
     )
     return
@@ -176,7 +179,9 @@ function panel(
       }
       add(row, 'span', entry.label)
       add(row, 'b', n(entry.value) + (key === 'entropy' ? '%' : ''))
-      add(row, 'small', entry.detail)
+      if (entry.pathExamples) {
+        if (entry.ids.length) add(row, 'small', 'View commits →')
+      } else add(row, 'small', entry.detail)
       add(row, 'i').style.width = String((100 * entry.value) / max) + '%'
       const run = results.comparison?.experiments[start + index]
       if (key === 'experiments' && run) {
@@ -186,6 +191,31 @@ function panel(
       }
     }
   })
+  if (key === 'matrix') pathSamples(card, entries)
+}
+
+/**
+ * Keep long paths out of matrix tiles and preserve names containing separators.
+ * @param card - Matrix panel.
+ * @param entries - Classified groups with up to three example paths each.
+ */
+function pathSamples(card: HTMLElement, entries: Entry[]) {
+  const groups = entries.filter((entry) => entry.pathExamples?.length)
+  if (!groups.length) return
+  const details = add(card, 'details', '', 'matrix-paths')
+  add(details, 'summary', 'Explore example paths')
+  for (const entry of groups) {
+    add(details, 'h3', entry.label)
+    for (const path of entry.pathExamples ?? []) {
+      const item = add(details, 'details')
+      const title = add(item, 'summary')
+      title.title = path
+      const split = path.lastIndexOf('/')
+      add(title, 'b', compact(path.slice(split + 1)))
+      if (split >= 0) add(title, 'small', compact(path.slice(0, split)))
+      add(item, 'code', path)
+    }
+  }
 }
 /**
  * Connect the selected role’s insights to the change log.
@@ -275,8 +305,8 @@ export function projects(
       report.head.slice(0, 9) +
       ' · Nearest manifest roots and detected tools. Historical filters apply on other pages.',
   )
-  if (!report.projects?.length)
-    add(root, 'p', 'No project inventory available.')
+  const notice = add(root, 'div', '', 'empty-state')
+  notice.hidden = true
   const tools = add(root, 'div', '', 'row tools')
   const search = add(
     add(tools, 'label', 'Search projects, tooling or libraries'),
@@ -287,10 +317,13 @@ export function projects(
   status.setAttribute('role', 'status')
   const counts = new Map<string, number>()
   for (const c of report.commits)
-    for (const path of new Set(c.files.map((f) => f.project)))
+    for (const path of new Set(c.files.map((f) => f.project ?? '.')))
       if (path) counts.set(path, (counts.get(path) ?? 0) + 1)
   const controls = add(root, 'div')
-  const grid = add(root, 'div', '', 'plots')
+  const layout = add(root, 'div', '', 'project-layout')
+  const tree = add(layout, 'section', '', 'project-tree')
+  tree.setAttribute('aria-label', 'Repository structure')
+  const grid = add(layout, 'div', '', 'plots')
   /**
    * Search project metadata before mounting the current page of cards.
    */
@@ -309,7 +342,29 @@ export function projects(
           ...p.unparsed,
         ].some((value) => value.toLowerCase().includes(term)),
     )
-    status.textContent = n(matches.length) + ' projects'
+    notice.hidden = matches.length > 0
+    layout.hidden = !matches.length
+    notice.replaceChildren()
+    if (!matches.length) projectNotice()
+    projectTree(
+      tree,
+      matches.map((project) => project.root),
+      (path) => {
+        cards(
+          path ? matches.filter((project) => project.root === path) : matches,
+        )
+        if (path && window.matchMedia('(max-width: 840px)').matches) jump(grid)
+      },
+    )
+    cards(matches)
+  }
+  /**
+   * Display the current inventory branch and its change actions.
+   * @param matches - Projects matched by search and tree selection.
+   */
+  function cards(matches: NonNullable<Report['projects']>) {
+    status.textContent =
+      n(matches.length) + (matches.length === 1 ? ' project' : ' projects')
     paginate(controls, matches, 'projects', { size: 12 }, (rows) => {
       grid.replaceChildren()
       for (const p of rows) {
@@ -338,6 +393,27 @@ export function projects(
         }
       }
     })
+  }
+  /** Explain missing inventory separately from a project search with no matches. */
+  function projectNotice() {
+    if (!report.projects?.length) {
+      tools.hidden = true
+      add(notice, 'h2', 'No project inventory available')
+      add(
+        notice,
+        'p',
+        'Scan a revision with supported project manifests to see project roots and tooling.',
+      )
+      return
+    }
+    add(notice, 'h2', 'No matching projects')
+    add(notice, 'p', 'Try a project path, library or package manager.')
+    add(notice, 'button', 'Clear project search', 'action-button').onclick =
+      () => {
+        search.value = ''
+        draw()
+        search.focus()
+      }
   }
   search.oninput = draw
   draw()

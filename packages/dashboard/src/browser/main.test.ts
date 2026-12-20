@@ -30,8 +30,11 @@ vi.mock('echarts/core', () => ({
       _event: string,
       fn: (p: { componentType: string; name: string }) => void,
     ) => {
-      chart.clicks.set(el.id, fn)
+      chart.clicks.set(_event === 'datazoom' ? el.id + '-zoom' : el.id, fn)
     },
+    getOption: vi
+      .fn()
+      .mockReturnValue({ dataZoom: [{ startValue: 0, endValue: 1 }] }),
     resize: chart.resize,
     /**
      * Exercise label formatters for the supplied chart.
@@ -177,6 +180,8 @@ test('charts, search, contributor history, pagination and expanded ranges stay i
   HTMLElement.prototype.scrollIntoView = vi.fn()
   await import('./main.js')
   expect(chart.resize).toHaveBeenCalled()
+  chart.clicks.get('diff-zoom')?.({ componentType: 'datazoom', name: '' })
+  expect(node('#diff-summary dd').textContent).toBe('2')
   expect(chart.labels).toContain('53 · 98%')
   expect(
     document.querySelectorAll(
@@ -184,6 +189,14 @@ test('charts, search, contributor history, pagination and expanded ranges stay i
     ),
   ).toHaveLength(0)
   node('.skip').click()
+  node('#metrics article:nth-child(2) button').click()
+  expect(document.activeElement?.id).toBe('historyCard')
+  node('#metrics article:nth-child(3) button').click()
+  expect(document.activeElement?.id).toBe('hotspots')
+  const dimension = node('#dimension')
+  if (!(dimension instanceof HTMLSelectElement)) throw Error()
+  expect(dimension.value).toBe('File')
+  dimension.value = 'Folder'
   node('#dimension').dispatchEvent(new Event('input'))
   node('#files-toggle').click()
   node('#files-data button').click()
@@ -227,6 +240,23 @@ test('charts, search, contributor history, pagination and expanded ranges stay i
     location.hash = '#overview'
   })
   expect(node('#log').childElementCount).toBe(0)
+  await navigate(() => {
+    location.hash = '#changes/flagged'
+  })
+  expect(node('#chips').textContent).toContain('With alerts')
+  await navigate(() => {
+    location.hash = '#overview'
+  })
+  expect(node('#chips').textContent).not.toContain('With alerts')
+  await navigate(() => {
+    location.hash = '#changes/flagged'
+  })
+  await navigate(() => {
+    node('#chips button').click()
+  })
+  await navigate(() => {
+    location.hash = '#overview'
+  })
   node('#author').dispatchEvent(new Event('input'))
   node('#jump button').click()
   expect(document.activeElement?.id).toBe('exploreHome')
@@ -325,6 +355,7 @@ test('charts, search, contributor history, pagination and expanded ranges stay i
     )
   })
   expandProfile()
+  node('#people .evidence-open').click()
   node('#people td button').click()
   await navigation
   expect(node('#overview').hidden).toBe(true)
@@ -347,6 +378,10 @@ test('charts, search, contributor history, pagination and expanded ranges stay i
   search.value = 'nothing matching'
   search.dispatchEvent(new Event('input'))
   expect(node('#log').textContent).toContain('No changes')
+  expect(node('#selection-empty').hidden).toBe(false)
+  node('#selection-empty button').click()
+  expect(node('#selection-empty').hidden).toBe(true)
+  expect(search.value).toBe('')
   vi.unstubAllGlobals()
 })
 test('rejects a missing payload', async () => {

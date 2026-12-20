@@ -38,6 +38,8 @@ test('snapshot age, scope and activity remain legible with sparse history', () =
     )
     showActivity(el, { ...report, activity })
     expect(el.textContent).toContain(text)
+    expect(el.querySelector('time')?.dateTime).toBe(activity.latestAt)
+    expect(el.querySelector('time')?.textContent).toBe(date + ' UTC')
     expect(el.textContent).toContain('Limited scan')
     expect(el.textContent).toContain('1 date excluded')
   }

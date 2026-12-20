@@ -397,9 +397,11 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
     track.draw(series)
     broader.disabled = !scope
     const cc = complexity()
+    modes.hidden = !series.length
+    heading.classList.toggle('empty-state', !series.length)
     heading.textContent = series.length
       ? metric() + ' · ' + (scope || 'All dates')
-      : 'No dated non-merge commits in this selection'
+      : 'No dated non-merge commits in this selection. Broaden the period or clear history filters.'
     describeView(cc)
     const saved = series.findLastIndex(
       (p) => date?.startsWith(p.date) || (date && p.date.startsWith(date)),

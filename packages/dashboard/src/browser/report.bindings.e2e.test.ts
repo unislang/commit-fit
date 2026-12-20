@@ -263,8 +263,12 @@ test('overview counts, plotted labels and range tables follow report data, autho
   await page
     .locator('#filters input')
     .fill('no-such-commit-' + crypto.randomUUID())
-  await validate([])
-  await page.locator('#reset').click()
+  await totals(page, [])
+  await expect(page.locator('#selection-empty')).toBeVisible()
+  await expect(page.locator('#distributions')).toBeHidden()
+  await page.locator('#selection-empty button').click()
+  await expect(page.locator('#selection-empty')).toBeHidden()
+  await expect(page.locator('#distributions')).toBeVisible()
   await totals(page, commits)
 })
 

@@ -120,7 +120,14 @@ test('the release installs offline with no account and scans a real repository t
   expect(html).not.toMatch(
     /__REPORT_JSON__|__VENDOR_NOTICES__|__LICENSE_TEXT__/,
   )
-  expect(html).toContain('echarts@')
+  const downloads = [
+    ...html.matchAll(
+      /download="[^"]+"\s+href="data:text\/plain;charset=utf-8;base64,([^"]+)"/g,
+    ),
+  ].map((m) => Buffer.from(String(m[1]), 'base64').toString('utf8'))
+  expect(downloads[0]?.trim()).toBe(terms)
+  expect(downloads[1]).toContain('echarts@')
+  expect(html).not.toContain('<summary>Third-party software notices</summary>')
   const digest = createHash('sha256')
     .update(readFileSync(archive))
     .digest('hex')

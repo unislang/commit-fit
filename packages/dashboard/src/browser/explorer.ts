@@ -9,6 +9,7 @@ import {
   totals,
   type Selection,
 } from './activity-map.js'
+import { monthlyContext, scale, type MonthContext } from './activity-context.js'
 import { paint, palette, shade } from './canvas.js'
 import { el } from './element.js'
 import { compact } from './hotspots.js'
@@ -47,7 +48,14 @@ function inspection(
 ) {
   root.replaceChildren()
   el(root, 'small', 'Selection')
-  el(root, 'h3', selection.label)
+  const title = el(root, 'h3', selection.label)
+  if (selection.label.length > 90) {
+    title.textContent = compact(selection.label)
+    const full = el(root, 'details', undefined, 'map-full')
+    el(full, 'summary', 'Show full name')
+    el(full, 'code', selection.label)
+  }
+  if (selection.context) el(root, 'p', selection.context, 'map-context')
   if (baseline) el(root, 'p', 'Change from ' + baseline.label)
   const values = totals(selection.rows)
   const prior = totals(baseline?.rows ?? [])
@@ -85,6 +93,7 @@ export function explorer(
   const controls = el(heading, 'div', undefined, 'map-controls')
   const group = choice(controls, 'Group by', groups)
   const metric = choice(controls, 'Measure', measures)
+  const coloring = choice(controls, 'Color by', ['Normal range', 'Volume'])
   const clear = el(controls, 'button', 'Reset map')
   const intro = el(
     panel,
@@ -103,6 +112,15 @@ export function explorer(
   const monthBar = el(tools, 'div', undefined, 'inline')
   const earlier = el(monthBar, 'button', 'Earlier')
   const later = el(monthBar, 'button', 'Later')
+  const legend = el(surface, 'div', undefined, 'map-legend')
+  for (const color of Object.values(scale)) {
+    const key = el(legend, 'span')
+    const chip = el(key, 'i', color.mark)
+    chip.style.background = color.fill
+    chip.setAttribute('aria-hidden', 'true')
+    if (color === scale.spike) chip.style.color = 'white'
+    key.append(color.label)
+  }
   const stage = el(surface, 'div', undefined, 'map-stage')
   const canvas = el(stage, 'canvas')
   canvas.setAttribute('aria-hidden', 'true')
@@ -163,6 +181,34 @@ export function explorer(
     go.disabled = !active.rows.length
   }
   /**
+   * Apply the selected scale to one accessible button and its canvas backing.
+   * @param cell - Interactive month button.
+   * @param context - The row-specific comparison for this month.
+   * @param level - Quantized volume when comparing the visible page.
+   */
+  function colorCell(
+    cell: HTMLButtonElement,
+    context: MonthContext | undefined,
+    level: number,
+  ) {
+    if (!legend.hidden && context) {
+      const color = scale[context.band]
+      cell.style.setProperty('--fill', color.fill)
+      cell.dataset.mark = color.mark
+      cell.className = context.band === 'spike' ? 'deep' : 'light'
+    } else {
+      cell.style.setProperty('--fill', String(palette[level]))
+      cell.className = level >= 3 ? 'deep' : 'light'
+    }
+    if (context) {
+      cell.title = cell.title + ' · ' + context.explanation
+      cell.setAttribute(
+        'aria-label',
+        String(cell.getAttribute('aria-label')) + ' · ' + context.explanation,
+      )
+    }
+  }
+  /**
    * Rebuild visible month cells and their keyboard selection controls.
    */
   function draw() {
@@ -197,7 +243,8 @@ export function explorer(
         ' groups'
       : 'No matching groups. Try a different group or measure.'
     table.replaceChildren()
-    table.hidden = !groups.length
+    stage.hidden = aside.hidden = table.hidden = !groups.length
+    footer.classList.toggle('empty-state', !groups.length)
     table.setAttribute(
       'aria-label',
       metric.value + ' by ' + group.value + ' and author month',
@@ -213,20 +260,37 @@ export function explorer(
     cells = []
     const buckets = groups.map((item) => {
       const byMonth = new Map(months.map((month) => [month, Array<Commit>()]))
-      for (const commit of item.rows)
-        byMonth.get(commit.date.slice(0, 7))?.push(commit)
-      return { item, series: [...byMonth.values()] }
+      const totals = new Map<string, number>()
+      for (const commit of item.rows) {
+        const month = commit.date.slice(0, 7)
+        byMonth.get(month)?.push(commit)
+        totals.set(
+          month,
+          (totals.get(month) ?? 0) +
+            (metric.value === 'Lines changed'
+              ? commit.added + commit.deleted
+              : 1),
+        )
+      }
+      return {
+        item,
+        series: [...byMonth.values()],
+        contexts: monthlyContext(totals),
+      }
     })
     const maximum = Math.max(
       1,
       ...buckets.flatMap((row) => row.series.map(model.value)),
     )
-    explain.textContent =
-      'Darker cells mean more ' +
-      metric.value.toLowerCase() +
-      ' on this page. Peak ' +
-      format(maximum) +
-      '. Months use the author date (MM/YY). File, folder, language and project totals count only matching lines. Flags apply to commits.'
+    explain.hidden = !groups.length
+    legend.hidden = !groups.length || coloring.selectedIndex !== 0
+    explain.textContent = !legend.hidden
+      ? 'Normal range is 50–150% of each row’s median over 3–6 prior active months. Dashes mean no matches. Partial months can look low. Activity alone does not establish quality.'
+      : 'Darker cells mean more ' +
+        metric.value.toLowerCase() +
+        ' on this page. Peak ' +
+        format(maximum) +
+        '. Months use the author date (MM/YY). File, folder, language and project totals count only matching lines. Flags apply to commits.'
     /**
      * Attach a selection action to the grid.
      * @param parent - Cell container.
@@ -262,7 +326,7 @@ export function explorer(
       }
       return button
     }
-    for (const { item, series } of buckets) {
+    for (const { item, series, contexts } of buckets) {
       const row = body.insertRow()
       const th = el(row, 'th')
       th.scope = 'row'
@@ -274,13 +338,14 @@ export function explorer(
           continue
         }
         const count = model.value(items)
+        const context = contexts.get(String(months[i]))
         const level = shade(count, maximum)
         const cell = select(td, format(count), {
           label: item.label + ' · ' + String(months[i]),
           rows: items,
+          context: context?.explanation,
         })
-        cell.style.setProperty('--fill', String(palette[level]))
-        cell.className = level >= 3 ? 'deep' : 'light'
+        colorCell(cell, context, level)
         cells.push(cell)
       }
     }
@@ -357,10 +422,12 @@ export function explorer(
    */
   function reset() {
     baseline = focus = undefined
+    coloring.selectedIndex = 0
     group.value = preset.group
     metric.value = preset.metric
     refresh()
   }
+  coloring.onchange = draw
   clear.onclick = reset
   group.onchange = metric.onchange = refresh
   search.oninput = () => {

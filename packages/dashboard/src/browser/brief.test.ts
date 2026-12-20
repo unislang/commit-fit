@@ -133,6 +133,37 @@ test('reports support print, paging, review evidence, experiments and inventory'
       })),
     }),
   )
+  const paths = ['team, one', 'team, two'].map(
+    (name) => 'apps/' + name + '/' + 'nested/'.repeat(67) + 'index.ts',
+  )
+  const example = analyze({
+    id: 'example',
+    parents: ['p'],
+    name: '',
+    email: '',
+    subject: '',
+    date: '',
+    message: '',
+    diff: '',
+    files: paths.map((path) => ({ path, binary: false, added: 1, deleted: 0 })),
+  })
+  for (const f of example.files)
+    f.complexity = {
+      before: 1,
+      after: 12,
+      delta: 11,
+      functions: [{ name: 'main', before: 1, after: 12, delta: 11 }],
+    }
+  draw([example], 0)
+  expect(root.querySelector('.matrix .rank')?.textContent).not.toContain(
+    'nested/',
+  )
+  expect(
+    Array.from(
+      root.querySelectorAll('.matrix-paths code'),
+      (e) => e.textContent,
+    ).sort(),
+  ).toEqual(paths)
   draw(changes, 5)
   expect(root.querySelector('.outcomes')).toBeTruthy()
   expect(root.textContent).toContain('Reported Docker acceptance')
@@ -209,10 +240,27 @@ test('reports support print, paging, review evidence, experiments and inventory'
   if (!input) throw Error()
   input.value = 'src'
   input.dispatchEvent(new Event('input'))
-  expect(root.textContent).not.toContain('Repository root')
+  expect(
+    root.querySelector('.project-layout .plots:not(:empty)')?.textContent,
+  ).toContain('src')
+  expect(
+    root.querySelector('.project-layout .plots:not(:empty)')?.textContent,
+  ).not.toContain('Repository root')
   click('Explore changes (1)')
   expect(apply).toHaveBeenCalledWith('src')
   expect(root.textContent).toContain('Declarations')
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  HTMLElement.prototype.scrollIntoView = vi.fn()
+  root.querySelector<HTMLButtonElement>('.tree-project')?.click()
+  expect(
+    root
+      .querySelector('.project-layout .plots[tabindex]')
+      ?.getAttribute('tabindex'),
+  ).toBe('-1')
+  root
+    .querySelector<HTMLButtonElement>('.tree-home[aria-pressed="false"]')
+    ?.click()
+  vi.unstubAllGlobals()
 })
 
 test('searches every project before resetting the page and retaining the right drill-down', () => {
@@ -252,4 +300,10 @@ test('searches every project before resetting the page and retaining the right d
   field.value = ''
   field.dispatchEvent(new Event('input'))
   expect(root.querySelector('h2')?.textContent).toBe('project-0')
+  field.value = 'unmatched'
+  field.dispatchEvent(new Event('input'))
+  expect(root.textContent).toContain('No matching projects')
+  root.querySelector<HTMLButtonElement>('.empty-state button')?.click()
+  expect(field.value).toBe('')
+  expect(root.querySelectorAll('article')).toHaveLength(12)
 })

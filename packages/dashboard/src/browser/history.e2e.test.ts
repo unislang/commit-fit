@@ -36,6 +36,7 @@ function historyFixture(): Report {
       files: [
         {
           path: 'src/item.ts',
+          role: 'source',
           folder: 'src',
           area: 'src',
           binary: false,
@@ -109,6 +110,23 @@ test('large history uses bounded adjacent pages, reversible chart windows and fu
   await page.locator('#homeLink').click()
   await expect(rows).toHaveCount(0)
   await expect(page.locator('#metrics strong').first()).toHaveText('10,003')
+  const contributor = page.locator('#contributions details').first()
+  await contributor.locator('summary').press('Enter')
+  await expect(
+    contributor.locator('.contribution-totals dd').first(),
+  ).toHaveText('10,002')
+  await expect(contributor.locator('.contribution-example')).toHaveCount(0)
+  await expect(contributor.locator('.evidence-periods button')).toHaveCount(12)
+  await contributor.getByLabel('Year').selectOption('2020')
+  await contributor.locator('.evidence-periods button').first().click()
+  await expect(contributor.locator('.contribution-example')).toHaveCount(6)
+  await expect(contributor.locator('.evidence-list')).toContainText('1–6 of 31')
+  await contributor
+    .getByRole('button', { name: 'Next eligible changes' })
+    .click()
+  await expect(contributor.locator('.evidence-list')).toContainText(
+    '7–12 of 31',
+  )
   for (const [chart, limit] of [
     ['diff', 100],
     ['complexity', 100],
@@ -285,6 +303,10 @@ test('a shallow boundary counts toward activity and stays out of diff buckets', 
   writeFileSync(path, dashboard(report))
   await page.goto(pathToFileURL(path).href + '#overview')
   await expect(page.locator('#recency')).toContainText('Shallow history')
+  await expect(page.locator('#complexity-summary')).toContainText(
+    'No complexity comparisons',
+  )
+  await expect(page.locator('#complexity')).toBeHidden()
   await expect(page.locator('#metrics strong')).toHaveText(['2', '1', '1', '0'])
   for (const dimension of ['files', 'lines']) {
     await page.locator('#' + dimension + '-toggle').click()

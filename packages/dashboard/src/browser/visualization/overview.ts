@@ -1,8 +1,11 @@
 /** @file Bind overview charts, their table counterparts and contributor drill-down to a selection. */
 import { selectionSummary } from '@commit-fit/reporting'
+import { flaggedLog, jump } from '../personas.js'
 import { colors } from '../palette.js'
+import { contributionPanel } from '../contribution-panel.js'
 import { contributorHistory } from '../contributor-history.js'
 import { paginate } from '../pagination.js'
+import { diffSummary, plotted } from '../diff-summary.js'
 import { chronologicalOrder, diffTimeline } from '../diff-timeline.js'
 import { chartMotion } from '../chart-motion.js'
 import { chartTable } from '../chart-table.js'
@@ -58,11 +61,28 @@ const fmt = (n: number) => n.toLocaleString()
 export const signed = (n: number) => (n > 0 ? '+' + fmt(n) : fmt(n))
 
 /**
+ * Distinguish a missing comparison from an actual zero change in complexity.
+ * @param measured - Changes with measured functions and a prior version.
+ * @param total - Available diffs in the current selection.
+ */
+function complexitySummary(measured: number, total: number) {
+  const caption = requiredElement('#complexity-summary')
+  caption.classList.toggle('empty-state', measured === 0)
+  caption.textContent = measured
+    ? fmt(measured) +
+      ' of ' +
+      fmt(total) +
+      ' compared · Excludes baselines. Above zero means more branches.'
+    : 'No complexity comparisons. Include changes to supported code with a prior version. View data to check each commit.'
+}
+
+/**
  * Connect the overview to the application without owning navigation or filter state.
  * @param data - Repository snapshot.
  * @param filter - Select a dimension.
  * @param openDiff - Open a single commit.
  * @param find - Reset and open a contributor change.
+ * @param browseFiles - Switch the hotspot list to files for the current selection.
  * @returns A renderer for an immutable history selection.
  */
 export function overview(
@@ -70,6 +90,7 @@ export function overview(
   filter: (key: string, value: string) => void,
   openDiff: (id: string) => void,
   find: (id: string) => void,
+  browseFiles: () => void,
 ) {
   const ranges = data.ranges ?? defaults.ranges
   const { files: fileBounds, lines: lineBounds } = ranges
@@ -95,6 +116,11 @@ export function overview(
     (value) => {
       filter(dim.value, value)
     },
+  )
+  const compare = contributionPanel(
+    requiredElement('#contributions'),
+    data,
+    find,
   )
   const filesChart = init(requiredElement('#files'), undefined, {
     renderer: 'svg',
@@ -135,6 +161,11 @@ export function overview(
   selectBar(linesChart, 'Lines')
   selectBar(timeline, 'Month')
   selectBar(complexityChart, 'Commit')
+  const diffCounts = requiredElement('#diff-summary')
+  let diffPage: Commit[] = []
+  diff.on('datazoom', () => {
+    diffSummary(diffCounts, plotted(diffPage, diff.getOption().dataZoom))
+  })
   diff.on('click', (params) => {
     if (params.componentType === 'series') openDiff(params.name)
   })
@@ -181,34 +212,76 @@ export function overview(
     )
   }
 
-  return (rows: Commit[]) => {
-    const { authors, months, groups, added, deleted, files, flagged } =
-      selectionSummary(
-        rows,
-        (c) => keys(c, dim.value),
-        ['Folder', 'Area', 'File', 'Project', 'Language'].includes(dim.value),
+  /**
+   * Bind a nonzero count to its corresponding log or overview destination.
+   * @param box - Metric card.
+   * @param label - Accessible display label.
+   * @param n - Number of items.
+   */
+  function cardAction(box: HTMLElement, label: string, n: number) {
+    const heading = el(box, 'small')
+    if (!n) heading.textContent = label
+    else if (label === 'Commits' || label === 'Flagged commits') {
+      const link = el(heading, 'a', label)
+      link.href = label === 'Commits' ? '#changes' : flaggedLog
+      link.setAttribute(
+        'aria-label',
+        label + ' · ' + fmt(n) + ' · Open change log',
       )
-    const diffs = rows.filter((c) => !c.diffUnavailable)
+    } else {
+      const action = el(heading, 'button', label)
+      const files = label === 'Unique files'
+      action.setAttribute(
+        'aria-label',
+        label + (files ? ' · Browse file hotspots' : ' · View timeline'),
+      )
+      action.onclick = () => {
+        if (files) browseFiles()
+        jump(requiredElement(files ? '#hotspots' : '#historyCard'))
+      }
+    }
+  }
+  /**
+   * Refresh the four selection totals and their destinations.
+   * @param summary - Counts for the active history.
+   * @param count - Selected revisions.
+   */
+  function drawMetrics(
+    summary: ReturnType<typeof selectionSummary>,
+    count: number,
+  ) {
+    const { authors, added, deleted, files, flagged } = summary
     const metrics = clear('#metrics')
-    for (const [label, n] of [
-      ['Commits', rows.length],
-      ['Lines changed', added + deleted],
-      ['Unique files', files],
-      ['Flagged commits', flagged],
+    for (const [label, n, description] of [
+      [
+        'Commits',
+        count,
+        fmt(authors.size) +
+          (authors.size === 1 ? ' contributor' : ' contributors'),
+      ],
+      [
+        'Lines changed',
+        added + deleted,
+        '+' + fmt(added) + '  /  −' + fmt(deleted),
+      ],
+      ['Unique files', files, files ? 'File hotspots' : 'No changed files'],
+      ['Flagged commits', flagged, flagged ? 'With alerts' : 'No alerts'],
     ] as const) {
       const box = el(metrics, 'article')
-      el(box, 'small', label)
+      cardAction(box, label, n)
       el(box, 'strong', fmt(n))
-      if (label === 'Lines changed')
-        el(box, 'small', '+' + fmt(added) + '  /  −' + fmt(deleted))
-      if (label === 'Commits')
-        el(
-          box,
-          'small',
-          fmt(authors.size) +
-            (authors.size === 1 ? ' contributor' : ' contributors'),
-        )
+      el(box, 'small', description)
     }
+  }
+  return (rows: Commit[]) => {
+    const summary = selectionSummary(
+      rows,
+      (c) => keys(c, dim.value),
+      ['Folder', 'Area', 'File', 'Project', 'Language'].includes(dim.value),
+    )
+    const { authors, months, groups } = summary
+    const diffs = rows.filter((c) => !c.diffUnavailable)
+    drawMetrics(summary, rows.length)
     const axis = {
       axisLine: { show: false },
       axisTick: { show: false },
@@ -354,6 +427,8 @@ export function overview(
       { size: 100, recent: true },
       (commits) => {
         const { table, delta } = diffTimeline(commits)
+        diffPage = commits
+        diffSummary(diffCounts, plotted(commits, undefined))
         tables.Diff(table)
         diff.setOption(delta, true)
       },
@@ -365,11 +440,7 @@ export function overview(
       (sum, c) => sum + Number(Boolean(c.complexity && !c.baseline)),
       0,
     )
-    requiredElement('#complexity-summary').textContent =
-      fmt(measured) +
-      ' of ' +
-      fmt(diffs.length) +
-      ' compared · Excludes baselines. Above zero means more branches.'
+    complexitySummary(measured, diffs.length)
     paginate(
       requiredElement('#complexity-pages'),
       diffs,
@@ -440,6 +511,7 @@ export function overview(
       },
     )
     groupRows([...groups])
+    compare(rows)
     contributorHistory(
       clear('#people'),
       data.profiles,

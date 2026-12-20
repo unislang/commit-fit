@@ -83,6 +83,16 @@
           ><a class="action" id="viewLog" href="#changes">View change log →</a>
         </div>
       </div>
+      <section
+        id="selection-empty"
+        hidden
+        class="empty-state"
+        aria-labelledby="empty-title"
+      >
+        <h2 id="empty-title"></h2>
+        <p></p>
+        <button class="action-button">Clear filters</button>
+      </section>
       <section id="reports" hidden aria-label="Role reports"></section>
       <section id="projects" hidden aria-label="Project inventory"></section>
       <section id="health" hidden aria-label="Repository health"></section>
@@ -114,6 +124,7 @@
             open a bar to inspect its diff.</small
           >
           <div id="diff-pages"></div>
+          <div id="diff-summary" aria-live="polite" aria-atomic="true"></div>
           <div id="diff" class="plot"></div>
           <div class="table" id="diff-data" hidden></div>
         </article>
@@ -244,6 +255,8 @@
         </article>
         <article id="contributors">
           <h2>Contributor history</h2>
+          <div id="contributions"></div>
+          <h3>Full-scan profiles</h3>
           <small
             >Totals cover the scan, excluding merges. Check the context of
             linked fixes and reverts before requesting support.</small
@@ -266,20 +279,24 @@
       </section>
     </main>
     <footer class="wrap license-footer">
-      <details>
-        <summary>
-          Commit Fit · Copyright © 2026 Robert Lindley · License and credits
-        </summary>
-        <p>
-          Personal, noncommercial use only. Corporate and enterprise use
-          requires a separate written license.
-        </p>
-        <pre>__LICENSE_TEXT__</pre>
-        <details>
-          <summary>Third-party software notices</summary>
-          <pre>__VENDOR_NOTICES__</pre>
-        </details>
-      </details>
+      <span>Commit Fit · Copyright © 2026 Robert Lindley</span>
+      <span
+        >Personal, noncommercial use only. Corporate and enterprise use requires
+        a separate written license.</span
+      >
+      <span
+        ><a
+          download="LICENSE.txt"
+          href="data:text/plain;charset=utf-8;base64,__LICENSE_TEXT__"
+          >Personal Use License</a
+        >
+        ·
+        <a
+          download="THIRD-PARTY-NOTICES.txt"
+          href="data:text/plain;charset=utf-8;base64,__VENDOR_NOTICES__"
+          >Third-party notices</a
+        ></span
+      >
     </footer>
     <script type="application/json" id="report">
       __REPORT_JSON__

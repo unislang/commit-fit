@@ -1,6 +1,6 @@
 /** @file Coordinate route visibility, role selection and keyboard navigation. */
 import { type Report } from '@commit-fit/domain'
-import { rolePicker, jump } from '../personas.js'
+import { flaggedLog, rolePicker, jump } from '../personas.js'
 import { requiredElement, el } from '../element.js'
 const names = {
   trends: 'Time explorer',
@@ -22,6 +22,7 @@ export function currentPage(
   roles: readonly { hash: string }[],
 ): keyof typeof names {
   if (roles.some((r) => r.hash === hash)) return 'reports'
+  if (hash === flaggedLog) return 'changes'
   const id = hash.slice(1)
   const pages = [
     'overview',
@@ -117,7 +118,7 @@ export function routing(
     requiredElement('#recency').hidden = page !== 'overview'
     requiredElement('#viewLog').hidden = changes
     routeControls(page)
-    const name = names[page]
+    const name = location.hash === flaggedLog ? 'Flagged commits' : names[page]
     requiredElement('#title').textContent = name
     document.title = name + ' · Commit Fit'
     requiredElement('#title').focus({ preventScroll: true })

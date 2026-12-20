@@ -39,7 +39,7 @@ test('inlines assets and rejects unsafe or malformed templates', async () => {
   await import('./build.js')
   expect(config.write).toHaveBeenCalledWith(
     'dist/dashboard.html',
-    '&lt;terms&gt;style__REPORT_JSON__render()',
+    Buffer.from('<terms>').toString('base64') + 'style__REPORT_JSON__render()',
   )
   config.template = ''
   vi.resetModules()
