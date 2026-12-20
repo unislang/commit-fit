@@ -6,15 +6,14 @@ Evaluate the complexity of the proposed edits through an injected measurement ca
 
 ## Structure
 
-- [index.ts](index.ts) Export the complexity measurement factory and its contracts.
-- [inputs.schema.ts](inputs.schema.ts) Validate inputs for complexity measurement.
-- [outputs.schema.ts](outputs.schema.ts) Validate outputs from complexity measurement.
-- [step.ts](step.ts) Define the Mastra step to measure the candidate’s cyclomatic complexity.
+[Input](inputs.schema.ts) → [step](step.ts) → [output](outputs.schema.ts) · [barrel](index.ts) · [page](../../workflow.ts)
 
 ## Expectations
 
-Return measured paths and preserve nulls for unavailable metrics. The paired evaluator checks path compatibility before calculating savings.
+Pass edits to the injected evaluator. Preserve null scores for unavailable sources and retain measured paths for comparable pairs.
 
 ## Example
 
-A change from 7 to 4 yields `complexityDelta` of `-3`. A skipped file contributes no measurement.
+A change from 7 to 4 yields `complexityDelta = -3`. An excluded file stays unmeasured.
+
+**Check from root** · `pnpm exec vitest run steps/measure-complexity`

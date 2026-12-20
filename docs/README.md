@@ -2,23 +2,28 @@
 
 ## Purpose
 
-Find the operational boundaries, architecture review and extension guidance for Commit Fit.
+Choose the guide that answers the current question.
 
 ## Structure
 
-- [Distribution](distribution.md) explains the installable package, local checks and release process.
-- [Quality gates](quality-gates.md) covers architecture checks, complexity limits, performance budgets and mutation testing.
-- [Change outcomes](change-outcomes.md) defines comparison bands, failure-inclusive agent costs and the evidence needed to interpret rework.
-- [Review priorities](review-priorities.md) explains how to interpret and retest history findings.
-- [Engineering review](engineering-review.md) records the findings and quality gates.
-- [Incremental scans](cache.md) describes local state, shared scheduling, retention and report recovery.
-- [GitHub and local review](github-and-local-review.md) explains transport limits, reusable clones and inference.
-- [Repository health](repository-health.md) describes evidence, diagnostics and extension points.
+| Change | Start here |
+| --- | --- |
+| Install or export | [Local CLI](cli.md) · [Distribution](distribution.md) |
+| Configure inputs | [Settings and local AI](configuration.md) · [Cache](cache.md) |
+| Compare author practices and outcomes | [Contributors](contributors.md) |
+| Trace dependents and test evidence | [Change impact](change-impact.md) |
+| Understand a finding | [Review priorities](review-priorities.md) · [Changes](changes.md) · [Health](repository-health.md) |
+| Explain a trend | [Dashboard](dashboard.md) · [Evidence](evidence.md) · [Change outcomes](change-outcomes.md) |
+| Scan multiple repositories | [Portfolios](portfolios.md) · [GitHub transport](github-and-local-review.md) |
+| Change an agent | [Replay](replay.md) · [Workflow composition](composition.md) |
+| Contribute | [Agent guide](../llm.txt) · [Development](development.md) · [Quality gates](quality-gates.md) · [Engineering review](engineering-review.md) |
 
 ## Expectations
 
-Update these guides when configuration, credentials, measurement semantics or failure behavior changes. Include the corresponding regression test in the owning domain.
+Keep one authoritative explanation per feature. Link it from the owning README. Distinguish current behavior from proposed work and historical measurements.
 
 ## Example
 
-For an organization scan, read the transport guide first, then follow the health guide to interpret missing evidence.
+For a new option, verify `--help` against the built CLI and update the [configuration example](../examples/commit-fit.config.json).
+
+**Check from root** · `pnpm test:docs`

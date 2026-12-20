@@ -6,13 +6,14 @@ Produce shared insight rows, grouped signals and time series for HTML and machin
 
 ## Structure
 
-- [Package manifest](package.json) defines dependencies and build targets.
-- [src/](src/README.md) Group changes for role-based views, compute entropy and coupling and expose quality changes over time.
+[Source map](src/README.md) · [public API](src/index.ts) · [role definitions](src/views.ts) · [browser](../dashboard/src/browser/README.md).
 
 ## Expectations
 
-Keep report calculations independent of DOM and transport state. Carry supporting commit IDs through aggregation so users can inspect the evidence.
+Keep calculations independent of the DOM. Preserve supporting IDs, denominators and missing-data reasons. Share the same interpretation across CSV, JSON and UI.
 
 ## Example
 
-`insights(report, selected)` computes the panels for a filtered selection while preserving the wider repository context.
+Test a filtered selection through both `insights` and `roleQuery`. Confirm each drill-down references only the intended commits.
+
+**Check from root** · `pnpm exec vitest run packages/reporting`

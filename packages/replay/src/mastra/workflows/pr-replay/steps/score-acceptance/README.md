@@ -6,15 +6,14 @@ Combine completion, change and verification evidence in one binary Mastra score.
 
 ## Structure
 
-- [index.ts](index.ts) Export the acceptance scoring factory and its contracts.
-- [inputs.schema.ts](inputs.schema.ts) Validate inputs for acceptance scoring.
-- [outputs.schema.ts](outputs.schema.ts) Validate outputs from acceptance scoring.
-- [step.ts](step.ts) Define the Mastra step to score completion, changed files and verification together.
+[Input](inputs.schema.ts) → [step](step.ts) → [output](outputs.schema.ts) · [barrel](index.ts) · [page](../../workflow.ts)
 
 ## Expectations
 
-Require all three booleans. Passing a check without modifying any editable file does not earn acceptance.
+Require all three inputs. Keep costs and reference agreement out of this binary decision.
 
 ## Example
 
-`{ "completed": true, "changed": false, "passed": true }` produces `{ "acceptance": 0 }`.
+With `completed` and `passed` true but `changed` false, expect `acceptance = 0`.
+
+**Check from root** · `pnpm exec vitest run steps/score-acceptance`
