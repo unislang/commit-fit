@@ -33,6 +33,10 @@ test('line ranges separate edits, skip context and handle binary paths', () => {
       '\\ No newline at end of file',
     ].join('\n'),
   })
+  assert.deepEqual(
+    result.files.map((f) => f.role),
+    ['other', 'source'],
+  )
   assert.deepEqual(result.files[0]?.ranges, [])
   assert.deepEqual(result.files[1]?.ranges, [
     { oldStart: 5, newStart: 5, deleted: 1, added: 2 },

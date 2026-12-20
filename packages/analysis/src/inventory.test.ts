@@ -70,7 +70,10 @@ test('tracks multiple ecosystems, inheritance, migrations, limits, deletions and
     })
     Object.freeze(c)
     for (const file of c.files) Object.freeze(file)
-    const enriched = run(c, 'fix\n\nTask: DEV-21\nSecret: hidden')
+    const enriched = run(
+      c,
+      'fix\n\nTask: DEV-21\nSecret: hidden\nCo-authored-by: Other <other@example.test>',
+    )
     return { c: enriched.commit, snapshot: enriched.projects() }
   }
   const { c, snapshot } = scan(
@@ -93,6 +96,7 @@ test('tracks multiple ecosystems, inheritance, migrations, limits, deletions and
     undefined,
     undefined,
   ])
+  expect(c.coauthored).toBe(true)
   expect(c.trailers).toEqual(['Task: DEV-21'])
   expect(c.tags).toContain('Cross-project')
   expect(c.managers).toEqual(['Gradle', 'Maven', 'pnpm'])

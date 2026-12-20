@@ -114,6 +114,7 @@ test('role evidence uses selected non-merge history and only connected experimen
   const result = insights(report)
   expect(result.nonMerge).toBe(3)
   expect(result.panels.matrix[0]?.value).toBe(1)
+  expect(result.panels.matrix[0]?.pathExamples).toEqual(['a'])
   expect(result.panels.priority[0]?.ids).toEqual(['b'])
   expect(result.panels.ownership[0]?.value).toBe(2)
   expect(result.panels.complexity[0]?.value).toBe(8)

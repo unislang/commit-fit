@@ -9,6 +9,7 @@ import { Command } from 'commander'
 import { clean } from '@commit-fit/analysis'
 import { registerScan } from './commands/scan.js'
 import { registerPortfolio } from './commands/portfolio.js'
+import { registerImpact } from './commands/impact.js'
 import { registerQuery } from './commands/query.js'
 import { registerRewrite } from './commands/rewrite.js'
 import { registerReplay } from './commands/replay.js'
@@ -80,6 +81,7 @@ registerScan(cli)
 registerPortfolio(cli)
 registerReplay(cli)
 registerQuery(cli)
+registerImpact(cli)
 registerRewrite(cli)
 await cli
   .parseAsync(

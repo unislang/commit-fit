@@ -19,3 +19,13 @@ export {
 } from './query.js'
 export { diagnostics, type Diagnostic } from './diagnostics.js'
 export { fileEvidenceCsv, findingsCsv } from './exports.js'
+export {
+  measures,
+  measureLabels,
+  type Measure,
+} from './contributor-evidence.js'
+export {
+  compareContributors,
+  comparisonNote,
+  type ContributorRow,
+} from './contributor-comparison.js'

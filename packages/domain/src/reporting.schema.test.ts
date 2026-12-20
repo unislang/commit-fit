@@ -140,3 +140,16 @@ test('rejects impossible accepted trials and preserves safe oracle provenance', 
   })
   expect(JSON.stringify(valid.data)).not.toContain('private')
 })
+test('bounds observation periods and the evidence required to compare contributors', () => {
+  expect(reportingSchema.parse({ contributors: {} }).contributors).toEqual({
+    minimumChanges: 5,
+    followupDays: 30,
+    excludeAuthors: [],
+  })
+  for (const contributors of [
+    { minimumChanges: 1 },
+    { followupDays: 0 },
+    { excludeAuthors: ['  '] },
+  ])
+    expect(reportingSchema.safeParse({ contributors }).success).toBe(false)
+})

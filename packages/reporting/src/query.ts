@@ -15,6 +15,7 @@ import {
 import { coupling, inventory, dispersion } from './signals.js'
 /** One panel row with supporting revision IDs. File counts distinguish located evidence from shared commits. */
 export interface Entry {
+  pathExamples?: string[]
   fileEvidence?: { direct: number; associatedOnly: number }
   label: string
   value: number
@@ -321,17 +322,18 @@ function selection(
           const matches = observed().filter(
             (f) => f.complex === complex && f.frequent === frequent,
           )
-          return row(
-            (complex ? 'Higher' : 'Lower') +
-              ' complexity · ' +
-              (frequent ? 'frequent' : 'occasional'),
-            matches.length,
-            matches
-              .slice(0, 3)
-              .map((f) => f.path)
-              .join(', '),
-            [...new Set(matches.flatMap((f) => f.ids))],
-          )
+          const pathExamples = matches.slice(0, 3).map((f) => f.path)
+          return {
+            pathExamples,
+            ...row(
+              (complex ? 'Higher' : 'Lower') +
+                ' complexity · ' +
+                (frequent ? 'frequent' : 'occasional'),
+              matches.length,
+              pathExamples.join(', '),
+              [...new Set(matches.flatMap((f) => f.ids))],
+            ),
+          }
         }),
       )
     },

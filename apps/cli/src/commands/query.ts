@@ -1,10 +1,17 @@
 /** @file Query reports saved by a previous scan. */
 
-import type { Command } from 'commander'
+import { Option, type Command } from 'commander'
 import { paths } from '../options.js'
 import { clean } from '@commit-fit/analysis'
 import { matchesSearch } from '@commit-fit/domain'
-import { reviewHistory } from '@commit-fit/reporting'
+import {
+  compareContributors,
+  comparisonNote,
+  measures,
+  measureLabels,
+  type Measure,
+  reviewHistory,
+} from '@commit-fit/reporting'
 import { load } from '../report-store.js'
 /**
  * Display ranked evidence and improvements for matching commits.
@@ -48,6 +55,43 @@ function printPriorities(
 }
 
 /**
+ * Show one rate with its denominator and separate test and documentation contributions.
+ * @param result - Scoped contributor evidence ordered by one selected signal.
+ * @param json - Emit all measures and example IDs for offline reporting.
+ */
+function printContributors(
+  result: ReturnType<typeof compareContributors>,
+  json = false,
+) {
+  if (json) {
+    console.log(JSON.stringify(result, null, 2))
+    return
+  }
+  console.log(measureLabels[result.metric] + ' · ' + comparisonNote(result))
+  for (const row of result.rows) {
+    const { hits, eligible } = row.rates[result.metric]
+    console.log(
+      clean(
+        [
+          row.rank === null ? 'Unranked' : '#' + String(row.rank),
+          row.name || row.author,
+          eligible
+            ? String(hits) +
+              '/' +
+              String(eligible) +
+              ' (' +
+              ((100 * hits) / eligible).toFixed(1) +
+              '%)'
+            : 'No observations',
+          String(row.testChanges) + ' changes adding test lines',
+          String(row.docChanges) + ' adding doc lines',
+        ].join(' · '),
+      ),
+    )
+  }
+}
+
+/**
  * Install the local knowledge search command.
  * @param cli - Root Commander instance.
  */
@@ -55,6 +99,14 @@ export function registerQuery(cli: Command) {
   cli
     .command('query [text]')
     .description('Search commit records, authors, paths and review findings')
+    .addOption(
+      new Option(
+        '--contributors <measure>',
+        'compare contributor evidence within the selection',
+      )
+        .choices(measures)
+        .conflicts('priorities'),
+    )
     .option('--alerts', 'show flagged changes only')
     .option(
       '--priorities',
@@ -66,6 +118,7 @@ export function registerQuery(cli: Command) {
       (
         text: string = '',
         opts: {
+          contributors?: Measure
           priorities?: boolean
           alerts?: boolean
           json?: boolean
@@ -79,6 +132,13 @@ export function registerQuery(cli: Command) {
             (!opts.tag || c.tags?.includes(opts.tag)) &&
             matchesSearch(c, text),
         )
+        if (opts.contributors) {
+          printContributors(
+            compareContributors(report, rows, opts.contributors),
+            opts.json,
+          )
+          return
+        }
         if (opts.priorities) {
           const review = reviewHistory(
             report.commits,
