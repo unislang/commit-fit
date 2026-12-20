@@ -153,3 +153,17 @@ test('bounds observation periods and the evidence required to compare contributo
   ])
     expect(reportingSchema.safeParse({ contributors }).success).toBe(false)
 })
+test('rejects incompatible grade versions, unordered limits and missing evidence floors', () => {
+  for (const grading of [
+    { version: 2 },
+    { maximumRates: [15, 5, 30] },
+    { maximumRates: [0, 1, 100] },
+    { minimumChanges: 0 },
+    { minimumShare: 0 },
+    { windowDays: 3661 },
+    { unknown: true },
+  ]) {
+    expect(reportingSchema.safeParse({ grading }).success).toBe(false)
+  }
+  expect(reportingSchema.parse({ grading: {} }).grading?.windowDays).toBe(90)
+})

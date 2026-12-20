@@ -117,6 +117,7 @@ export function routing(
       if (id === page) link.setAttribute('aria-current', 'page')
     }
     requiredElement('#recency').hidden = page !== 'overview'
+    requiredElement('#grade').hidden = page !== 'overview' && page !== 'health'
     requiredElement('#metrics').hidden = page !== 'overview'
     requiredElement('#viewLog').hidden = changes
     routeControls(page)

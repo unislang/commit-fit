@@ -30,6 +30,7 @@ flowchart LR
 | --- | --- |
 | Follow a trend or inspect a large commit | [Dashboard](docs/dashboard.md) · [Change log](docs/changes.md) |
 | Trace a change across packages and tests | [Change impact](docs/change-impact.md) |
+| Understand the repository grade | [A–F rubric and evidence](docs/repository-grade.md) |
 | Prioritize findings | [Review queue](docs/review-priorities.md) · [Health checks](docs/repository-health.md) |
 | Explore contributor practices and outcomes | [Contributor evidence](docs/contributors.md) |
 | Compare teams, projects or workloads | [Role reports](docs/evidence.md) · [Portfolios](docs/portfolios.md) |

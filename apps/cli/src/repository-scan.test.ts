@@ -43,6 +43,11 @@ test('keeps the original baseline when installing the report fails', async () =>
   expect(report.repo).toBe('team/service')
   expect(saveBundle).toHaveBeenCalledTimes(2)
   const files = vi.mocked(saveBundle).mock.lastCall?.[1]
+  expect(files?.['insights.json']).toContain('"repositoryGrade"')
+  expect(files?.['grade.csv']).toContain('version,window,from_exclusive')
+  expect(console.log).toHaveBeenCalledWith(
+    expect.stringContaining('Repository grade · Unrated'),
+  )
   expect(files?.['findings.csv']).toContain('commit,priority')
   expect(files?.['file-evidence.csv']).toContain(
     'path,touches,direct,associated_only',

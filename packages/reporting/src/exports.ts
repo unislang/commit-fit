@@ -1,4 +1,5 @@
 /** @file Export review decisions and file attribution as independent, spreadsheet-readable tables. */
+import { gradeAreas, type RepositoryGrade } from './grade.js'
 import type { Entry } from './query.js'
 import type { ReviewItem } from './review-history.js'
 
@@ -72,5 +73,38 @@ export function fileEvidenceCsv(files: readonly Entry[]) {
       f.fileEvidence?.direct,
       f.fileEvidence?.associatedOnly,
     ]),
+  )
+}
+
+/**
+ * Export both grading windows and per-area evidence counts with unknown rates left blank.
+ * @param result - Full repository assessment.
+ * @returns A stable two-window CSV table.
+ */
+export function gradeCsv(result: RepositoryGrade) {
+  return csv(
+    'version,window,from_exclusive,through,overall,confidence,movement,area,grade,possible,measured,flagged,adverse_percent,critical',
+    (['current', 'previous'] as const).flatMap((key) => {
+      const period = result[key]
+      return gradeAreas.map((area) => {
+        const value = period.areas[area]
+        return [
+          result.policy.version,
+          key,
+          period.fromExclusive ?? undefined,
+          period.through ?? undefined,
+          period.grade,
+          period.confidence,
+          key === 'current' ? result.movement : undefined,
+          area,
+          value.grade,
+          value.possible,
+          value.measured.length,
+          value.flagged.length,
+          value.rate ?? undefined,
+          value.critical.length,
+        ]
+      })
+    }),
   )
 }

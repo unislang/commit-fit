@@ -11,6 +11,7 @@ Group changes for role-based views, compute entropy and coupling and expose qual
 | Panel membership | [views](views.ts) · [query](query.ts) · [exports](index.ts) |
 | Paths and totals | [scope](file-scope.ts) · [signals](signals.ts) · [summary](summary.ts) · [CSV](exports.ts) |
 | [Contributor comparisons](../../../docs/contributors.md) | [observations](contributor-evidence.ts) · [eligibility and ordering](contributor-comparison.ts) |
+| Repository grading | [Windows and grades](grade.ts) · [Eligibility and outcomes](grade-evidence.ts) · [Rubric](../../../docs/repository-grade.md) |
 | Review and time | [history](review-history.ts) · [quality](quality.ts) · [diagnostics](diagnostics.ts) |
 | Reference bands | [metrics](outcome-metrics.ts) · [changes](change-outcomes.ts) · [trials](replay-outcomes.ts) |
 

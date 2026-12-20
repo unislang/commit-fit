@@ -10,7 +10,7 @@ Coordinate local and remote input, optional inference, report generation and che
 | --- | --- |
 | Register a command | [index](index.ts) · [handlers](commands/README.md) · [paths](options.ts) · [profiles](config.ts) |
 | Read history | [scan](repository-scan.ts) · [per revision](scan-history.ts) · [cache](cache/README.md) · [keys](fingerprint.ts) |
-| Enrich and publish | [evidence](evidence.ts) · [health](repository-health.ts) · [snapshots](health-snapshot.ts) · [store](report-store.ts) |
+| Enrich and publish | [evidence](evidence.ts) · [health](repository-health.ts) · [snapshots](health-snapshot.ts) · [store](report-store.ts) · [grade exports](../../../docs/repository-grade.md) |
 | Scan several repositories | [runner](portfolio-runner.ts) · [GitHub](github.ts) · [metadata](github-metadata.ts) |
 | Fix transport | [credential scope](github-environment.ts) · [REST quotas](github-rest.ts) · [clone pacing](github-clone.ts) |
 

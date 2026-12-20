@@ -110,7 +110,18 @@ test('routes OAuth and discovery, isolates same-name repositories and publishes 
     health: [
       { id: 'test', title: 'test', status: 'unknown', severity: 'medium' },
     ],
-    commits: [{ added: 4, deleted: 1, findings: [{}] }],
+    generated: '2026-01-01',
+    commits: [
+      {
+        id: 'tip',
+        parents: [],
+        date: '2026-01-01',
+        files: [],
+        added: 4,
+        deleted: 1,
+        findings: [{}],
+      },
+    ],
     profiles: [],
     head: 'tip',
     activity: { latestAt: 'now', limited: true },
@@ -123,6 +134,7 @@ test('routes OAuth and discovery, isolates same-name repositories and publishes 
     .object({ 'portfolio.json': z.string() })
     .parse(mocks.save.mock.calls[0]?.[1])
   expect(bundle['portfolio.json']).toContain('"lines": 5')
+  expect(bundle['portfolio.json']).toContain('"letter": "Unrated"')
   expect(JSON.stringify(bundle)).not.toContain('PRIVATE_TEST_KEY')
   await expect(run('github', 'scan', 'a/widget', 'A/Widget')).rejects.toThrow(
     'Duplicate',

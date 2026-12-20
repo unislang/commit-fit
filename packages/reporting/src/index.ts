@@ -18,7 +18,15 @@ export {
   type Entry,
 } from './query.js'
 export { diagnostics, type Diagnostic } from './diagnostics.js'
-export { fileEvidenceCsv, findingsCsv } from './exports.js'
+export {
+  repositoryGrade,
+  gradeLabels,
+  gradeAreas,
+  type Grade,
+  type RepositoryGrade,
+  type Area,
+} from './grade.js'
+export { fileEvidenceCsv, findingsCsv, gradeCsv } from './exports.js'
 export {
   measures,
   measureLabels,

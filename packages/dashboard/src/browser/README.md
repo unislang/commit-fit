@@ -16,7 +16,7 @@ Trace a dashboard interaction to the smallest module that owns it.
 | Activity | [banner](activity-banner.ts) · [explorer](explorer.ts) · [map](activity-map.ts) · [monthly baseline](activity-context.ts) · [canvas](canvas.ts) |
 | Time explorer | [trends](trends.ts) · [track](activity-track.ts) · [quality](quality-chart.ts) · [file map](file-map.ts) · [inspector](time-inspector.ts) |
 | Change log | [commits](change-log.ts) · [files](change-files.ts) · [diff](diff-timeline.ts) · [diagram](diagram.ts) |
-| Health | [checks](health.ts) · [queue](review-queue.ts) · [evidence](review-evidence.ts) |
+| Health | [repository grade](grade.ts) · [checks](health.ts) · [queue](review-queue.ts) · [evidence](review-evidence.ts) |
 | Role reports | [brief](brief.ts) · [project tree](project-tree.ts) · [outcomes](outcome-view.ts) · [comparison](outcome-comparison.ts) · [diagnostics](features/README.md) |
 | Portfolios | [repositories](portfolio.ts) · [coverage](portfolio-coverage.ts) |
 
