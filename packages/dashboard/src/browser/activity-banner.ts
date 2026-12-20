@@ -51,8 +51,10 @@ export function showActivity(container: HTMLElement, report: Report) {
     (excluded
       ? ` · ${String(excluded)} ${excluded === 1 ? 'date' : 'dates'} excluded`
       : '')
-  if (report.commits.some((c) => c.diffUnavailable))
+  const shallow = report.commits.some((c) => c.diffUnavailable)
+  if (shallow)
     scope.textContent +=
       ' · Shallow history. Diff charts exclude changes with missing parents.'
+  scope.hidden = !limited && !excluded && !shallow
   container.replaceChildren(age, counts, scope)
 }

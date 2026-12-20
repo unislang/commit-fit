@@ -112,8 +112,17 @@ test('scrubs, plays, zooms and drills to the same commits from the chart and dat
   range.value = '0'
   range.dispatchEvent(new Event('input'))
   change(period, 2)
+  expect(root.querySelector('.time-snapshot')?.textContent).toContain('2025-02')
   change(measure, 3)
+  const heading = root.querySelector<HTMLElement>('.time-heading')
+  if (!heading) throw Error('Missing timeline heading')
+  const scroll = vi.fn()
+  heading.scrollIntoView = scroll
+  vi.spyOn(heading, 'getBoundingClientRect').mockReturnValueOnce(
+    new DOMRect(0, window.innerHeight, 200, 48),
+  )
   click('Data table')
+  expect(scroll).toHaveBeenCalledWith({ block: 'start' })
   click('Trend')
   const correction = rows[2]
   if (!correction) throw Error()

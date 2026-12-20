@@ -286,10 +286,12 @@ export function reviewQueue(
   changes.disabled = !improved.length
   const prompt = el(panel, 'div', undefined, 'review-prompt')
   const groups = controls(panel, 'Filter evidence', 'review-filters')
-  const guide = el(panel, 'div', undefined, 'review-guide')
+  const help = el(panel, 'details', undefined, 'reading-guide')
+  el(help, 'summary', 'How to read priorities')
+  const guide = el(help, 'div', undefined, 'review-guide')
   const show = pager(panel, report, threshold, open)
   el(
-    panel,
+    help,
     'small',
     'Based on ' +
       String(report.commits.length) +
@@ -319,7 +321,7 @@ export function reviewQueue(
       String(threshold) +
       ' or more.'
     el(prompt, 'b', reduced ? outcome : start)
-    prompt.append(' Select a group to filter. Select it again to clear.')
+    prompt.append(' Select a group to filter.')
     explainBars(guide, reduced, threshold)
     filters(groups, reduced ? reductions : findings, (group) => {
       show(group?.items ?? rows, group?.name ?? name)

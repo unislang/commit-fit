@@ -40,6 +40,7 @@ test('snapshot age, scope and activity remain legible with sparse history', () =
     expect(el.textContent).toContain(text)
     expect(el.querySelector('time')?.dateTime).toBe(activity.latestAt)
     expect(el.querySelector('time')?.textContent).toBe(date + ' UTC')
+    expect(el.lastElementChild?.hasAttribute('hidden')).toBe(false)
     expect(el.textContent).toContain('Limited scan')
     expect(el.textContent).toContain('1 date excluded')
   }
@@ -48,6 +49,7 @@ test('snapshot age, scope and activity remain legible with sparse history', () =
     activity: summarizeActivity([{ date: '2025-04-01' }], report.generated),
   })
   expect(el.textContent).toContain('1 commit in the last 30 days')
+  expect(el.lastElementChild?.hasAttribute('hidden')).toBe(true)
   const c = analyze({
     id: 'x',
     name: 'Dev',

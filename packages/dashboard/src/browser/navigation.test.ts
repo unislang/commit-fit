@@ -9,6 +9,10 @@ test('builds section jumps from the active page and focuses the selected destina
   document.body.replaceChildren(header, main)
   main.innerHTML =
     '<h2>Visible</h2><section hidden><h2>Hidden</h2></section><div class="diagnostics"><details><summary><b>Check</b></summary></details></div>'
+  const suppressed = document.createElement('h2')
+  suppressed.textContent = 'Hidden by empty state'
+  suppressed.checkVisibility = () => false
+  main.append(suppressed)
   pageNavigation(header, main)
   const panel = header.querySelector('div')
   if (!panel) throw Error()

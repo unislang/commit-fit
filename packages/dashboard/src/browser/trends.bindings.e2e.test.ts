@@ -199,6 +199,7 @@ test('complexity preserves UTC balances through zoom, reveals reversals and keep
     ['2025-01-03', '1', '0', '—', '—', '—', '—', '—', '—'],
   ])
   await expect(button('Open matching commits (0)')).toBeDisabled()
+  await page.locator('.report-scope').click()
   await page.locator('#filters input').fill('no results here')
   await expect(slider).toBeHidden()
   await expect(root.locator('.time-context')).toBeHidden()
@@ -232,6 +233,7 @@ test('defect rates weight reviews, deduplicate findings and follow author select
     '50%',
     '1 / 1',
   ])
+  await page.locator('.report-scope').click()
   await page.selectOption('#author', 'A')
   await period.selectOption('2025-01')
   await expect(root.locator('.time-readout strong')).toHaveText('100%')

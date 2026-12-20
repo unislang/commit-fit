@@ -54,7 +54,10 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
   const files = el(modes, 'button', 'File map')
   const data = el(modes, 'button', 'Data table')
   let active = trend
-  const note = el(panel, 'small')
+  const snapshot = el(panel, 'div', undefined, 'time-snapshot')
+  const help = el(panel, 'details', undefined, 'reading-guide')
+  el(help, 'summary', 'How to read this view')
+  const note = el(help, 'small')
   const frame = el(panel, 'div', undefined, 'time-frame')
   const chartArea = el(frame, 'div', undefined, 'time-chart')
   const plot = el(chartArea, 'div', undefined, 'quality-plot')
@@ -87,8 +90,9 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
   const insight = el(panel, 'div', undefined, 'row time-insight')
   const tip = el(insight, 'small', undefined, 'time-tip')
   const offset = el(insight, 'button', undefined, 'link')
+  panel.append(help)
   el(
-    panel,
+    help,
     'small',
     'Only active periods are shown. Dates use UTC commit time and exclude merges. Means require consecutive measured periods. Rates are weighted by eligible commits.',
     'time-method',
@@ -167,6 +171,23 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
       'small',
       point.date + ' · ' + (cc ? 'Closing balance' : 'Affected share'),
     )
+    const change = difference(point.close, prior, cc)
+    snapshot.replaceChildren()
+    el(
+      snapshot,
+      'b',
+      point.date +
+        ' · ' +
+        (cc ? 'Balance ' : 'Affected ') +
+        (point.close === null ? 'unmeasured' : fmt(point.close)),
+    )
+    el(
+      snapshot,
+      'span',
+      change === '—'
+        ? 'No prior comparison'
+        : change + ' vs prior ' + scale.value.toLowerCase(),
+    )
     el(numbers, 'strong', fmt(point.close))
     const list = el(numbers, 'dl')
     /**
@@ -178,10 +199,7 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
       el(list, 'dt', label)
       el(list, 'dd', value)
     }
-    stat(
-      'vs prior ' + scale.value.toLowerCase(),
-      difference(point.close, prior, cc),
-    )
+    stat('vs prior ' + scale.value.toLowerCase(), change)
     stat(rolling.value + '-period mean', fmt(point.average))
     stat('Measured', number(point.eligible) + ' / ' + number(point.rows.length))
     if (cc && point.eligible) {
@@ -257,7 +275,7 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
     index = at
     const point = series[index]
     numbers.replaceChildren()
-    context.hidden = !point
+    snapshot.hidden = help.hidden = context.hidden = !point
     controls.hidden = frame.hidden = !point
     if (!point) return
     track.show(index, point)
@@ -430,6 +448,9 @@ export function timeExplorer(root: HTMLElement, open: OpenCommits) {
       active = button
       draw(period.value, true)
       if (active === trend) chart?.resize()
+      // Keep the chosen mode and its chart together below the sticky header.
+      if (row.getBoundingClientRect().top > window.innerHeight / 2)
+        row.scrollIntoView({ block: 'start' })
     }
   measure.onchange = rolling.onchange = () => {
     draw(period.value)
