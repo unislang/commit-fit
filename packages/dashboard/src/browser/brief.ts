@@ -261,10 +261,11 @@ export function brief(root: HTMLElement, report: Report, select: Select) {
           )
           screenings(content, results.comparison.diagnostics, select)
         }
-        add(content, 'div').id = 'exploreRole'
         const grid = add(content, 'div', '', 'plots')
-        for (const key of new Set(view.panels))
-          panel(grid, key, results, select)
+        const panels = [...new Set(view.panels)]
+        for (const key of panels.slice(0, 2)) panel(grid, key, results, select)
+        add(grid, 'div').id = 'exploreRole'
+        for (const key of panels.slice(2)) panel(grid, key, results, select)
         const footer = add(content, 'div', '', 'row report-footer')
         const notes = add(footer, 'details')
         add(notes, 'summary', 'About this report')
@@ -303,7 +304,7 @@ export function projects(
     'p',
     'Snapshot at ' +
       report.head.slice(0, 9) +
-      ' · Nearest manifest roots and detected tools. Historical filters apply on other pages.',
+      ' · Projects use their nearest manifest.',
   )
   const notice = add(root, 'div', '', 'empty-state')
   notice.hidden = true

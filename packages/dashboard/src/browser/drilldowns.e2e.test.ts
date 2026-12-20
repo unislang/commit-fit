@@ -77,6 +77,7 @@ test('keeps map classifications stable across widths and offers a volume view', 
     'aria-label',
     String(name),
   )
+  await map.getByRole('button', { name: /Map settings/ }).click()
   await scale.selectOption('Volume')
   await expect(map.locator('.map-legend')).toBeHidden()
   await expect(map.locator('.map-note')).toContainText('Darker cells')

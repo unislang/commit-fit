@@ -13,7 +13,7 @@ Choose the guide that answers the current question.
 | Compare author practices and outcomes | [Contributors](contributors.md) |
 | Trace dependents and test evidence | [Change impact](change-impact.md) |
 | Understand a finding | [Review priorities](review-priorities.md) · [Changes](changes.md) · [Health](repository-health.md) |
-| Explain a trend | [Dashboard](dashboard.md) · [Evidence](evidence.md) · [Change outcomes](change-outcomes.md) |
+| Explain a trend | [Dashboard](dashboard.md) · [UX audit](dashboard-audit.md) · [Evidence](evidence.md) · [Change outcomes](change-outcomes.md) |
 | Scan multiple repositories | [Portfolios](portfolios.md) · [GitHub transport](github-and-local-review.md) |
 | Change an agent | [Replay](replay.md) · [Workflow composition](composition.md) |
 | Contribute | [Agent guide](../llm.txt) · [Development](development.md) · [Quality gates](quality-gates.md) · [Engineering review](engineering-review.md) |

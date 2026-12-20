@@ -90,9 +90,10 @@ export function routing(
    */
   function routeControls(page: keyof typeof names) {
     const reporting = page === 'reports'
-    reportScope.hidden = !reporting
+    const folded = reporting || page === 'trends'
+    reportScope.hidden = !folded
     reportScope.setAttribute('aria-expanded', 'false')
-    historyBar.hidden = reporting || page === 'projects' || page === 'health'
+    historyBar.hidden = folded || page === 'projects' || page === 'health'
     requiredElement('.persona').hidden = !reporting && page !== 'overview'
     if (reporting)
       persona.selectedIndex = Math.max(
@@ -116,6 +117,7 @@ export function routing(
       if (id === page) link.setAttribute('aria-current', 'page')
     }
     requiredElement('#recency').hidden = page !== 'overview'
+    requiredElement('#metrics').hidden = page !== 'overview'
     requiredElement('#viewLog').hidden = changes
     routeControls(page)
     const name = location.hash === flaggedLog ? 'Flagged commits' : names[page]

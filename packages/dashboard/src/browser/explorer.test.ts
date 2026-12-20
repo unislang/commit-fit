@@ -82,6 +82,14 @@ test('explores many groups, time windows, empty measures, pins and drills with n
       new KeyboardEvent('keydown', { key, bubbles: true }),
     )
   }
+  const settings = button('Commits by folder')
+  settings.click()
+  expect(settings.getAttribute('aria-expanded')).toBe('true')
+  expect(
+    root.querySelector('#map-controls')?.classList.contains('expanded'),
+  ).toBe(true)
+  settings.click()
+  expect(settings.getAttribute('aria-expanded')).toBe('false')
   const start = root.querySelector('tbody button')
   if (!(start instanceof HTMLButtonElement)) throw Error()
   start.focus()

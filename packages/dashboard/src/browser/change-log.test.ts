@@ -150,6 +150,19 @@ test('moves in both directions through 10,003 commits with two live pages at mos
   expect(log.previousElementSibling).toBeNull()
   expect(log.childElementCount).toBe(0)
   expect(more.onclick).toBeNull()
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  try {
+    const mobile = changeLog(log, more, [], String)
+    mobile(rows, false)
+    expect(ids()).toHaveLength(10)
+    more.click()
+    more.click()
+    expect(ids()).toHaveLength(20)
+    expect(ids()[0]).toBe(9992)
+    mobile.dispose()
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })
 test('renders shallow boundaries as unavailable rather than zero changed lines', () => {
   const log = document.createElement('div')

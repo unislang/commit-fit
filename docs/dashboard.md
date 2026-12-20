@@ -2,9 +2,11 @@
 
 [All guides](README.md) · [Overview](#follow-a-count) · [Activity map](#read-the-activity-map) · [Prioritize review work](#prioritize-review-work) · [Walk through time](#walk-through-time) · [Repository health](#repository-health) · [Read the commit size charts](#read-the-commit-size-charts)
 
-On phones, open **More filters** to choose an author, period or Git tag. Active filters stay visible as removable chips when you collapse the controls. In **Role reports**, open **Filters** to reach those controls directly. Use **On this page** to jump to [Contributors](contributors.md) or any other visible section.
+On phones, open **More filters** to choose an author, period or Git tag. Active filters stay visible as removable chips when you collapse the controls. In **Role reports** and **Time explorer**, open **Filters** to reach those controls directly. Use **On this page** to jump to [Contributors](contributors.md) or any other visible section.
 
 Change maps fit the panel width by default. Select **Enlarge** to inspect labels, then swipe inside the map or focus it and press the arrow keys. Select **Fit width** to see the connections together.
+
+[Dashboard audit](dashboard-audit.md) covers layout decisions and test cases.
 
 ## Follow a count
 
@@ -19,7 +21,11 @@ The flagged log retains author, project, period and high-priority filters. Remov
 
 The timeline follows the chart slider and pages. It compares lines added in two adjacent, equal UTC periods ending on the last visible date. Each covers up to 30 days. The table lists the entire chart page. The overview cards count the whole selection.
 
+The change log opens with 10 commits on screens up to 720 pixels wide and 50 on larger screens. It keeps at most two adjacent pages mounted. Type a page number to jump in long histories. Rotating the screen keeps open details in place.
+
 ## Read the activity map
+
+On narrow panels, select the button beside **Activity map** (for example, **Commits by folder**) to change grouping, measure or color. Open **How to read the map** for keyboard controls and comparison details.
 
 **Normal range** compares a cell to the same group's median over its previous three to six active months in this selection. Select a cell for its count, median and sample size. Paging keeps the same comparison.
 

@@ -90,7 +90,17 @@ export function explorer(
   panel.className = 'explorer'
   const heading = el(panel, 'div', undefined, 'row')
   el(heading, 'h2', 'Activity map')
+  const settings = el(heading, 'button', 'Map settings', 'map-settings')
+  settings.setAttribute('aria-expanded', 'false')
+  settings.setAttribute('aria-controls', 'map-controls')
   const controls = el(heading, 'div', undefined, 'map-controls')
+  controls.id = 'map-controls'
+  settings.onclick = () => {
+    settings.setAttribute(
+      'aria-expanded',
+      String(controls.classList.toggle('expanded')),
+    )
+  }
   const group = choice(controls, 'Group by', groups)
   const metric = choice(controls, 'Measure', measures)
   const coloring = choice(controls, 'Color by', ['Normal range', 'Volume'])
@@ -98,7 +108,7 @@ export function explorer(
   const intro = el(
     panel,
     'small',
-    'Choose a row or month cell to inspect its commits. Use arrow keys to move and Enter to select. Groups can overlap.',
+    'Choose a row or month. Use arrow keys to move and Enter to select.',
     'map-intro',
   )
   intro.id = 'map-intro'
@@ -140,7 +150,10 @@ export function explorer(
   const pin = el(actions, 'button', 'Pin to compare')
   const zoom = el(actions, 'button', 'Break down')
   const go = el(actions, 'button', 'Open commits')
-  const explain = el(panel, 'small', undefined, 'map-note')
+  const help = el(panel, 'details', undefined, 'reading-guide')
+  el(help, 'summary', 'How to read the map')
+  const explain = el(help, 'small', undefined, 'map-note')
+  help.append(intro)
   const labels = associations(report)
   let rows: Commit[] = []
   let preset = standard
@@ -282,8 +295,13 @@ export function explorer(
       1,
       ...buckets.flatMap((row) => row.series.map(model.value)),
     )
-    explain.hidden = !groups.length
+    help.hidden = !groups.length
     legend.hidden = !groups.length || coloring.selectedIndex !== 0
+    settings.textContent = metric.value + ' by ' + group.value.toLowerCase()
+    settings.setAttribute(
+      'aria-label',
+      'Map settings · ' + settings.textContent,
+    )
     explain.textContent = !legend.hidden
       ? 'Normal range is 50–150% of each row’s median over 3–6 prior active months. Dashes mean no matches. Partial months can look low. Activity alone does not establish quality.'
       : 'Darker cells mean more ' +

@@ -307,6 +307,9 @@ article {
   border-radius: 9px;
   box-shadow: 0 2px 4px #12304105;
 }
+#metrics {
+  margin-bottom: 12px;
+}
 #metrics article {
   position: relative;
   padding: 15px 20px;
@@ -683,6 +686,40 @@ details[open] {
   }
 }
 @media (max-width: 540px) {
+  #changes > article > .window-controls {
+    gap: 6px;
+  }
+  #changes > article > .window-controls label {
+    gap: 6px;
+  }
+  #changes > article > .window-controls input[type='number'] {
+    width: 4.5rem;
+    min-height: 44px;
+  }
+  #changes
+    > article
+    > .window-controls
+    > button:is(:first-of-type, :last-of-type) {
+    display: none;
+  }
+  #history:has(#chips:empty):has(
+      ~ #changes:not([hidden]) > article > .window-controls:not([hidden])
+    )
+    .context {
+    display: none;
+  }
+  #changes {
+    margin-top: 12px;
+  }
+  #changes > article > .window-controls > button {
+    min-height: 44px;
+    padding-inline: 7px;
+    flex: 1 1 44%;
+    min-width: max-content;
+  }
+  #changes article:has(> .window-controls:not([hidden])) > .row small {
+    display: none;
+  }
   #filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1022,6 +1059,12 @@ details[open] {
   margin: 14px 0 10px;
   align-items: center;
 }
+/* The persistent section menu replaces the inline links in supporting browsers. */
+@supports selector(:popover-open) {
+  #jump {
+    display: none;
+  }
+}
 #jump .link {
   background: none;
   text-decoration: none;
@@ -1029,6 +1072,26 @@ details[open] {
 #overview [tabindex='-1'],
 .brief {
   scroll-margin-top: 14px;
+}
+#exploreRole {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.map-settings {
+  display: none;
+}
+.reading-guide {
+  border: 0;
+  margin-block: 8px;
+}
+.reading-guide > summary {
+  padding: 6px 0;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+  min-height: 42px;
+  width: fit-content;
 }
 .explorer {
   container: explorer / inline-size;
@@ -1597,6 +1660,30 @@ details[open] {
 .time-explorer {
   container: timeline / inline-size;
 }
+.time-tools button:disabled {
+  display: none;
+}
+.time-snapshot {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+  background: var(--action-soft);
+  border-left: 4px solid var(--action);
+  padding: 10px 12px;
+  margin: 10px 0;
+  font-variant-numeric: tabular-nums;
+}
+.time-snapshot span {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+/* A wide split view already shows the same values beside the plot. */
+@container timeline (min-width: 940px) {
+  .time-snapshot {
+    display: none;
+  }
+}
 .time-tools,
 .time-controls {
   display: flex;
@@ -1895,7 +1982,6 @@ details[open] {
 }
 .time-controls button:first-child,
 .action-button,
-#viewLog,
 #more:enabled,
 #projects .brief > button:enabled,
 .profile-tools button:enabled,
@@ -1906,15 +1992,16 @@ button.report-scope[aria-expanded='false'],
   border-color: var(--action);
 }
 #viewLog {
+  color: var(--accent);
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 7px;
   min-height: 42px;
-  padding: 6px 12px;
-  text-decoration: none;
+  padding: 6px 0;
+  text-underline-offset: 3px;
 }
-#viewLog:hover,
 #more:enabled:hover,
 #projects .brief > button:enabled:hover,
 .profile-tools button:enabled:hover,
@@ -2152,6 +2239,24 @@ button.report-scope[aria-expanded='false']:hover,
   }
   .map-actions button:last-child {
     flex-basis: 130px;
+  }
+}
+@container explorer (max-width:650px) {
+  .map-settings {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .map-settings::after {
+    content: '▾';
+    margin-left: 6px;
+  }
+  .map-settings[aria-expanded='true']::after {
+    content: '▴';
+  }
+  .map-controls:not(.expanded) {
+    display: none;
   }
 }
 @container explorer (max-width:500px) {
@@ -3354,11 +3459,9 @@ button.report-scope[aria-expanded='false']:hover,
   }
   .report-scope {
     grid-column: 1/-1;
-    min-height: 36px;
-    background: transparent;
-    border: none;
-    padding: 0;
-    text-align: left;
+    min-height: 44px;
+    padding: 6px 12px;
+    text-align: center;
   }
   .outcome-lead {
     padding: 15px 0;
@@ -3834,10 +3937,10 @@ button.report-scope[aria-expanded='false']:hover,
   margin: 5px 0 12px;
 }
 #selection-empty:not([hidden]) ~ :is(#trends, #reports, #changes) > *,
-#selection-empty:not([hidden]) ~ #overview > :not(#metrics) {
+#selection-empty:not([hidden]) ~ #overview > * {
   display: none;
 }
-#selection-empty:not([hidden]) ~ #overview #metrics article {
+#metrics:has(~ #selection-empty:not([hidden])) article {
   border-top-color: var(--line);
 }
 .map-footer.empty-state {

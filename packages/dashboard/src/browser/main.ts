@@ -132,7 +132,7 @@ function render(data: Report) {
   })
 
   const { roles, persona, reportScope, route } = routing(data, (page) => {
-    showRoleFilters(page === 'reports')
+    showRoleFilters(page === 'reports' || page === 'trends')
     syncReviewScope()
     const changes = page === 'changes'
     if (!changes) clearFocus()

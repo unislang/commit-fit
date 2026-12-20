@@ -245,6 +245,7 @@ test('follows a date and a directory through the time explorer, table and commit
   await button('Trend').click()
   await button('Explore days').click()
   assert.match(await period.inputValue(), /^2025-12-\d\d$/)
+  await page.locator('.report-scope').click()
   await page.selectOption('#author', 'sam@example.org')
   await page
     .getByRole('combobox', { name: 'Measure', exact: true })

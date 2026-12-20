@@ -303,7 +303,7 @@ export function showHealth(
     'p',
     'Repository snapshot · ' +
       report.head.slice(0, 9) +
-      ' · Includes the full scan regardless of history filters. Expand a check to inspect its rule and evidence.',
+      ' · Full scan, independent of history filters.',
   )
   if (report.healthChange) {
     const change = report.healthChange
