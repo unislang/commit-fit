@@ -6,13 +6,14 @@ Define the data exchanged by analysis, replay, CLI reports and browser views.
 
 ## Structure
 
-- [Package manifest](package.json) defines dependencies and build targets.
-- [src/](src/README.md) Centralize configuration, report shapes, grouping and search semantics.
+[Contracts](src/README.md) · [public exports](src/index.ts) · [package metadata](package.json).
 
 ## Expectations
 
-Keep this layer independent of repository, network and browser effects. Validate boundary data with Zod. Preserve read compatibility for existing report versions or define an explicit migration.
+Keep this package free of I/O and workspace dependencies. Check both producers and readers before changing a Zod schema. Provide defaults or a migration for old reports.
 
 ## Example
 
-Use `settingsSchema.parse({})` to obtain defaults and `reportSchema.parse(value)` before consuming untrusted report JSON.
+Add an optional measurement, parse a legacy report without it, then verify zero survives a round trip.
+
+**Check from root** · `pnpm exec vitest run packages/domain`

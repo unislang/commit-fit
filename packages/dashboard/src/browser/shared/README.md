@@ -6,12 +6,14 @@ Define reusable presentation state independent of browser controls.
 
 ## Structure
 
-`commit-window.ts` calculates half-open intervals, insertion direction and page eviction.
+[commit-window.ts](commit-window.ts) computes half-open intervals, insertion direction and eviction for the [change log](../change-log.ts).
 
 ## Expectations
 
-Never mutate the previous state. Retain at most one adjacent page and reject invalid navigation.
+Keep the transition pure. Preserve at most one adjacent page. Reject invalid navigation and avoid importing application code.
 
 ## Example
 
-A request for offset 50 after viewing the first 50 commits retains rows 0 through 99 when available.
+With a page size of 50, moving from offset 0 to 50 retains rows 0–99 when present. Test the last short page too.
+
+**Check from root** · `pnpm exec vitest run packages/dashboard/src/browser/shared`

@@ -6,12 +6,14 @@ Expose a scoped read and write interface for the active replay session.
 
 ## Structure
 
-- [trial-files.ts](trial-files.ts) Limit agent file access to the in-memory trial snapshot.
+[trial-files.ts](trial-files.ts) exposes operations to the [implementation agent](../agents/README.md). Check [path restrictions](trial-files.test.ts) first.
 
 ## Expectations
 
-Use only the supplied in-memory snapshots. Reject changes outside the editable list and never expose the host filesystem or unrestricted shell.
+Read only from the trial snapshot. Restrict writes to editable paths. Keep host files, shell access and the reference outside the tool boundary.
 
 ## Example
 
-`trialFiles(files, ["src/parser.ts"])` allows changes to `src/parser.ts` while keeping other supplied context read-only.
+Give the agent a writable module and a read-only fixture. Verify an attempted fixture edit leaves both original values intact.
+
+**Check from root** · `pnpm exec vitest run packages/replay/src/mastra/tools/trial-files.test.ts`

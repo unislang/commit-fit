@@ -6,17 +6,14 @@ Reconstruct local PR snapshots, execute paired trials, enforce acceptance and su
 
 ## Structure
 
-- [mastra/](mastra/README.md) Manage the Mastra runtime, agents, trial tools, evaluators and workflow composition.
-- [acceptance.ts](acceptance.ts) Run a reviewed acceptance command against an isolated trial snapshot.
-- [evaluate.ts](evaluate.ts) Compare the cost and complexity of accepted task implementations.
-- [index.ts](index.ts) Expose the PR replay runner and its public contracts.
-- [manifest.ts](manifest.ts) Validate task manifests and reconstruct allowed Git snapshots for PR replay.
-- [replay.ts](replay.ts) Run paired guidance experiments and publish comparable trial measurements.
+[manifest](manifest.ts) prepares Git snapshots. [replay](replay.ts) orders trials. [Mastra](mastra/README.md) runs each variant. [acceptance](acceptance.ts) and [evaluation](evaluate.ts) verify results.
 
 ## Expectations
 
-Pin revisions, separate reference data from the agent and restrict edits to allowed paths. The Docker runner validates paths again before writing. Preserve the original Git checkout.
+Validate every task before inference. Alternate which variant runs first. Revalidate editable paths before writing and release the runtime in `finally`.
 
 ## Example
 
-`compare(baseline, candidate)` computes a saving only for accepted pairs with compatible measurements. `summarize(pairs)` calculates medians and sample counts.
+Add a disallowed check to a later task. Assert zero model calls on earlier tasks. Test failures as well as successful pairs.
+
+**Check from root** · `pnpm exec vitest run packages/replay/src/replay.test.ts packages/replay/src/evaluate.test.ts`

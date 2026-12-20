@@ -6,16 +6,14 @@ Manage the Mastra runtime, agents, trial tools, evaluators and workflow composit
 
 ## Structure
 
-- [agents/](agents/README.md) Use a Mastra harness session to implement the task on a trial-local file map.
-- [scorers/](scorers/README.md) Measure acceptance and reference agreement as separate Mastra evaluation scores.
-- [tools/](tools/README.md) Expose a scoped read and write interface for the active replay session.
-- [workflows/](workflows/README.md) Organize replay processes by task and keep workflow-specific steps with their composition.
-- [index.ts](index.ts) Own the runtime lifecycle for one replay task.
+[index.ts](index.ts) registers [workflows](workflows/README.md). The [agent](agents/README.md) calls [file tools](tools/README.md). [Scorers](scorers/README.md) assess results.
 
 ## Expectations
 
-Each task owns its runtime. Each variant starts with fresh files. Shut down after completion and release partial resources on initialization failure.
+Create one runtime per task and a fresh trial for each variant. Release resources on both initialization and run failures.
 
 ## Example
 
-Create a runtime with `await createReplayRuntime(context)`, await `runtime.run("baseline")`, then await `runtime.shutdown()` in a `finally` block.
+Call `runtime.run("baseline")` and `runtime.run("candidate")` independently, then `await runtime.shutdown()` in `finally`.
+
+**Check from root** · `pnpm exec vitest run packages/replay/src/mastra/index.test.ts`

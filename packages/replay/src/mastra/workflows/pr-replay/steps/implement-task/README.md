@@ -6,15 +6,14 @@ Run a single agent session with the selected guidance and collect its edits and 
 
 ## Structure
 
-- [index.ts](index.ts) Export the agent implementation factory and its contracts.
-- [inputs.schema.ts](inputs.schema.ts) Validate inputs for agent implementation.
-- [outputs.schema.ts](outputs.schema.ts) Validate outputs from agent implementation.
-- [step.ts](step.ts) Define the Mastra step to implement one task under the selected instructions.
+[Input](inputs.schema.ts) → [step](step.ts) → [output](outputs.schema.ts) · [barrel](index.ts) · [page](../../workflow.ts)
 
 ## Expectations
 
-The input chooses a variant. Supply the task, base files, guidance and budget through the factory. Clone the file map before allowing edits.
+Clone the base for every run. Supply only the selected guidance, editable files, context and step budget. Derive `changed` from the actual edit set.
 
 ## Example
 
-`{ "variant": "candidate" }` runs the candidate guidance on a fresh copy of the base.
+Write the original text back and confirm the result has no edits. A deletion uses `content: null`.
+
+**Check from root** · `pnpm exec vitest run steps/implement-task`

@@ -1,11 +1,11 @@
 /** @file Enforce documentation coverage across authored TypeScript and its domain folders. */
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, extname } from 'node:path'
 import ts from 'typescript'
 import { expect, test } from 'vitest'
 
-const domains = new Set(['docs', 'examples'])
+const domains = new Set<string>()
 /**
  * Collect maintained TypeScript files and the domain directories that own them.
  * @param root - Workspace subtree to inventory.
@@ -26,7 +26,9 @@ function collect(root: string): string[] {
   })
 }
 const files = [
-  ...['apps', 'packages', 'scripts'].flatMap(collect),
+  ...['.github', 'apps', 'docs', 'examples', 'packages', 'scripts'].flatMap(
+    collect,
+  ),
   ...readdirSync('.').filter((name) => name.endsWith('.ts')),
 ]
 type Implementation =
@@ -190,6 +192,8 @@ test('domain guides explain purpose, structure, expectations and usage', () => {
   for (const dir of domains) {
     const path = join(dir, 'README.md')
     const body = existsSync(path) ? readFileSync(path, 'utf8') : ''
+    if (!body.includes('**Check from root** · `pnpm '))
+      gaps.push(path + ' check')
     for (const heading of ['Purpose', 'Structure', 'Expectations', 'Example']) {
       if (!new RegExp('^## ' + heading + '\\s+[^#\\s]', 'm').test(body))
         gaps.push(path + ' ' + heading)
@@ -208,4 +212,36 @@ test('covers exported interfaces and accessors in addition to named functions', 
     'sample.ts interface Sample',
     'sample.ts#3 description',
   ])
+})
+test('the agent guide, folder routes and reference links resolve locally', () => {
+  const documents = new Set([
+    'README.md',
+    'llm.txt',
+    ...Array.from(domains, (dir) => join(dir, 'README.md')),
+    ...readdirSync('docs')
+      .filter((name) => name.endsWith('.md'))
+      .map((name) => join('docs', name)),
+  ])
+  const broken: string[] = []
+  for (const file of documents) {
+    const body = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, '')
+    for (const [, url] of body.matchAll(/\]\(([^)\s]+)\)/g)) {
+      if (!url || /^\w+:/.test(url)) continue
+      const [name, anchor] = url.split('#')
+      const target = name ? join(dirname(file), name) : file
+      if (!existsSync(target)) broken.push(file + ' → ' + url)
+      else if (anchor && extname(target) === '.md') {
+        const headings = Array.from(
+          readFileSync(target, 'utf8').matchAll(/^#+ (.+)$/gm),
+          (m) =>
+            String(m[1])
+              .toLowerCase()
+              .replace(/[^\w -]/g, '')
+              .replaceAll(' ', '-'),
+        )
+        if (!headings.includes(anchor)) broken.push(file + ' → ' + url)
+      }
+    }
+  }
+  expect(broken).toEqual([])
 })

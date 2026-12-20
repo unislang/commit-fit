@@ -6,12 +6,14 @@ Present analytical results without changing the underlying measurements.
 
 ## Structure
 
-`screenings.ts` displays a bounded list of actionable diagnostics with links to the relevant commits.
+[screenings.ts](screenings.ts) renders diagnostic rows. [Reporting](../../../../reporting/src/diagnostics.ts) supplies the measurements and verification criteria.
 
 ## Expectations
 
-Use the supplied confidence level and verification criterion. A review signal is a reason to inspect the evidence.
+Preserve confidence, record limits and links to supporting commits. Change detection logic upstream.
 
 ## Example
 
-Expand **Review signals** in a role comparison and choose **Inspect changes** to view supporting revisions.
+Expand **Review signals** and follow **Inspect changes**. Verify the rendered list contains the same commit IDs as the finding.
+
+**Check from root** · `pnpm exec vitest run packages/dashboard/src/browser/features`
