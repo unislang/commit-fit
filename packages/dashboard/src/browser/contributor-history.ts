@@ -1,6 +1,7 @@
 /** @file Display contribution history, finding patterns and evidence for linked follow-ups. */
 
 import type { Profile } from '@commit-fit/domain'
+import { evidenceBrowser } from './evidence-browser.js'
 import { paginate } from './pagination.js'
 import { el } from './element.js'
 
@@ -33,7 +34,7 @@ function findings(root: HTMLElement, p: Profile) {
   }
   const controls = el(root, 'div')
   const body = table(root, 'Review findings', ['Rule', 'Commits'])
-  paginate(controls, sorted, 'rules', { size: 20 }, (rows) => {
+  paginate(controls, sorted, 'rules', { size: 5 }, (rows) => {
     body.replaceChildren()
     for (const [rule, count] of rows) {
       const row = body.insertRow()
@@ -57,37 +58,51 @@ function followups(root: HTMLElement, p: Profile, open: Select) {
     el(root, 'p', 'No linked fixes or reverts in this scan.', 'profile-empty')
     return
   }
-  const controls = el(root, 'div')
-  const body = table(root, 'Linked changes', [
-    'Date',
-    'Type',
-    'Original',
-    'Follow-up',
-  ])
-  paginate(controls, p.signals, 'linked changes', { size: 20 }, (rows) => {
-    body.replaceChildren()
-    for (const link of rows) {
-      const row = body.insertRow()
-      const date = link.date.slice(0, 10)
-      el(row.insertCell(), 'time', date).dateTime = date
-      el(row.insertCell(), 'span', link.kind, 'tag')
-      for (const [role, id] of [
-        ['original', link.id],
-        ['follow-up', link.source],
-      ] as const) {
-        const control = el(
-          row.insertCell(),
-          'button',
-          id.slice(0, 10),
-          'link mono',
-        )
-        control.setAttribute('aria-label', 'Open ' + role + ' commit ' + id)
-        control.onclick = () => {
-          open(id)
+  el(root, 'h3', 'Linked changes')
+  evidenceBrowser(
+    root,
+    p.signals,
+    {
+      unit: 'linked changes',
+      positive: 'Fixes',
+      negative: 'Reverts',
+      /**
+       * Identify observations in the first outcome group.
+       * @param item - Individual evidence record.
+       * @returns Whether the first outcome applies.
+       */
+      match: (item) => item.kind === 'fix',
+    },
+    (target, rows) => {
+      const body = table(target, 'Linked changes', [
+        'Date',
+        'Type',
+        'Original',
+        'Follow-up',
+      ])
+      for (const link of rows) {
+        const row = body.insertRow()
+        const date = link.date.slice(0, 10)
+        el(row.insertCell(), 'time', date).dateTime = date
+        el(row.insertCell(), 'span', link.kind, 'tag')
+        for (const [role, id] of [
+          ['original', link.id],
+          ['follow-up', link.source],
+        ] as const) {
+          const control = el(
+            row.insertCell(),
+            'button',
+            id.slice(0, 10),
+            'link mono',
+          )
+          control.setAttribute('aria-label', 'Open ' + role + ' commit ' + id)
+          control.onclick = () => {
+            open(id)
+          }
         }
       }
-    }
-  })
+    },
+  )
 }
 /**
  * Build expandable profiles for contributors in the visible selection.

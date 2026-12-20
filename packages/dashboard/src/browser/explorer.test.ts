@@ -97,7 +97,13 @@ test('explores many groups, time windows, empty measures, pins and drills with n
   ])
     press(key)
   expect(root.contains(document.activeElement)).toBe(true)
-  start.click()
+  const coloring = root.querySelectorAll('select')[2]
+  if (!coloring) throw Error()
+  const firstCell = root.querySelector('td button')
+  expect(firstCell?.getAttribute('aria-label')).toContain('Limited history')
+  coloring.selectedIndex = 1
+  coloring.dispatchEvent(new Event('change'))
+  expect(root.querySelector('td button')?.hasAttribute('data-mark')).toBe(false)
   button('Pin to compare').click()
   root.querySelector<HTMLButtonElement>('td button')?.click()
   expect(root.querySelector('.inspector')?.textContent).toContain('Change from')
@@ -145,6 +151,14 @@ test('explores many groups, time windows, empty measures, pins and drills with n
   search.value = 'dir8'
   search.dispatchEvent(new Event('input'))
   expect(root.querySelector('.inspector')?.textContent).toContain('dir8')
+  render(
+    root,
+    rows.map((c) => ({ ...c, name: 'X'.repeat(480) })),
+    { title: 'Long names', group: 'Author', metric: 'Commits' },
+  )
+  expect(root.querySelector('.map-full code')?.textContent).toContain(
+    'X'.repeat(480),
+  )
   render(root, [], { title: 'QA', group: 'Finding', metric: 'Commits' })
   expect(button('Open commits').disabled).toBe(true)
   vi.unstubAllGlobals()

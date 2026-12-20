@@ -61,7 +61,14 @@ test('diagrams quote hostile input, page large commits and handle failed or stal
   await vi.waitFor(() => {
     expect(root.textContent).toContain('Files 1–4')
   })
-  const [prev, next, code] = root.querySelectorAll('button')
+  const [prev, next, code, zoom] = root.querySelectorAll('button')
+  expect(zoom?.hidden).toBe(false)
+  zoom?.click()
+  expect(root.querySelector('.enlarged')).toBeInstanceOf(HTMLImageElement)
+  expect(zoom?.textContent).toBe('Fit width')
+  zoom?.click()
+  expect(root.querySelector('.enlarged')).toBeNull()
+  expect(zoom?.textContent).toBe('Enlarge')
   code?.click()
   expect(root.querySelector('pre')?.hidden).toBe(false)
   next?.click()
@@ -74,6 +81,7 @@ test('diagrams quote hostile input, page large commits and handle failed or stal
   await vi.waitFor(() => {
     expect(root.textContent).toContain('unavailable')
   })
+  expect(zoom?.hidden).toBe(true)
   showDiagram(root, { ...c, summary: '', files: [] })
   await vi.waitFor(() => {
     expect(root.textContent).toContain('No changed paths')

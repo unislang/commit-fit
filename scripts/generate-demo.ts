@@ -261,6 +261,21 @@ const report: Report = {
   projects,
   revisions: [{ name: 'v1.0', commit: required(commits[40]).id }],
   evidence: [
+    ...commits
+      .slice(1)
+      .filter((c) => c.files.some((f) => f.role === 'source' && f.added > 0))
+      .slice(0, 36)
+      .map((c, index) => ({
+        commit: c.id,
+        source: 'Demo CI',
+        kind: 'quality' as const,
+        label: 'Mutation analysis',
+        date: c.date,
+        status: 'verified',
+        measurements: {
+          mutationScore: { before: 82, after: 82 + (((index * 3) % 7) - 3) },
+        },
+      })),
     {
       commit: target.id,
       source: 'Demo CI',
@@ -335,4 +350,8 @@ const report: Report = {
   ...compile(commits),
 }
 report.health = await evaluateHealth(report)
-writeFileSync('examples/demo.html', dashboard(report))
+// Keep the checked-in fixture stable across Windows and Unix builds.
+const html = dashboard(report)
+  .replace(/\r\n/g, '\n')
+  .replace(/[ \t]+$/gm, '')
+writeFileSync('examples/demo.html', html)

@@ -202,10 +202,13 @@ test('complexity preserves UTC balances through zoom, reveals reversals and keep
   await page.locator('#filters input').fill('no results here')
   await expect(slider).toBeHidden()
   await expect(root.locator('.time-context')).toBeHidden()
-  await expect(root.getByRole('heading', { level: 2 })).toHaveText(
-    'No dated non-merge commits in this selection',
+  const notice = page.locator('#selection-empty')
+  await expect(notice.getByRole('heading')).toHaveText(
+    'No commits match this selection',
   )
-  await page.locator('#reset').click()
+  await expect(root.locator('.time-explorer')).toBeHidden()
+  await notice.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(notice).toBeHidden()
   await expect(slider).toBeVisible()
 })
 

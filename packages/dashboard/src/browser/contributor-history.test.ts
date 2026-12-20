@@ -58,7 +58,12 @@ test('aligns counts with both sides of every follow-up and filters the right aut
   expect(root.textContent).toContain('No linked fixes')
   expect(root.textContent).toContain('1 linked change')
   expect(root.querySelector('tbody th')?.textContent).toBe('Large')
-  for (const b of root.querySelectorAll('button')) b.click()
+  expect(root.querySelectorAll('td button')).toHaveLength(0)
+  root.querySelector<HTMLButtonElement>('.evidence-open')?.click()
+  for (const b of root.querySelectorAll<HTMLButtonElement>(
+    '.profile-tools button, td button',
+  ))
+    b.click()
   expect(filter.mock.calls).toEqual([['ada'], ['pat']])
   expect(open.mock.calls).toEqual([['0123456789a'], ['abcdef01234']])
 })
@@ -95,10 +100,12 @@ test('pages contributors independently from each author’s follow-ups and rules
   if (!item) throw Error()
   item.open = true
   item.dispatchEvent(new Event('toggle'))
-  for (const pane of item.querySelectorAll('section')) {
-    expect(pane.querySelectorAll('tbody tr')).toHaveLength(20)
-    pane.querySelectorAll('button')[1]?.click()
-    expect(pane.querySelectorAll('tbody tr')).toHaveLength(5)
-  }
+  expect(item.querySelectorAll('tbody tr')).toHaveLength(5)
+  item.querySelector<HTMLButtonElement>('.evidence-open')?.click()
+  expect(item.querySelectorAll('.evidence-list tbody tr')).toHaveLength(6)
   expect(root.textContent).toContain('fix24')
+  item
+    .querySelectorAll<HTMLButtonElement>('.evidence-list .pager button')[1]
+    ?.click()
+  expect(root.textContent).toContain('fix18')
 })

@@ -22,7 +22,11 @@ export const measures = [
   'Corrective commits',
   'Lines changed',
 ]
-export type Selection = { label: string; rows: Commit[] }
+export type Selection = {
+  label: string
+  rows: Commit[]
+  context?: string | undefined
+}
 /**
  * Index evidence and replay tasks alongside standard commit dimensions.
  * @param report - Repository report containing linked records.

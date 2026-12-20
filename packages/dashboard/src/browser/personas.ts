@@ -2,6 +2,7 @@
 
 import { views } from '@commit-fit/reporting'
 import type { View } from '@commit-fit/domain'
+export const flaggedLog = '#changes/flagged'
 const choices: Record<string, [string, string, string]> = {
   Engineering: ['Engineering manager', 'Folder', 'Flagged commits'],
   Delivery: ['Project manager', 'Feature', 'Commits'],

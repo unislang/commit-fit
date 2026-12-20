@@ -35,20 +35,9 @@ const credits = notices([
   ...Object.keys(worker.metafile.inputs),
   ...Object.keys(result.metafile.inputs),
 ])
-/**
- * Escape plain license text before embedding it in the standalone report.
- * @param text - License or attribution text.
- * @returns Text safe in HTML element content.
- */
-function escapeText(text: string) {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-}
 const template = markup
-  .replace('__LICENSE_TEXT__', () => escapeText(terms))
-  .replace('__VENDOR_NOTICES__', () => escapeText(credits))
+  .replace('__LICENSE_TEXT__', () => Buffer.from(terms).toString('base64'))
+  .replace('__VENDOR_NOTICES__', () => Buffer.from(credits).toString('base64'))
   .replace('__APP_CSS__', () => styles)
   .replace('__APP_JS__', () => script)
 if (!template.includes('__REPORT_JSON__'))

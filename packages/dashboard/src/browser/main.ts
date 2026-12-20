@@ -78,6 +78,9 @@ function render(data: Report) {
     (id) => {
       find(id)
     },
+    () => {
+      browseFiles()
+    },
   )
   showActivity(requiredElement('#recency'), data)
   let drawLog: ReturnType<typeof changeLog> | undefined
@@ -86,16 +89,41 @@ function render(data: Report) {
   requiredElement('#provider').textContent =
     data.provider + ' · ' + data.generated.slice(0, 10)
 
-  const { fileScope, drill, filter, find, update, reset, clearFocus, focused } =
-    selection(data, present, () => {
-      drawReport.cancel()
-    })
+  const {
+    fileScope,
+    drill,
+    filter,
+    find,
+    update,
+    reset,
+    clearFocus,
+    focused,
+    showRoleFilters,
+    browseFiles,
+    syncReviewScope,
+  } = selection(data, present, () => {
+    drawReport.cancel()
+  })
   /**
    * Reveal a specific revision in the change log.
    * @param id - Commit ID.
    */
   const openDiff = (id: string) => {
     drill('Commit ' + id.slice(0, 9), [id])
+  }
+  const empty = requiredElement('#selection-empty')
+  const clearSelection = button('#selection-empty button')
+  const scanned = data.commits.length > 0
+  requiredElement('#empty-title').textContent = scanned
+    ? 'No commits match this selection'
+    : 'No commits in this report'
+  requiredElement('#selection-empty p').textContent = scanned
+    ? 'Remove a filter or clear the selection to see all scanned commits.'
+    : 'Scan a branch with commit history and open the new report.'
+  clearSelection.hidden = !scanned
+  clearSelection.onclick = () => {
+    reset()
+    requiredElement('#title').focus()
   }
   const map = explorer(data, drill)
   let trends: ReturnType<typeof timeExplorer> | undefined
@@ -104,6 +132,8 @@ function render(data: Report) {
   })
 
   const { roles, persona, reportScope, route } = routing(data, (page) => {
+    showRoleFilters(page === 'reports')
+    syncReviewScope()
     const changes = page === 'changes'
     if (!changes) clearFocus()
     const section = requiredElement('#' + page)
@@ -146,6 +176,10 @@ function render(data: Report) {
    * @param rows - All matches in repository order.
    */
   function present(rows: Commit[]) {
+    empty.hidden =
+      rows.length > 0 ||
+      !requiredElement('#health').hidden ||
+      !requiredElement('#projects').hidden
     const back = document.querySelector('.portfolio-back')
     if (back) back.setAttribute('href', '../../index.html' + persona.value)
     if (!requiredElement('#reports').hidden) {

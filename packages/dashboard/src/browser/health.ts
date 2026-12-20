@@ -63,7 +63,13 @@ function screening(
         if (check.status === 'unknown')
           el(body, 'p', 'This scan lacks one or more required measurements.')
       }
-      if (!rows.childElementCount) el(rows, 'p', 'No checks to show.')
+      if (!rows.childElementCount)
+        el(
+          rows,
+          'p',
+          'No checks to show. Choose All checks or scan with repository checks enabled.',
+          'empty-state',
+        )
     })
   }
   select.onchange = draw

@@ -16,6 +16,10 @@ test('generates a synthetic report with both range charts', async () => {
     'examples/demo.html',
     expect.stringContaining('Lines changed per commit'),
   )
+  expect(write).toHaveBeenCalledWith(
+    'examples/demo.html',
+    expect.not.stringMatching(/[ \t]+$|\r/m),
+  )
   expect(() => {
     required(undefined)
   }).toThrow('Invalid sample')

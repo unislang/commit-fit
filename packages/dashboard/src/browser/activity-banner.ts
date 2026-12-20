@@ -36,7 +36,11 @@ export function showActivity(container: HTMLElement, report: Report) {
   if (daysSince === null || !latestAt) {
     age.textContent = 'Last commit unknown'
   } else {
-    age.textContent = `Last commit ${duration(daysSince)} ago · ${latestAt.slice(0, 10)} UTC`
+    age.textContent = `Last commit ${duration(daysSince)} ago`
+    const date = document.createElement('time')
+    date.dateTime = latestAt
+    date.textContent = latestAt.slice(0, 10) + ' UTC'
+    age.append(' ', date)
     const period = windowDays === 1 ? 'day' : String(windowDays) + ' days'
     counts.textContent = `${String(recent)} ${recent === 1 ? 'commit' : 'commits'} in the last ${period} · ${String(previous)} in the prior ${period}`
   }
