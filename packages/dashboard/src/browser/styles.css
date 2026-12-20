@@ -444,6 +444,191 @@ th {
 .hot p b {
   display: block;
 }
+
+/* Repository-wide evidence remains independent of the filtered count cards. */
+#grade {
+  margin-bottom: 14px;
+}
+.grade-card {
+  --grade-ink: #354960;
+  --grade-tint: #eef3fa;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 10px;
+  border-inline-start: 4px solid var(--grade-ink);
+  overflow: hidden;
+}
+#grade [data-grade='Unrated'] {
+  --grade-ink: var(--muted);
+}
+#grade [data-grade='A'] {
+  --grade-ink: #00614f;
+  --grade-tint: #daf4ed;
+}
+#grade [data-grade='B'] {
+  --grade-ink: #154a9a;
+  --grade-tint: #e5f0ff;
+}
+#grade [data-grade='C'] {
+  --grade-ink: #804000;
+  --grade-tint: #fff0cd;
+}
+#grade [data-grade='D'] {
+  --grade-ink: #993200;
+  --grade-tint: #ffe8da;
+}
+#grade [data-grade='F'] {
+  --grade-ink: #a21733;
+  --grade-tint: #ffe5eb;
+}
+#grade summary {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  gap: 12px 16px;
+  padding: 14px 18px;
+  align-items: center;
+}
+#grade summary:focus-visible {
+  outline-offset: -4px;
+}
+#grade summary::before {
+  display: none;
+}
+.grade-letter {
+  font-size: 30px;
+  letter-spacing: -1px;
+  line-height: 1;
+  font-weight: 750;
+  display: grid;
+  place-items: center;
+  background: var(--grade-tint);
+  color: var(--grade-ink);
+  width: 52px;
+  height: 52px;
+  border-radius: 9px;
+}
+.grade-card small {
+  display: block;
+  margin-top: 3px;
+}
+.grade-copy b {
+  font-size: 17px;
+}
+.grade-drivers {
+  font-size: 14px;
+  color: var(--muted);
+  padding-inline-start: 18px;
+  border-inline-start: 1px solid var(--line);
+}
+.grade-toggle {
+  color: var(--action);
+  font-size: 14px;
+  font-weight: 650;
+}
+.grade-toggle::after {
+  content: ' ▾';
+}
+.grade-card[open] .grade-toggle::after {
+  content: ' ▴';
+}
+.grade-body {
+  padding: 0 18px 14px;
+  font-size: 14px;
+}
+.grade-body > p {
+  margin-bottom: 10px;
+}
+.grade-area {
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) 1.7fr minmax(175px, 1fr);
+  gap: 8px 18px;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  align-items: center;
+}
+.grade-area [data-grade] {
+  color: var(--grade-ink);
+  font-size: 16px;
+}
+.grade-area .grade-track {
+  height: 5px;
+  background: var(--soft);
+  margin: 8px 0;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.grade-track i {
+  display: block;
+  height: 100%;
+  background: #af441b;
+}
+.grade-actions {
+  display: grid;
+  gap: 6px;
+}
+.grade-actions button {
+  font-size: 14px;
+  min-height: 40px;
+}
+.grade-guide {
+  background: var(--soft);
+  border-radius: 7px;
+  padding: 12px;
+}
+.grade-guide p {
+  margin: 4px 0;
+}
+@media (max-width: 950px) {
+  #grade summary {
+    grid-template-columns: auto 1fr auto;
+    gap: 6px 12px;
+  }
+  .grade-toggle {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .grade-drivers {
+    grid-column: 2/-1;
+    border: 0;
+    padding: 0;
+  }
+  .grade-area {
+    grid-template-columns: 1fr 1.4fr;
+  }
+  .grade-actions {
+    grid-column: 1/-1;
+    grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  }
+}
+@media (max-width: 620px) {
+  #grade summary {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 12px;
+    gap: 8px 10px;
+  }
+  .grade-copy b {
+    font-size: 16px;
+  }
+  .grade-letter {
+    width: 44px;
+    height: 44px;
+    font-size: 26px;
+  }
+  .grade-toggle,
+  .grade-drivers {
+    grid-column: 1/-1;
+    grid-row: auto;
+  }
+  .grade-body {
+    padding: 0 12px 12px;
+  }
+  .grade-area {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .grade-actions button {
+    min-height: 44px;
+  }
+}
 .hot p small {
   font-family: Consolas, monospace;
 }
@@ -1699,7 +1884,34 @@ details[open] {
   font-weight: 600;
 }
 .time-heading {
+  scroll-margin-top: 58px;
   margin: 18px 0 8px;
+}
+@container timeline (max-width: 500px) {
+  /* The selector already names the measure. Keep the heading for navigation. */
+  .time-explorer:has(.time-tools button:disabled)
+    .time-heading
+    h2:not(.empty-state):not(:focus) {
+    clip-path: inset(50%);
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .time-explorer .time-heading {
+    margin: 10px 0 6px;
+  }
+  .time-explorer .time-snapshot {
+    margin: 6px 0;
+    padding: 6px 8px;
+  }
+  .time-explorer .time-tools {
+    gap: 6px;
+  }
+  .time-explorer .time-frame {
+    margin-top: 10px;
+  }
 }
 .time-modes {
   display: flex;

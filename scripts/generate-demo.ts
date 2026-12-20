@@ -264,7 +264,6 @@ const report: Report = {
     ...commits
       .slice(1)
       .filter((c) => c.files.some((f) => f.role === 'source' && f.added > 0))
-      .slice(0, 36)
       .map((c, index) => ({
         commit: c.id,
         source: 'Demo CI',
@@ -273,7 +272,7 @@ const report: Report = {
         date: c.date,
         status: 'verified',
         measurements: {
-          mutationScore: { before: 82, after: 82 + (((index * 3) % 7) - 3) },
+          mutationScore: { before: 82, after: 82 + (index % 7 === 0 ? -1 : 1) },
         },
       })),
     {

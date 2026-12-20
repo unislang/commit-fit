@@ -12,6 +12,7 @@ import {
   type Report,
   type View,
 } from '@commit-fit/domain'
+import { repositoryGrade } from './grade.js'
 import { coupling, inventory, dispersion } from './signals.js'
 /** One panel row with supporting revision IDs. File counts distinguish located evidence from shared commits. */
 export interface Entry {
@@ -418,6 +419,7 @@ export function insights(report: Report, selected: Commit[] = report.commits) {
   const paths = q.files()
   const { skipped, budgetSkipped, hubs } = q.connections()
   return {
+    repositoryGrade: repositoryGrade(report),
     review: q.review(),
     head: report.head,
     generated: report.generated,

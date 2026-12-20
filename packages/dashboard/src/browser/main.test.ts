@@ -152,7 +152,7 @@ test('charts, search, contributor history, pagination and expanded ranges stay i
     ],
     provider: 'offline',
     head: 'abc',
-    generated: 'now',
+    generated: '2073-01-02',
     ...compile(commits),
   }
   const markup = readFileSync(
@@ -188,6 +188,14 @@ test('charts, search, contributor history, pagination and expanded ranges stay i
       '#log details, #projects article, #health article, #trends article',
     ),
   ).toHaveLength(0)
+  await navigate(() => {
+    node('#grade .grade-actions button').click()
+  })
+  expect(node('#navCount').textContent).toBe('1')
+  node('#reset').click()
+  await navigate(() => {
+    location.hash = '#overview'
+  })
   node('.skip').click()
   node('#metrics article:nth-child(2) button').click()
   expect(document.activeElement?.id).toBe('historyCard')

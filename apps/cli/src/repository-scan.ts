@@ -14,6 +14,7 @@ import {
   insights,
   views,
   findingsCsv,
+  gradeCsv,
   fileEvidenceCsv,
 } from '@commit-fit/reporting'
 import { attachEvidence } from './evidence.js'
@@ -137,6 +138,7 @@ export async function runScan(
   saveBundle(out, {
     ...artifacts,
     'insights.json': insightData,
+    'grade.csv': gradeCsv(result.repositoryGrade),
     'findings.csv': findingsCsv(result.review.queue),
     'file-evidence.csv': fileEvidenceCsv(result.panels.impact),
     'knowledge.json': JSON.stringify(report, null, 2),
@@ -179,6 +181,16 @@ function reportResults(
   gates: ReturnType<typeof resolveGates>,
 ) {
   const { failOn, failOnHealth } = gates
+  const { current, policy, movement } = result.repositoryGrade
+  console.log(
+    [
+      'Repository grade',
+      current.grade,
+      current.confidence + ' confidence',
+      String(policy.windowDays) + ' days',
+      movement,
+    ].join(' · '),
+  )
   warnMissingDiffs(report.commits)
   const reviews = report.health.filter((check) => check.status === 'review')
   for (const check of reviews)

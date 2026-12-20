@@ -35,6 +35,12 @@ test('compares independent organizations and preserves the chosen role in report
       {
         ...r,
         owner: 'B',
+        grade: {
+          letter: 'C',
+          confidence: 'Moderate',
+          version: 1,
+          windowDays: 90,
+        },
         branch: 'main',
         healthChange: {
           previousHead: 'tip',
@@ -53,6 +59,7 @@ test('compares independent organizations and preserves the chosen role in report
       { ...r, owner: 'C', name: 'untouched' },
     ],
   })
+  expect(root.textContent).toContain('Grade · C · Moderate confidence')
   const [owner, sort, focus] = root.querySelectorAll('select')
   const search = root.querySelector('input')
   if (!focus || !sort || !owner || !search) throw Error()

@@ -1,5 +1,7 @@
 /** @file Validate embedded data and coordinate shared repository dashboard interactions. */
 
+import { showGrade } from './grade.js'
+import { repositoryGrade } from '@commit-fit/reporting'
 import { timeExplorer } from './trends.js'
 import { pageNavigation } from './navigation.js'
 import { showHealth } from './health.js'
@@ -125,6 +127,10 @@ function render(data: Report) {
     reset()
     requiredElement('#title').focus()
   }
+  showGrade(requiredElement('#grade'), repositoryGrade(data), (label, ids) => {
+    reset()
+    drill(label, ids)
+  })
   const map = explorer(data, drill)
   let trends: ReturnType<typeof timeExplorer> | undefined
   const drawReport = brief(requiredElement('#reports'), data, (entry) => {

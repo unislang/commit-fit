@@ -12,6 +12,7 @@ Choose the guide that answers the current question.
 | Configure inputs | [Settings and local AI](configuration.md) · [Cache](cache.md) |
 | Compare author practices and outcomes | [Contributors](contributors.md) |
 | Trace dependents and test evidence | [Change impact](change-impact.md) |
+| Interpret the overall grade | [Repository grade](repository-grade.md) |
 | Understand a finding | [Review priorities](review-priorities.md) · [Changes](changes.md) · [Health](repository-health.md) |
 | Explain a trend | [Dashboard](dashboard.md) · [UX audit](dashboard-audit.md) · [Evidence](evidence.md) · [Change outcomes](change-outcomes.md) |
 | Scan multiple repositories | [Portfolios](portfolios.md) · [GitHub transport](github-and-local-review.md) |

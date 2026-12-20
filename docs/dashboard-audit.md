@@ -31,19 +31,6 @@ These are layout checks. They cannot establish whether people understand a signa
 
 Run `pnpm exec playwright test density navigation drilldowns` against the generated demo. Check keyboard access, scope changes, priority explanations, visible counts, pager size, open details after rotation and the accessible alternatives to charts. Automated checks cover a subset of accessibility needs. Include keyboard and screen reader users in task testing.
 
-## Proposed repository grade
+## Repository grade follow-up
 
-A grade should answer **how urgently does this repository need review?** Keep the grade separate from contributor comparisons. Show the time window, evidence confidence, movement since the prior comparable window and the two main reasons. Link each reason to affected changes.
-
-| Grade | Proposed interpretation |
-| --- | --- |
-| A | Strong verification and stable outcomes across the assessed areas |
-| B | Isolated gaps with limited impact |
-| C | Recurring gaps worth a planned review |
-| D | Material exposure requiring a prioritized fix |
-| F | Confirmed critical failure requiring immediate action |
-| Unrated | Insufficient comparable history or verification evidence |
-
-Assess change safety, verification and maintainability separately. Count affected eligible revisions once per signal. Use observed regressions and executed test evidence where available. Treat static findings, churn, missing test edits and complexity growth as review prompts. Missing evidence stays unknown. Always surface confirmed critical issues, even when other results look healthy.
-
-Before enabling grades, compare proposed thresholds with known outcomes in held-out time windows across projects. Inspect false alarms and missed regressions, publish the rubric version and avoid comparing unlike scan scopes. The dashboard currently shows the underlying evidence without assigning a grade.
+[Grade details](repository-grade.md) now precede the overview counts and health priorities. The earlier measurements above describe the layout before this addition. With grading enabled in the same phone fixture, the first card starts at 468 px, all four counts still fit, and the time frame begins at 650 px. Run `pnpm exec playwright test grade density` to check the drill-down and first screen.

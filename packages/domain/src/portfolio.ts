@@ -37,6 +37,14 @@ export const portfolioSchema = z.object({
     z.object({
       automation: automationSchema.omit({ comparison: true }).optional(),
       healthChange: healthChangeSchema.optional(),
+      grade: z
+        .object({
+          letter: z.enum(['A', 'B', 'C', 'D', 'F', 'Unrated']),
+          confidence: z.enum(['High', 'Moderate', 'Low']),
+          windowDays: z.int().positive(),
+          version: z.literal(1),
+        })
+        .optional(),
       branch: z.string().optional(),
       repositoryId: z.string().optional(),
       dependencies: count.optional(),

@@ -70,6 +70,7 @@ test('preserves source order and counts a label at most once per change', () => 
   const label = { name: 'widget', owner: 'lab' }
   const empty = portfolioEntry(report, label, 'key')
   expect(empty).toMatchObject({
+    grade: { letter: 'Unrated', confidence: 'Low', version: 1, windowDays: 90 },
     commits: 2,
     lines: 16,
     flagged: 1,

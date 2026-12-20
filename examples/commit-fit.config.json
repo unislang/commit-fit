@@ -1,5 +1,16 @@
 {
   "provider": "offline",
+  "reporting": {
+    "grading": {
+      "version": 1,
+      "windowDays": 90,
+      "minimumChanges": 5,
+      "minimumShare": 0.5,
+      "maximumRates": [5, 15, 30],
+      "documentationTags": ["API contract"],
+      "criticalStatuses": ["confirmed-critical"]
+    }
+  },
   "github": {
     "hostname": "github.com",
     "executable": "gh",

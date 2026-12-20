@@ -51,7 +51,26 @@ const contributorPolicy = z.strictObject({
   excludeAuthors: z.array(name).default([]),
 })
 export const contributorDefaults = contributorPolicy.parse({})
+const rate = z.number().min(0).lt(100)
+const gradingSchema = z.strictObject({
+  version: z.literal(1).default(1),
+  windowDays: minimum.max(3650).default(90),
+  minimumChanges: minimum.min(2).default(5),
+  minimumShare: z.number().positive().max(1).default(0.5),
+  maximumRates: z
+    .tuple([rate, rate, rate])
+    .refine(
+      ([a, b, c]) => a < b && b < c,
+      'Expected increasing A, B and C percentage limits',
+    )
+    .default([5, 15, 30]),
+  documentationTags: z.array(name).default(['API contract']),
+  criticalStatuses: z.array(name).min(1).default(['confirmed-critical']),
+})
+export const gradingDefaults = gradingSchema.parse({})
+export type GradingPolicy = z.infer<typeof gradingSchema>
 export const reportingSchema = z.strictObject({
+  grading: gradingSchema.optional(),
   contributors: contributorPolicy.optional(),
   outcomes: outcomePolicySchema.optional(),
   frequentChanges: minimum.default(5),
