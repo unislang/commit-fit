@@ -4,18 +4,18 @@
 
 ## Workspace
 
-| Directory | Responsibility |
-| --- | --- |
-| `apps/cli` | Commander entry point, commands, scan orchestration and report storage |
-| `packages/domain` | Report and AI schemas, search and range definitions |
-| `packages/git` | Git access, title validation, rewrite planning and branch creation |
-| `packages/analysis` | Patch parsing, historical inventory, [change impact](change-impact.md), structural analysis and contributor profiles |
-| `packages/reporting` | Role views, entropy, co-change graphs and report data |
-| `packages/ai` | Mastra and AI SDK adapter |
-| `packages/composition` | [Workflow DSL](../packages/composition/README.md), contract inference and Mastra graph generation |
-| `packages/replay` | PR task manifests, scoped agent tools, workflow execution and paired evaluation |
-| `packages/dashboard` | HTML report, browser TypeScript, ECharts, Mermaid and CSS |
-| `scripts` | Generate synthetic examples and check workspace conventions |
+| Directory              | Responsibility                                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `apps/cli`             | Commander entry point, commands, scan orchestration and report storage                                               |
+| `packages/domain`      | Report and AI schemas, search and range definitions                                                                  |
+| `packages/git`         | Git access, title validation, rewrite planning and branch creation                                                   |
+| `packages/analysis`    | Patch parsing, historical inventory, [change impact](change-impact.md), structural analysis and contributor profiles |
+| `packages/reporting`   | Role views, entropy, co-change graphs and report data                                                                |
+| `packages/ai`          | Mastra and AI SDK adapter                                                                                            |
+| `packages/composition` | [Workflow DSL](../packages/composition/README.md), contract inference and Mastra graph generation                    |
+| `packages/replay`      | PR task manifests, scoped agent tools, workflow execution and paired evaluation                                      |
+| `packages/dashboard`   | HTML report, browser TypeScript, ECharts, Mermaid and CSS                                                            |
+| `scripts`              | Generate synthetic examples and check workspace conventions                                                          |
 
 pnpm links internal packages with `workspace:*`. Each package exports its compiled public API. Build one package and its dependencies with `pnpm --filter @commit-fit/dashboard... build`. The CLI bundles workspace code and ships its dashboard template alongside the executable. The build leaves the AI integrations as optional dependencies.
 
@@ -23,12 +23,12 @@ pnpm links internal packages with `workspace:*`. Each package exports its compil
 
 Use [Mastra's documentation index](https://mastra.ai/llms.txt) and check the installed `@mastra/core` declarations when changing framework calls. Commit Fit uses the following layout for each [workflow step](https://mastra.ai/reference/workflows/step) under `src/mastra/workflows/<workflow>/steps/<step>/`. See [compare-reference](../packages/replay/src/mastra/workflows/pr-replay/steps/compare-reference) and [score-acceptance](../packages/replay/src/mastra/workflows/pr-replay/steps/score-acceptance).
 
-| File | Responsibility |
-| --- | --- |
-| `inputs.schema.ts` | Declare the Zod input contract or re-export the previous step's output contract when identical. |
-| `outputs.schema.ts` | Declare the serializable result and infer its TypeScript type where needed. |
-| `step.ts` | Define the step with `createStep`, bind its dependencies and validate its return value. |
-| `index.ts` | Re-export the step and both schemas. Keep execution logic out of the barrel. |
+| File                | Responsibility                                                                                  |
+| ------------------- | ----------------------------------------------------------------------------------------------- |
+| `inputs.schema.ts`  | Declare the Zod input contract or re-export the previous step's output contract when identical. |
+| `outputs.schema.ts` | Declare the serializable result and infer its TypeScript type where needed.                     |
+| `step.ts`           | Define the step with `createStep`, bind its dependencies and validate its return value.         |
+| `index.ts`          | Re-export the step and both schemas. Keep execution logic out of the barrel.                    |
 
 Give each step one responsibility. Use a literal action and object ID such as `measure-complexity` and match its folder name. Add a sibling `*.test.ts` for each file. The [layout test](../scripts/mastra-conventions.test.ts) checks IDs, step modules and barrels during `pnpm check`. Review the scope of each step in code review.
 
@@ -48,12 +48,12 @@ Every implementation file has a sibling test, for example `packages/git/src/rewr
 
 Install a browser once with `pnpm exec playwright install chromium`. On Windows with Edge installed, set `$env:BROWSER_CHANNEL='msedge'` to use it. The [Playwright configuration](../playwright.config.ts) uses offline Chromium contexts, UTC and US number formatting. The tests run separately from the Vitest unit coverage gate.
 
-| Command | Purpose |
-| --- | --- |
-| `pnpm test:playwright` | Build the demo and run the full browser suite, including accessibility, mobile layouts, canvas interactions and local Git portfolios. CI runs this on Linux. `pnpm test:browser` remains an alias. |
-| `pnpm test:playwright:bindings` | Rebuild and run the report and time explorer binding tests. |
-| `pnpm exec playwright test --list` | List individual tests. |
-| `pnpm exec playwright test trends.bindings.e2e.test.ts --headed` | Watch the controlled history test after a build. |
+| Command                                                          | Purpose                                                                                                                                                                                            |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test:playwright`                                           | Build the demo and run the full browser suite, including accessibility, mobile layouts, canvas interactions and local Git portfolios. CI runs this on Linux. `pnpm test:browser` remains an alias. |
+| `pnpm test:playwright:bindings`                                  | Rebuild and run the report and time explorer binding tests.                                                                                                                                        |
+| `pnpm exec playwright test --list`                               | List individual tests.                                                                                                                                                                             |
+| `pnpm exec playwright test trends.bindings.e2e.test.ts --headed` | Watch the controlled history test after a build.                                                                                                                                                   |
 
 #### Validate an existing repository scan
 

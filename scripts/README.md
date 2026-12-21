@@ -6,11 +6,12 @@ Maintain repeatable example data and checks that span package boundaries.
 
 ## Structure
 
-| Change | Start here |
-| --- | --- |
-| Enforce contracts | [architecture](architecture.test.ts) · [documentation](documentation.test.ts) · [Mastra layout](mastra-conventions.test.ts) |
-| Review quality | [complexity](complexity.test.ts) · [limits](complexity-limits.json) · [performance](report-performance.test.ts) |
-| Build examples or releases | [demo](generate-demo.ts) · [credits](notices.ts) · [installation](distribution.test.ts) |
+| Change                     | Start here                                                                                                                                                                         |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Format staged files        | [pre-commit checks](staged-files.integration.test.ts) · [hook](../.husky/pre-commit)                                                                                               |
+| Enforce contracts          | [architecture](architecture.test.ts) · [documentation](documentation.test.ts) · [Mastra layout](mastra-conventions.test.ts) · [test structure](test-structure.integration.test.ts) |
+| Review quality             | [complexity](complexity.test.ts) · [limits](complexity-limits.json) · [performance](report-performance.test.ts)                                                                    |
+| Build examples or releases | [demo](generate-demo.ts) · [credits](notices.ts) · [installation](distribution.test.ts)                                                                                            |
 
 ## Expectations
 

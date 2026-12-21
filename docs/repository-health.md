@@ -4,14 +4,14 @@
 
 The unit of analysis is a single repository at a Git revision. A scan collects Git history, HEAD project metadata and configured workflow paths. Optional GitHub metadata has its own capture time. It can change independently of HEAD. Every repository produces its own dashboard and version 1 `manifest.json`, even when it is part of a portfolio.
 
-| Responsibility | Entry point |
-| --- | --- |
-| Validate configuration, facts and report shapes | [Settings](../packages/domain/src/settings.ts), [health](../packages/domain/src/health.ts) and [report](../packages/domain/src/report.ts) |
-| Collect optional GitHub snapshots | [Session](../apps/cli/src/github.ts), [scoped environment](../apps/cli/src/github-environment.ts), [Octokit transport](../apps/cli/src/github-rest.ts) and [metadata](../apps/cli/src/github-metadata.ts) |
-| Interpret evidence | [SPDX](../packages/analysis/src/sbom.ts) and [automation](../packages/analysis/src/automation.ts) |
-| Register measurements and evaluate rules | [Diagnostics](../packages/analysis/src/health.ts) |
-| Attach snapshots and write a manifest | [Repository health](../apps/cli/src/repository-health.ts) |
-| Present the result | [Health page](../packages/dashboard/src/browser/health.ts) and [portfolio](../packages/dashboard/src/browser/portfolio.ts) |
+| Responsibility                                  | Entry point                                                                                                                                                                                               |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Validate configuration, facts and report shapes | [Settings](../packages/domain/src/settings.ts), [health](../packages/domain/src/health.ts) and [report](../packages/domain/src/report.ts)                                                                 |
+| Collect optional GitHub snapshots               | [Session](../apps/cli/src/github.ts), [scoped environment](../apps/cli/src/github-environment.ts), [Octokit transport](../apps/cli/src/github-rest.ts) and [metadata](../apps/cli/src/github-metadata.ts) |
+| Interpret evidence                              | [SPDX](../packages/analysis/src/sbom.ts) and [automation](../packages/analysis/src/automation.ts)                                                                                                         |
+| Register measurements and evaluate rules        | [Diagnostics](../packages/analysis/src/health.ts)                                                                                                                                                         |
+| Attach snapshots and write a manifest           | [Repository health](../apps/cli/src/repository-health.ts)                                                                                                                                                 |
+| Present the result                              | [Health page](../packages/dashboard/src/browser/health.ts) and [portfolio](../packages/dashboard/src/browser/portfolio.ts)                                                                                |
 
 A health check is a named question, a numeric condition and an action for a reviewer. The scanner runs `json-rules-engine` in Node. JSON configuration accepts a constrained numeric subset. There is no script evaluation, JSONPath input or dynamic loading from the repository. Git patch findings still use the existing analysis code, and `--fail-on` applies to commit alerts.
 
@@ -32,8 +32,12 @@ Run `node apps/cli/dist/index.js config` to inspect the shipped rules. A supplie
         "action": "Open the linked function change and check whether the new branches have tests.",
         "conditions": {
           "all": [
-            {"fact": "commits", "operator": "greaterThanInclusive", "value": 10},
-            {"fact": "complexity-rise", "operator": "greaterThan", "value": 4}
+            {
+              "fact": "commits",
+              "operator": "greaterThanInclusive",
+              "value": 10
+            },
+            { "fact": "complexity-rise", "operator": "greaterThan", "value": 4 }
           ]
         }
       }
@@ -44,15 +48,15 @@ Run `node apps/cli/dist/index.js config` to inspect the shipped rules. A supplie
 
 Use one nonempty `all` or `any` array per rule. Comparisons are `equal`, `notEqual`, `lessThan`, `lessThanInclusive`, `greaterThan` and `greaterThanInclusive`. Severity is `medium` or `high`. If any required measurement is missing, the check is unknown, including for an `any` rule. A misspelled or unregistered fact fails evaluation. Rules cannot change Git history or rotate credentials.
 
-| Fact | Observation |
-| --- | --- |
-| `commits`, `flagged`, `high-priority` | Scanned commits, commits with any finding and commits with a high-severity finding |
-| `days-since-change` | Elapsed whole days at scan time, unknown when no usable timestamp exists |
-| `complexity-rise` | Largest positive cyclomatic delta among measured functions, with a source path, function and commit when available |
-| `manifest-gaps` | Manifest paths with unavailable dependency details |
-| `license-gaps` | Package entries without a usable concluded or declared license |
-| `multiple-versions` | Package identities with at least two distinct known versions |
-| `older-dependabot-keys` | Shared names where the repository Dependabot timestamp predates the Actions timestamp |
+| Fact                                  | Observation                                                                                                        |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `commits`, `flagged`, `high-priority` | Scanned commits, commits with any finding and commits with a high-severity finding                                 |
+| `days-since-change`                   | Elapsed whole days at scan time, unknown when no usable timestamp exists                                           |
+| `complexity-rise`                     | Largest positive cyclomatic delta among measured functions, with a source path, function and commit when available |
+| `manifest-gaps`                       | Manifest paths with unavailable dependency details                                                                 |
+| `license-gaps`                        | Package entries without a usable concluded or declared license                                                     |
+| `multiple-versions`                   | Package identities with at least two distinct known versions                                                       |
+| `older-dependabot-keys`               | Shared names where the repository Dependabot timestamp predates the Actions timestamp                              |
 
 Review the rule and scan scope before comparing repositories. Missing SBOM or secret permissions leave dependent checks unknown. A matching key name is only a lead. Inspect the relevant configuration and recent runs to determine whether the two credentials have the same purpose. No credential values are retrieved by the metadata comparison.
 
@@ -66,7 +70,7 @@ import type { Report, Settings } from '@commit-fit/domain'
 
 const workflowCount: Diagnostic = {
   id: 'workflow-count',
-  measure: report => ({ value: report.automation?.workflows.length ?? null }),
+  measure: (report) => ({ value: report.automation?.workflows.length ?? null }),
 }
 
 export function evaluateTeamPolicy(report: Report, settings: Settings) {

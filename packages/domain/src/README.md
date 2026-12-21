@@ -6,11 +6,11 @@ Centralize configuration, report shapes, grouping and search semantics.
 
 ## Structure
 
-| Change | Start here |
-| --- | --- |
-| Input and discovery | [settings](settings.ts) · [discovery](discovery.ts) · [inventory](inventory.schema.ts) |
-| Published data | [report](report.ts) · [role and grading policy](reporting.schema.ts) · [portfolio](portfolio.ts) |
-| Controls | [health](health.ts) · [automation](automation.ts) · [SBOM](sbom.ts) |
+| Change              | Start here                                                                                         |
+| ------------------- | -------------------------------------------------------------------------------------------------- |
+| Input and discovery | [settings](settings.ts) · [discovery](discovery.ts) · [inventory](inventory.schema.ts)             |
+| Published data      | [report](report.ts) · [role and grading policy](reporting.schema.ts) · [portfolio](portfolio.ts)   |
+| Controls            | [health](health.ts) · [automation](automation.ts) · [SBOM](sbom.ts)                                |
 | Shared calculations | [metrics](metrics.ts) · [activity](activity.ts) · [paired trials](paired.ts) · [exports](index.ts) |
 
 ## Expectations

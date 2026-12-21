@@ -10,21 +10,30 @@ See the expanded [contributor history](../examples/dashboard-contributor.png) an
 
 Use **Reports** to switch views, then choose a group to open the supporting commits. **Period** counts back from the scan timestamp. **After Git tag** excludes the tagged commit and its scanned ancestors. Filters intersect. **Print / PDF** uses the currently displayed rows. Expand more rows before printing if needed. The unfiltered `insights.json` includes panel values, commit IDs, thresholds, graph neighbors and matched replay metrics.
 
-| View | Questions to investigate |
-| --- | --- |
-| Engineering | Where are review warnings, frequent changes, limited shared ownership and growing complexity concentrated? |
-| Delivery | Which features attract corrective work? What changed since the last tag or linked release? |
-| Service health | Which repeatedly changed areas have high observed complexity? Which incidents or deployments overlap? |
-| Security | Which control surfaces changed? Which warnings and external records need review? |
-| Development | Which files change together? Which functions grew more complex? Who has context for a review? |
-| AI engineering | Which paired tasks passed their oracle, and what changed in calls, tokens, time and complexity? |
+| View           | Questions to investigate                                                                                   |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| Engineering    | Where are review warnings, frequent changes, limited shared ownership and growing complexity concentrated? |
+| Delivery       | Which features attract corrective work? What changed since the last tag or linked release?                 |
+| Service health | Which repeatedly changed areas have high observed complexity? Which incidents or deployments overlap?      |
+| Security       | Which control surfaces changed? Which warnings and external records need review?                           |
+| Development    | Which files change together? Which functions grew more complex? Who has context for a review?              |
+| AI engineering | Which paired tasks passed their oracle, and what changed in calls, tokens, time and complexity?            |
 
 **Project** and **Language** must match the same file. Line totals, file history, measured complexity and findings with paths use the matching files. Commit summaries, tags, unlocated findings and linked events retain whole-commit context. Package manager is a commit filter.
 
 Role analysis excludes merges and unavailable shallow diffs. Imported evidence and revision markers can include merges. Missing external evidence means unknown. Import local JSON with full scanned object IDs and offset-aware timestamps. Supported kinds are `incident`, `deployment`, `release`, `security`, `review`, `signature`, `task`, `agent` and `quality`. See [quality measurements and review signals](change-outcomes.md#review-signals) for an optional before-and-after record. Replace the placeholder in this example.
 
 ```json
-[{"commit":"<full commit ID>","source":"CI","kind":"deployment","label":"Checkout canary","status":"Passed","date":"2026-03-12T13:00:00Z"}]
+[
+  {
+    "commit": "<full commit ID>",
+    "source": "CI",
+    "kind": "deployment",
+    "label": "Checkout canary",
+    "status": "Passed",
+    "date": "2026-03-12T13:00:00Z"
+  }
+]
 ```
 
 ```sh
@@ -47,7 +56,11 @@ Add views using the [reporting schema](../packages/domain/src/reporting.schema.t
     "cochangePairBudget": 500000,
     "couplingNeighbors": 5,
     "views": [
-      {"name":"Release readiness","description":"Inspect release evidence and sensitive changes.","panels":["releases","controls","priority","evidence"]}
+      {
+        "name": "Release readiness",
+        "description": "Inspect release evidence and sensitive changes.",
+        "panels": ["releases", "controls", "priority", "evidence"]
+      }
     ]
   }
 }

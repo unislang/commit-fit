@@ -8,14 +8,14 @@ In the synthetic demo, **D → C** means review is still recommended. Three of 1
 
 ## Read the letter
 
-| Grade | Share of measured changes with a concern | Interpretation |
-| --- | --- | --- |
-| A | 0–5% | Strong |
-| B | Above 5% through 15% | Good |
-| C | Above 15% through 30% | Review recommended |
-| D | Above 30% | Priority review |
-| F | Explicit confirmed critical event | Immediate investigation |
-| Unrated | Insufficient evidence | Inspect gaps or collect more data |
+| Grade   | Share of measured changes with a concern | Interpretation                    |
+| ------- | ---------------------------------------- | --------------------------------- |
+| A       | 0–5%                                     | Strong                            |
+| B       | Above 5% through 15%                     | Good                              |
+| C       | Above 15% through 30%                    | Review recommended                |
+| D       | Above 30%                                | Priority review                   |
+| F       | Explicit confirmed critical event        | Immediate investigation           |
+| Unrated | Insufficient evidence                    | Inspect gaps or collect more data |
 
 These are configurable starting thresholds. Validate them against known regressions and false alarms before basing decisions on them. The grade does not affect CLI exit codes. A full-scan A still warrants checking any individual alerts.
 
@@ -23,13 +23,13 @@ These are configurable starting thresholds. Validate them against known regressi
 
 Each area counts a revision once. An adverse observation wins over a conflicting clear result. Rates divide concerns by measured revisions. Missing measurements remain unknown.
 
-| Area | Eligible evidence | Concern |
-| --- | --- | --- |
-| Change safety | Complete production DIFF reviews, linked reviews or incidents | DIFF defect signal, confirmed defect or confirmed incident |
-| Verification | Accepted quality comparisons on production changes | Coverage, mutation score or verified behavior count fell |
-| Maintainability | Production changes with file complexity measurements | A function grew to or above `reporting.functionComplexity` |
-| Security controls | Changes matching `reporting.riskTags` or with a linked security outcome | Confirmed security issue |
-| Documentation | Changes matching `documentationTags` | No added lines in documentation files |
+| Area              | Eligible evidence                                                       | Concern                                                    |
+| ----------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Change safety     | Complete production DIFF reviews, linked reviews or incidents           | DIFF defect signal, confirmed defect or confirmed incident |
+| Verification      | Accepted quality comparisons on production changes                      | Coverage, mutation score or verified behavior count fell   |
+| Maintainability   | Production changes with file complexity measurements                    | A function grew to or above `reporting.functionComplexity` |
+| Security controls | Changes matching `reporting.riskTags` or with a linked security outcome | Confirmed security issue                                   |
+| Documentation     | Changes matching `documentationTags`                                    | No added lines in documentation files                      |
 
 Production means a nonbinary file assigned the source role. Test-file edits alone cannot establish verification. An empty function delta list on a measured file counts as stable. A complete review can still miss defects.
 
@@ -59,10 +59,10 @@ Production means a nonbinary file assigned the source role. Test-file edits alon
 
 Run `commit-fit scan --evidence events.json` with [full revision IDs and timestamped events](evidence.md). Use trusted sources. A rules-only offline scan without review and verification records will generally be **Unrated**. Offline scans accept local evidence files.
 
-| Event kind | Recognized status or field |
-| --- | --- |
-| `review` | `cleared` or `confirmed-defect` |
-| `security`, `incident` | `cleared`, `passed`, `confirmed` or a configured critical status |
-| `quality` | A status accepted by `reporting.qualityStatuses` plus before and after values in `measurements.coverage`, `mutationScore` or `verifiedBehaviors` |
+| Event kind             | Recognized status or field                                                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `review`               | `cleared` or `confirmed-defect`                                                                                                                  |
+| `security`, `incident` | `cleared`, `passed`, `confirmed` or a configured critical status                                                                                 |
+| `quality`              | A status accepted by `reporting.qualityStatuses` plus before and after values in `measurements.coverage`, `mutationScore` or `verifiedBehaviors` |
 
 Status matching ignores case. Keep the original configuration with the report for comparison. See `insights.json → repositoryGrade` for the policy, windows and exact evidence IDs, or open `grade.csv` for one row per window and area. Portfolio cards expose the letter, confidence and period without copying revision IDs.

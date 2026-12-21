@@ -39,13 +39,13 @@ Set `--coverage-root` to the original checkout root when the artifact contains a
 
 ## Read the signals
 
-| Observation | Review action |
-| --- | --- |
-| Missed added lines | Inspect the listed lines. Exercise the changed branch and assert its outcome. |
-| Zero executed lines | Confirm the suite included this consumer and instrumentation worked. Run its contract tests. |
-| No test path found | Look for external, browser or generated tests. Add a focused case if behavior lacks protection. |
-| Coverage unknown | Recover a matching artifact or rerun in an isolated, trusted environment. |
-| Many consumers through one export | Check which symbols actually changed before widening review. |
+| Observation                       | Review action                                                                                   |
+| --------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Missed added lines                | Inspect the listed lines. Exercise the changed branch and assert its outcome.                   |
+| Zero executed lines               | Confirm the suite included this consumer and instrumentation worked. Run its contract tests.    |
+| No test path found                | Look for external, browser or generated tests. Add a focused case if behavior lacks protection. |
+| Coverage unknown                  | Recover a matching artifact or rerun in an isolated, trusted environment.                       |
+| Many consumers through one export | Check which symbols actually changed before widening review.                                    |
 
 A **candidate test** is a file matching the configured test globs with an import path to a changed source. It may be a helper. `outsideTests` counts edits beyond the selected paths. A linked test can be unchanged, unexecuted or ineffective.
 
@@ -59,11 +59,11 @@ In TypeScript, import `CoverageStatus` and `LineEvidence` from `@commit-fit/anal
 
 Replayed the graph on 18 revisions through `b86d328`. Excluding the root inventory and four revisions without changed source modules left 13 changes. Two had no edits to linked tests. These observations describe this sample only.
 
-| Revision | Changed sources | Direct + indirect consumers | Candidate tests | Edited candidates |
-| --- | ---: | ---: | ---: | ---: |
-| `0059eb0` reporting refactor | 1 | 1 + 15 | 19 | 0 |
-| `12e7fff` keyboard focus fix | 1 | 1 + 0 | 2 | 1 |
-| `a44ca2e` distribution changes | 88 | 23 + 6 | 128 | 71 |
+| Revision                       | Changed sources | Direct + indirect consumers | Candidate tests | Edited candidates |
+| ------------------------------ | --------------: | --------------------------: | --------------: | ----------------: |
+| `0059eb0` reporting refactor   |               1 |                      1 + 15 |              19 |                 0 |
+| `12e7fff` keyboard focus fix   |               1 |                       1 + 0 |               2 |                 1 |
+| `a44ca2e` distribution changes |              88 |                      23 + 6 |             128 |                71 |
 
 - **Reporting** · Five existing tests in `review-history.test.ts` passed in an isolated rerun of `0059eb0`. With instrumentation limited to `review-history.ts`, the run hit 13/13 instrumented additions, 109/109 lines and 110/111 branches. The missed branch was the empty-array fallback at line 158. The traversal initializes a child list for each commit, so this result alone gives little reason to suspect a defect. Execution for the 16 consumers remains unknown. This rerun is independent of historical CI.
 - **Keyboard focus** · The edited Playwright test drove the page externally. It fell outside the import graph despite exercising the feature.
@@ -83,3 +83,17 @@ Replayed the graph on 18 revisions through `b86d328`. Excluding the root invento
 For stronger attribution, capture a test ID with executed locations as in [test impact analysis](https://martinfowler.com/articles/rise-test-impact-analysis.html) and [coverage contexts](https://coverage.readthedocs.io/en/latest/contexts.html). Retain results per SHA and compare selected tests with full-suite failures before using selection as a gate.
 
 [Inozemtseva and Holmes](https://cs.uwaterloo.ca/~rtholmes/papers/icse_2014_inozemtseva.pdf) found only low to moderate correlation between coverage and fault detection after controlling for suite size in five Java systems. Use uncovered changes to direct review. Check assertions or mutation results before judging test strength.
+
+## Module boundaries
+
+`impact --json` includes `architecture` for the full revision, even with `--file`. The graph excludes test modules and unresolved imports. Check the reported resolution gaps before drawing conclusions.
+
+| Field                | What to inspect                                                                                                                                 |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cycles`             | Groups of mutually reachable modules, including self-imports. Membership does not specify traversal order.                                      |
+| `files[path].fanIn`  | Distinct production importers. Changes here may affect many callers.                                                                            |
+| `files[path].fanOut` | Distinct imported modules. Review whether the file has several responsibilities.                                                                |
+| `crossFolderEdges`   | Imports between different immediate folders. Some crossings are intentional API calls.                                                          |
+| `folderLocality`     | Share of resolved edges within a folder, or `null` without edges. A grouping proxy only. Semantic cohesion requires reviewing responsibilities. |
+
+This graph measures static import coupling. Historical co-change in the dashboard measures files edited together. Neither observation alone establishes a defect.

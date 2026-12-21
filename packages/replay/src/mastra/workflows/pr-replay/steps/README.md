@@ -6,13 +6,13 @@ Keep each reusable unit responsible for one action with explicit input and outpu
 
 ## Structure
 
-| Step | Contract |
-| --- | --- |
-| [implement-task](implement-task/README.md) | Guidance variant → edits and usage |
-| [compare-reference](compare-reference/README.md) | Edits → exact file agreement |
-| [verify-implementation](verify-implementation/README.md) | Edits and agreement → verification result |
-| [score-acceptance](score-acceptance/README.md) | Completion, change and verification → binary score |
-| [measure-complexity](measure-complexity/README.md) | Edits → measured paths and complexity |
+| Step                                                     | Contract                                           |
+| -------------------------------------------------------- | -------------------------------------------------- |
+| [implement-task](implement-task/README.md)               | Guidance variant → edits and usage                 |
+| [compare-reference](compare-reference/README.md)         | Edits → exact file agreement                       |
+| [verify-implementation](verify-implementation/README.md) | Edits and agreement → verification result          |
+| [score-acceptance](score-acceptance/README.md)           | Completion, change and verification → binary score |
+| [measure-complexity](measure-complexity/README.md)       | Edits → measured paths and complexity              |
 
 ## Expectations
 

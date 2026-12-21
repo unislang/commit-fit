@@ -1,4 +1,5 @@
 /** @file Trace the nearest changed source and distinguish structural test links from execution. */
+import { moduleStructure } from './module-structure.js'
 import type { Commit } from '@commit-fit/domain'
 import type { importGraph } from './import-graph.js'
 import { lineEvidence } from './line-coverage.js'
@@ -113,6 +114,7 @@ export function changeImpact(
     }))
   return {
     diagnostics,
+    architecture: moduleStructure(dependencies, tests),
     consumers: Object.fromEntries(
       steps.map(({ path }) => [path, Array.from(consumers.get(path) ?? [])]),
     ),

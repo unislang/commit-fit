@@ -4,24 +4,24 @@
 
 `@commit-fit/composition` compiles ordered, JSON-compatible definitions into [Mastra dynamic workflow graphs](https://mastra.ai/reference/workflows/dynamic-workflow-definition). Mastra runs the graphs. Definitions name operations from a catalog supplied by the host. Only the host binds models, check commands, snapshots and other dependencies.
 
-| Unit | Contains | Example |
-| --- | --- | --- |
-| Word | A single native Mastra step with Zod object contracts | `compare-reference` |
-| Paragraph | Words in execution order | `check-solution` |
-| Page | Words, paragraphs or earlier pages | `pr-replay` |
-| Story | Pages or earlier stories | A process invoking the same page twice |
+| Unit      | Contains                                              | Example                                |
+| --------- | ----------------------------------------------------- | -------------------------------------- |
+| Word      | A single native Mastra step with Zod object contracts | `compare-reference`                    |
+| Paragraph | Words in execution order                              | `check-solution`                       |
+| Page      | Words, paragraphs or earlier pages                    | `pr-replay`                            |
+| Story     | Pages or earlier stories                              | A process invoking the same page twice |
 
 ## Follow the data
 
 The [replay page](../packages/replay/src/mastra/workflows/pr-replay/workflow.ts) gives the agent an isolated environment. The historical solution is accessible only to the reference comparison. The acceptance scorer receives just three booleans.
 
-| Step | Inputs | Result |
-| --- | --- | --- |
-| `implement-task` | Guidance variant | Proposed edits, change flag and agent metrics |
-| `compare-reference` | Edits | Fraction of paths matching the reference |
-| `verify-implementation` | Edits and reference agreement | Whether the configured check passed |
-| `score-acceptance` | Completed, changed and passed | Binary acceptance score |
-| `measure-complexity` | Edits | Complexity, delta and measured paths |
+| Step                    | Inputs                        | Result                                        |
+| ----------------------- | ----------------------------- | --------------------------------------------- |
+| `implement-task`        | Guidance variant              | Proposed edits, change flag and agent metrics |
+| `compare-reference`     | Edits                         | Fraction of paths matching the reference      |
+| `verify-implementation` | Edits and reference agreement | Whether the configured check passed           |
+| `score-acceptance`      | Completed, changed and passed | Binary acceptance score                       |
+| `measure-complexity`    | Edits                         | Complexity, delta and measured paths          |
 
 For example, the following definition exports two results from a paragraph. `verify-implementation` receives `referenceMatch` from the preceding step and `edits` from the original paragraph input. The comparison step has no need to forward the edits.
 

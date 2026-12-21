@@ -12,28 +12,28 @@ node apps/cli/dist/index.js --config examples/incremental.config.json --repo ../
 
 Compare the `reuse` object in `knowledge.json` or `insights.json`. For a complete, unchanged 100-commit sample, the second run should report `{"commits":100,"reviews":0,"analyzed":0,"requests":0}`. The CLI also prints a summary to standard error.
 
-| Counter | Meaning |
-| --- | --- |
-| `commits` | Completed commit measurements restored before diff processing |
-| `analyzed` | Commits measured on this run, including merges and commits without model input |
-| `reviews` | Stored reviews reused during new measurements. Whole-commit hits bypass this counter. |
-| `requests` | New logical patch reviews. Provider HTTP retries are outside this count. |
+| Counter    | Meaning                                                                               |
+| ---------- | ------------------------------------------------------------------------------------- |
+| `commits`  | Completed commit measurements restored before diff processing                         |
+| `analyzed` | Commits measured on this run, including merges and commits without model input        |
+| `reviews`  | Stored reviews reused during new measurements. Whole-commit hits bypass this counter. |
+| `requests` | New logical patch reviews. Provider HTTP retries are outside this count.              |
 
 ## Choose what to persist
 
 The minimum configuration is `{"cache":{"directory":"../private-state"}}`. The defaults below apply when that object is present. Set `analysis` and `reviews` to false for quota coordination alone.
 
-| Field under `cache` | Default | Purpose |
-| --- | --- | --- |
-| `directory` | Required | Base directory for versioned local state |
-| `analysis` | `true` | Resume from completed commit measurements after interruption or on subsequent scans |
-| `reviews` | `false` | Permit retention and reuse of validated model reviews, including reviews in commit measurements |
-| `clones` | `false` | Retain private bare Git repositories between GitHub scans |
-| `coordinate` | `true` | Share Git and REST start deadlines across processes on this computer |
-| `quotaGroup` | `shared` | Group jobs that use a common quota on the same GitHub host |
-| `revision` | `1` as a string | Change this string to invalidate both result types when external inputs change |
-| `ttlHours` | 168 | Result lifetime in whole hours, from 1 to 87,600 |
-| `lockTimeoutMs` | 5000 | Maximum SQLite lock wait in milliseconds, from 1 to 60,000 |
+| Field under `cache` | Default         | Purpose                                                                                         |
+| ------------------- | --------------- | ----------------------------------------------------------------------------------------------- |
+| `directory`         | Required        | Base directory for versioned local state                                                        |
+| `analysis`          | `true`          | Resume from completed commit measurements after interruption or on subsequent scans             |
+| `reviews`           | `false`         | Permit retention and reuse of validated model reviews, including reviews in commit measurements |
+| `clones`            | `false`         | Retain private bare Git repositories between GitHub scans                                       |
+| `coordinate`        | `true`          | Share Git and REST start deadlines across processes on this computer                            |
+| `quotaGroup`        | `shared`        | Group jobs that use a common quota on the same GitHub host                                      |
+| `revision`          | `1` as a string | Change this string to invalidate both result types when external inputs change                  |
+| `ttlHours`          | 168             | Result lifetime in whole hours, from 1 to 87,600                                                |
+| `lockTimeoutMs`     | 5000            | Maximum SQLite lock wait in milliseconds, from 1 to 60,000                                      |
 
 ### Measurements and reviews
 

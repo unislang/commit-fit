@@ -12,12 +12,12 @@ Change maps fit the panel width by default. Select **Enlarge** to inspect labels
 
 ## Follow a count
 
-| Select a card | Inspect |
-| --- | --- |
-| Commits | The current selection in the change log |
+| Select a card   | Inspect                                                                                 |
+| --------------- | --------------------------------------------------------------------------------------- |
+| Commits         | The current selection in the change log                                                 |
 | Flagged commits | [Revisions with alerts](../examples/demo.html#changes/flagged), counted once per commit |
-| Lines changed | The timeline, including additions, deletions and net lines |
-| Unique files | File hotspots for this selection |
+| Lines changed   | The timeline, including additions, deletions and net lines                              |
+| Unique files    | File hotspots for this selection                                                        |
 
 The flagged log retains author, project, period and high-priority filters. Remove **With alerts** to widen the log. Returning to Overview removes a filter applied by the card. A fresh link opens with the report's default filters.
 
@@ -31,14 +31,14 @@ On narrow panels, select the button beside **Activity map** (for example, **Comm
 
 **Normal range** compares a cell to the same group's median over its previous three to six active months in this selection. Select a cell for its count, median and sample size. Paging keeps the same comparison.
 
-| Symbol | Interpretation |
-| --- | --- |
-| · | Too little history or a zero median |
-| ↓ | Below 50% of the median |
-| = | 50% through 150% |
-| ↑ | Above 150% and below double |
-| ↑↑ | At least double |
-| – | No matches |
+| Symbol | Interpretation                      |
+| ------ | ----------------------------------- |
+| ·      | Too little history or a zero median |
+| ↓      | Below 50% of the median             |
+| =      | 50% through 150%                    |
+| ↑      | Above 150% and below double         |
+| ↑↑     | At least double                     |
+| –      | No matches                          |
 
 These are descriptive thresholds. A partial month, a small baseline or an unusually large release can change the color. Check the underlying commits before drawing conclusions about quality. Choose **Volume** to compare raw amounts within the visible page.
 
@@ -98,9 +98,9 @@ A shallow boundary retains its real parent IDs and carries `diffUnavailable: "sh
 
 **Change tags** describe which kinds of files a commit touched, independently of the conventional title. A commit can have several tags. The defaults recognize Node and Maven manifests, lockfiles, CI, containers and database changes. A manifest tag does not imply a dependency upgrade. The existing code, test, documentation and tooling globs also produce tags. Set `analysis.tagRules` to a map such as `{ "Build manifest": ["**/pom.xml", "**/package.json"] }` to replace the specialized rules. Search by tag, group hotspots by Tag, or use `node apps/cli/dist/index.js query --tag "Maven manifest"` for an exact match.
 
-| Measure per commit | Default inclusive ranges |
-| --- | --- |
-| Changed paths | 0, 1, 2–3, 4–5, 6–10, 11–20, 21–50, 51–100, 101–250, 251–500, 501–1,000, 1,001–5,000, 5,001+ |
+| Measure per commit       | Default inclusive ranges                                                                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Changed paths            | 0, 1, 2–3, 4–5, 6–10, 11–20, 21–50, 51–100, 101–250, 251–500, 501–1,000, 1,001–5,000, 5,001+                                         |
 | Lines added plus deleted | 0, 1–10, 11–50, 51–100, 101–250, 251–500, 501–1,000, 1,001–2,500, 2,501–5,000, 5,001–10,000, 10,001–50,000, 50,001–100,000, 100,001+ |
 
 Replacing one line counts as two changed lines. Binary files and mode-only changes count toward paths and contribute zero text lines. The Unique files metric counts distinct paths across the selection. Expand a commit to see each path's additions, deletions and contiguous edits. Old and new line ranges are one-based and exclude unchanged context. A dash means that side has no affected lines. The JSON stores each range in `files[].ranges` using old and new starting lines plus deleted and added counts. Only read a starting line when its corresponding count is positive.

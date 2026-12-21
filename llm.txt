@@ -56,11 +56,20 @@ Git → analysis → reporting → CLI → offline dashboard, JSON and CSV
 - Confirm scope before external uploads, remote inference, Docker checks,
   branch writes or releases. A rewrite without --branch is a preview.
 
+## Source and testing contract
+
+- Use strict TypeScript and ESM. Keep dependencies one-way, import public package APIs, and avoid circular references. Check the smallest domain README before changing its boundaries.
+- Limit functions to 35 lines of code and five parameters. Limit source files to 350 lines of code. Exclude comments and blank lines. Test files are exempt from the file limit. Only `describe`, `it` and `test` callbacks are exempt from the function limit. Test helpers keep the same limits as production code.
+- Add a file description and JSDoc for every named JavaScript or TypeScript function, including local helpers, methods, constructors and function-valued variables or properties. Describe behavior, each `@param` in signature order, `@returns` for results and `@throws` for failure conditions. Anonymous callbacks are exempt.
+- Colocate `name.test.ts` with `name.ts`. Apply the same test and coverage requirements to JavaScript, including `.mjs` and `.cjs`. Require **95% per file** for statements, branches, functions and lines independently.
+- Put imports first. Use one root `describe('name.ts')` and scope immutable values, mocks, setup and teardown there. Group cases under a nested `describe` for each function. Use `it('should …')` or `it.each` for concrete success, false, edge and error cases.
+- Keep unit tests fast, isolated and repeatable. Mock module dependencies, storage, subprocesses, network and clocks. Use the in-memory filesystem for file contracts. Reserve real resources for integration or end-to-end suites and close them after each test.
+- Keep branching out of test bodies. Use explicit assertions for preconditions. Verify call counts **and** arguments, as well as outputs and side effects. Restore mocks, globals, environment, timers and DOM state. Explain the scenario and expected result in end-to-end tests.
+- Run `pnpm test:unit`, `pnpm test:integration` and `pnpm check`. Pre-commit runs Prettier and ESLint on staged files. Run `pnpm test:playwright` for browser changes.
+
 ## Verify
 
-- Colocate each implementation with a .test.ts sibling. Run the focused check
-  in the domain README, then `pnpm check` for code changes. Coverage must reach
-  95% per file for statements, branches, functions and lines.
+- Follow [AGENTS.md](AGENTS.md) and the nearest scoped instructions. Run the relevant domain check first.
 - Browser → `pnpm test:playwright`. Bindings → `pnpm test:playwright:bindings`.
   Install Chromium once with `pnpm exec playwright install chromium`.
 - Documentation → `pnpm test:docs`. Archive → `pnpm package:cli`.

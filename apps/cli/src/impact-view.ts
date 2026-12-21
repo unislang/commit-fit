@@ -146,6 +146,25 @@ function describeCoverage(
 }
 
 /**
+ * Keep repository-level structural evidence distinct from the affected sample.
+ * @param graph - Production import measurements for the selected revision.
+ * @returns Cycle count, folder crossings and the measured grouping proxy.
+ */
+function topology(graph: Impact['architecture']) {
+  const { edges, crossFolderEdges, folderLocality, cycles } = graph
+  const locality =
+    folderLocality === null
+      ? 'No local edges'
+      : `${(folderLocality * 100).toFixed(1)}% within folders`
+  return summaryRow(
+    'Repository imports',
+    count(cycles.length, 'cyclic group'),
+    words(ratio(crossFolderEdges, edges), 'cross-folder imports'),
+    locality,
+  )
+}
+
+/**
  * Prioritize measured gaps and display a bounded sample of dependency paths.
  * @param impact - Results for one revision.
  * @returns Multiline text with totals and a pointer to the complete graph.
@@ -176,6 +195,7 @@ export function describeImpact(impact: Impact) {
     ),
     describeCoverage(counts, modules.length),
     describeScope(impact),
+    topology(impact.architecture),
     ...sample.map(describePath),
     'Static paths suggest tests to verify. Use --file to focus, --json for all results.',
   ])
