@@ -76,9 +76,9 @@ test('respects severity thresholds', async (t) => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => {})
   await scan('--limit', '1', '--fail-on', 'high')
   expect(process.exitCode).toBe(before)
-  expect(error).toHaveBeenCalledWith('1/1', 'abc')
+  expect(error).toHaveBeenCalledWith('1/1 abc')
   expect(error).toHaveBeenCalledWith(
-    'Reuse · 1 commits · 0 model results · 0 new reviews',
+    'Reuse · 1 commit · 0 model results · 0 new reviews',
   )
   vi.stubEnv('COMMIT_FIT_CONFIG', 'examples/commit-fit.config.json')
   t.onTestFinished(() => {

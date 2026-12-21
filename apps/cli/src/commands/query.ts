@@ -2,8 +2,9 @@
 
 import { Option, type Command } from 'commander'
 import { paths } from '../options.js'
-import { clean } from '@commit-fit/analysis'
-import { matchesSearch } from '@commit-fit/domain'
+import { output } from '../output.js'
+import { count, rate, row, tally, transition, words } from '../presentation.js'
+import { matchesSearch, type Commit } from '@commit-fit/domain'
 import {
   compareContributors,
   comparisonNote,
@@ -13,6 +14,15 @@ import {
   reviewHistory,
 } from '@commit-fit/reporting'
 import { load } from '../report-store.js'
+
+type Options = {
+  contributors?: Measure
+  priorities?: boolean
+  alerts?: boolean
+  json?: boolean
+  tag?: string
+}
+
 /**
  * Display ranked evidence and improvements for matching commits.
  * @param review - Analysis ordered against the full report history.
@@ -22,36 +32,33 @@ function printPriorities(
   review: ReturnType<typeof reviewHistory>,
   json = false,
 ) {
-  if (json) console.log(JSON.stringify(review, null, 2))
-  else {
-    console.log('Baseline observations · ' + String(review.inventory))
-    for (const item of review.queue)
-      console.log(
-        clean(
-          [
-            item.priority,
-            item.id.slice(0, 9),
-            item.rule,
-            item.detail,
-            item.reason,
-            'Occurrences',
-            String(item.occurrences),
-          ].join(' · '),
-        ),
-      )
-    for (const row of review.improved)
-      console.log(
-        clean(
-          [
-            'Reduced',
-            row.id.slice(0, 9),
-            row.path,
-            row.symbol,
-            String(row.before) + ' → ' + String(row.after),
-          ].join(' · '),
-        ),
-      )
+  if (json) {
+    output.json(review)
+    return
   }
+  output.write(row('Baseline observations', review.inventory))
+  for (const item of review.queue)
+    output.write(
+      row(
+        item.priority,
+        item.id.slice(0, 9),
+        item.rule,
+        item.detail,
+        item.reason,
+        'Occurrences',
+        item.occurrences,
+      ),
+    )
+  for (const item of review.improved)
+    output.write(
+      row(
+        'Reduced',
+        item.id.slice(0, 9),
+        item.path,
+        item.symbol,
+        transition(item.before, item.after),
+      ),
+    )
 }
 
 /**
@@ -64,31 +71,71 @@ function printContributors(
   json = false,
 ) {
   if (json) {
-    console.log(JSON.stringify(result, null, 2))
+    output.json(result)
     return
   }
-  console.log(measureLabels[result.metric] + ' · ' + comparisonNote(result))
-  for (const row of result.rows) {
-    const { hits, eligible } = row.rates[result.metric]
-    console.log(
-      clean(
-        [
-          row.rank === null ? 'Unranked' : '#' + String(row.rank),
-          row.name || row.author,
-          eligible
-            ? String(hits) +
-              '/' +
-              String(eligible) +
-              ' (' +
-              ((100 * hits) / eligible).toFixed(1) +
-              '%)'
-            : 'No observations',
-          String(row.testChanges) + ' changes adding test lines',
-          String(row.docChanges) + ' adding doc lines',
-        ].join(' · '),
+  output.write(row(measureLabels[result.metric], comparisonNote(result)))
+  for (const person of result.rows) {
+    const { hits, eligible } = person.rates[result.metric]
+    output.write(
+      row(
+        person.rank === null ? 'Unranked' : `#${person.rank.toString()}`,
+        person.name || person.author,
+        rate(hits, eligible),
+        words(count(person.testChanges, 'change'), 'adding test lines'),
+        words(person.docChanges, 'adding doc lines'),
       ),
     )
   }
+}
+
+/**
+ * Compose one compact commit line from the available evidence.
+ * @param commit - A saved revision matching the active filters.
+ * @returns A single terminal-safe line.
+ */
+function describeCommit(commit: Commit) {
+  const { id, date, name, title, tags, complexity, findings } = commit
+  return words(
+    id.slice(0, 10),
+    date.slice(0, 10),
+    name,
+    title,
+    ...(tags ?? []).map((tag) => `[${tag}]`),
+    complexity
+      ? `CC ${transition(complexity.before, complexity.after)} (Δ ${complexity.delta.toString()})`
+      : '',
+    tally(findings, (finding) => finding.rule),
+  )
+}
+
+/**
+ * Filter saved revisions and dispatch the requested representation.
+ * @param cli - Root command with the report directory.
+ * @param text - Free text search term.
+ * @param opts - Filters and output selection.
+ * @throws If the saved report is missing or invalid.
+ */
+function runQuery(cli: Command, text: string, opts: Options) {
+  const report = load(paths(cli).out)
+  const rows = report.commits.filter(
+    (c) =>
+      (!opts.alerts || c.findings.length) &&
+      (!opts.tag || c.tags?.includes(opts.tag)) &&
+      matchesSearch(c, text),
+  )
+  if (opts.contributors)
+    printContributors(
+      compareContributors(report, rows, opts.contributors),
+      opts.json,
+    )
+  else if (opts.priorities)
+    printPriorities(
+      reviewHistory(report.commits, report.reporting?.functionComplexity, rows),
+      opts.json,
+    )
+  else if (opts.json) output.json(rows)
+  else for (const commit of rows) output.write(describeCommit(commit))
 }
 
 /**
@@ -114,64 +161,7 @@ export function registerQuery(cli: Command) {
     )
     .option('--tag <label>', 'match an exact change tag')
     .option('--json', 'emit matching records')
-    .action(
-      (
-        text: string = '',
-        opts: {
-          contributors?: Measure
-          priorities?: boolean
-          alerts?: boolean
-          json?: boolean
-          tag?: string
-        },
-      ) => {
-        const report = load(paths(cli).out)
-        const rows = report.commits.filter(
-          (c) =>
-            (!opts.alerts || c.findings.length) &&
-            (!opts.tag || c.tags?.includes(opts.tag)) &&
-            matchesSearch(c, text),
-        )
-        if (opts.contributors) {
-          printContributors(
-            compareContributors(report, rows, opts.contributors),
-            opts.json,
-          )
-          return
-        }
-        if (opts.priorities) {
-          const review = reviewHistory(
-            report.commits,
-            report.reporting?.functionComplexity,
-            rows,
-          )
-          printPriorities(review, opts.json)
-          return
-        }
-        if (opts.json) console.log(JSON.stringify(rows, null, 2))
-        else
-          for (const c of rows)
-            console.log(
-              clean(
-                [
-                  c.id.slice(0, 10),
-                  c.date.slice(0, 10),
-                  c.name,
-                  c.title,
-                  ...(c.tags ?? []).map((tag) => '[' + tag + ']'),
-                  c.complexity
-                    ? 'CC ' +
-                      String(c.complexity.before) +
-                      ' → ' +
-                      String(c.complexity.after) +
-                      ' (Δ ' +
-                      String(c.complexity.delta) +
-                      ')'
-                    : '',
-                  ...c.findings.map((f) => f.rule),
-                ].join('  '),
-              ),
-            )
-      },
-    )
+    .action((text: string = '', opts: Options) => {
+      runQuery(cli, text, opts)
+    })
 }

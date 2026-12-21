@@ -54,7 +54,7 @@ test('formatted queries include finding names', async () => {
           name: 'Alex',
           title: 'feat(x): new',
           tags: ['Node manifest'],
-          findings: [{ rule: 'Check' }],
+          findings: [{ rule: 'Check' }, { rule: 'Help' }, { rule: 'Check' }],
         },
       ],
     }),
@@ -64,7 +64,17 @@ test('formatted queries include finding names', async () => {
   register(cli)
   const log = vi.spyOn(console, 'log').mockImplementation(() => {})
   await cli.parseAsync(['query', '--alerts'], { from: 'user' })
-  expect(log).toHaveBeenCalledWith(expect.stringContaining('Check'))
+  expect(log).toHaveBeenCalledWith(expect.stringContaining('Check ×2, Help'))
+  log.mockClear()
+  await cli.parseAsync(['query', '--tag', 'Node manifest', '--json'], {
+    from: 'user',
+  })
+  expect(JSON.parse(String(log.mock.lastCall?.[0]))).toMatchObject([
+    {
+      id: 'abc',
+      findings: [{ rule: 'Check' }, { rule: 'Help' }, { rule: 'Check' }],
+    },
+  ])
   log.mockClear()
   await cli.parseAsync(['query', '--tag', 'Node manifest'], { from: 'user' })
   expect(log).toHaveBeenCalledTimes(1)

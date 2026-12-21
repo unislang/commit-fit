@@ -16,6 +16,10 @@ On any supported platform use `node apps/cli/dist/index.js` in place of the laun
 
 The default output is `.commit-fit` under the current working directory. Use a separate `--out` directory per project and supply it again for query and rewrite. A new scan replaces the previous report in that directory. The tool scans commits reachable from HEAD, in parent-before-child order, excluding uncommitted changes. Use a complete clone for full coverage. A limit restricts the analysis and author statistics to the selected sample.
 
+CLI results go to stdout. `query` groups repeated findings on each commit, such as `Long Method ×3`. Use `query --json` to see every finding.
+
+Diagnostics go to stderr as plain text by default. Set `COMMIT_FIT_LOG_FORMAT=json` in the process environment for one Pino JSON event per line, including impact counts and scan totals. Offline scans report progress every 100 commits. Redirect stderr to a separate log file to keep `--json` or `--mermaid` output ready for other tools.
+
 To trace one commit directly, run `commit-fit impact` or `commit-fit impact <id> --mermaid`. See [change impact and coverage](change-impact.md).
 
 To compare contributors in a saved scan, use `commit-fit query --contributors tests`. See [measures and configuration](contributors.md).

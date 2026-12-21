@@ -4,7 +4,6 @@ import { resolve } from 'node:path'
 import { type Command, Option } from 'commander'
 import {
   changeImpact,
-  clean,
   importGraph,
   lineCoverage,
   patchReader,
@@ -13,7 +12,11 @@ import type { Settings } from '@commit-fit/domain'
 import { repository } from '@commit-fit/git'
 import { paths } from '../options.js'
 import { describeImpact, diagram } from '../impact-view.js'
+import { lines, row } from '../presentation.js'
+import { logger, LogLevel, type ILogger } from '../logger.js'
+import { output } from '../output.js'
 
+type Writer = Pick<typeof output, 'write' | 'json'>
 type Options = {
   file?: string
   coverage?: string
@@ -96,34 +99,33 @@ async function analyzeRevision(
 }
 
 /**
- * Select the requested representation without changing the analysis.
+ * Deliver exactly one command result in the requested format.
  * @param result - Impact with revision metadata.
  * @param opts - Mutually exclusive output flags.
- * @returns JSON, a Mermaid diagram or the terminal summary.
+ * @param writer - Command result destination.
  */
-function formatImpact(
+function printImpact(
   result: Awaited<ReturnType<typeof analyzeRevision>>,
   opts: Options,
+  writer: Writer,
 ) {
-  if (opts.json) return JSON.stringify(result, null, 2)
-  if (opts.mermaid) return diagram(result)
-  const scope = result.base ? 'first-parent change' : 'root inventory'
-  return [clean(`Impact ${result.id} · ${scope}`), describeImpact(result)].join(
-    '\n',
-  )
+  if (opts.json) writer.json(result)
+  else if (opts.mermaid) writer.write(diagram(result))
+  else {
+    const scope = result.base ? 'first-parent change' : 'root inventory'
+    writer.write(
+      lines([row(`Impact ${result.id}`, scope), describeImpact(result)]),
+    )
+  }
 }
 
 /**
- * Register a read-only analysis of one commit against its first parent.
- * @param cli - Root command with repository and policy options.
+ * Configure the coverage evidence accepted by impact analysis.
+ * @param command - Impact subcommand to configure.
+ * @returns The same command for further option registration.
  */
-export function registerImpact(cli: Command) {
-  cli
-    .command('impact [commit]')
-    .description(
-      'Trace JS/TS dependents and test evidence for a Git ID (defaults to HEAD)',
-    )
-    .option('--file <path>', 'focus on one changed repository-relative source')
+function withCoverage(command: Command) {
+  return command
     .option('--coverage <file>', 'Istanbul coverage-final.json')
     .option(
       '--coverage-commit <sha>',
@@ -133,6 +135,24 @@ export function registerImpact(cli: Command) {
       '--coverage-root <path>',
       'checkout root in the coverage file (defaults to --repo)',
     )
+}
+
+/**
+ * Register a read-only analysis of one commit against its first parent.
+ * @param cli - Root command with repository and policy options.
+ * @param diagnostics - Logger for analysis events.
+ * @param writer - Text and JSON result destination.
+ */
+export function registerImpact(
+  cli: Command,
+  diagnostics: ILogger = logger,
+  writer: Writer = output,
+) {
+  withCoverage(cli.command('impact [commit]'))
+    .description(
+      'Trace JS/TS dependents and test evidence for a Git ID (defaults to HEAD)',
+    )
+    .option('--file <path>', 'focus on one changed repository-relative source')
     .option('--json', 'emit all paths and resolution details')
     .addOption(
       new Option('--mermaid', 'emit a bounded Mermaid flowchart').conflicts(
@@ -141,6 +161,12 @@ export function registerImpact(cli: Command) {
     )
     .action(async (revision: string | undefined, opts: Options) => {
       const result = await analyzeRevision(cli, revision, opts)
-      console.log(formatImpact(result, opts))
+      printImpact(result, opts, writer)
+      diagnostics.log(LogLevel.Debug, 'Impact analysis complete', {
+        command: 'impact',
+        commit: result.id,
+        modules: result.modules.length,
+        tests: result.tests.length,
+      })
     })
 }

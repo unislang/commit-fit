@@ -43,8 +43,16 @@ export default defineConfig(
     },
   },
   {
+    files: ['apps/cli/src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: { 'no-console': 'error' },
+  },
+  {
     files: [
       'apps/cli/src/commands/impact{,.test}.ts',
+      'apps/cli/src/commands/{query,rewrite}.ts',
+      'apps/cli/src/repository-scan.ts',
+      'apps/cli/src/{logger,output,presentation}{,.test}.ts',
       'apps/cli/src/impact-view{,.test}.ts',
       'packages/analysis/src/{impact,line-coverage}{,.test}.ts',
     ],

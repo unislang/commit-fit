@@ -1,5 +1,7 @@
 /** @file Pace Git transfers and manage the lifetime of temporary and reusable bare clones. */
 
+import { logger, LogLevel } from './logger.js'
+import { count } from './presentation.js'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -58,7 +60,7 @@ export function cloneTransport(
       )
       nextStart = Date.now() + cloneIntervalMs
       const path = cache?.clones ? root : join(root, String(attempt))
-      const url = 'https://' + hostname + '/' + repo + '.git'
+      const url = `https://${hostname}/${repo}.git`
       const args = cache?.clones
         ? refreshArgs(path, url, branch)
         : [
@@ -112,15 +114,17 @@ export function cloneTransport(
       await shared?.defer(seconds * 1000)
       if (attempt >= retries || seconds > maxRetryAfterSeconds) {
         blocked = true
-        console.warn(
+        logger.log(
+          LogLevel.Warn,
           'Git transfer rate limit reached. Suspending clones for this command.',
+          { component: 'github-clone' },
         )
         throw Error('Git clone rate limit reached. Retry later.')
       }
-      console.warn(
-        'Git transfer throttled. Waiting at least ' +
-          String(seconds) +
-          ' seconds before retrying.',
+      logger.log(
+        LogLevel.Warn,
+        `Git transfer throttled. Waiting at least ${count(seconds, 'second')} before retrying.`,
+        { component: 'github-clone', waitSeconds: seconds },
       )
       nextStart = Math.max(nextStart, Date.now() + seconds * 1000)
     }

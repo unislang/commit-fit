@@ -8,6 +8,7 @@ import {
   type Snapshot,
   type HealthChange,
 } from '@commit-fit/domain'
+import { logger, LogLevel } from './logger.js'
 import { save } from './report-store.js'
 /** Where to keep the last published health result for one repository and optional branch. */
 export interface HistoryStore {
@@ -22,14 +23,16 @@ export interface HistoryStore {
  * @returns Previous snapshot or undefined when unavailable or incompatible.
  */
 export function previousSnapshot(store: HistoryStore) {
-  const file = join(store.directory, store.identity + '.json')
+  const file = join(store.directory, `${store.identity}.json`)
   if (!existsSync(file)) return
   try {
     const prior = snapshotSchema.parse(JSON.parse(readFileSync(file, 'utf8')))
     if (prior.identity === store.identity) return prior
   } catch {
-    console.error(
+    logger.log(
+      LogLevel.Warn,
       'Previous health snapshot cannot be read. Skipping comparison.',
+      { component: 'health-snapshot' },
     )
   }
   return undefined
@@ -66,7 +69,7 @@ export function prepareSnapshot(
   const publish = () => {
     save(
       store.directory,
-      store.identity + '.json',
+      `${store.identity}.json`,
       JSON.stringify(current, null, 2),
     )
   }
