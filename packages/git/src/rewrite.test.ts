@@ -76,7 +76,7 @@ describe('rewrite.ts', () => {
         /collapse/,
       )
     })
-    it('should preserve CRLF and verifies the object hash returned by Git', () => {
+    it('should preserve CRLF and verify the object hash returned by Git', () => {
       const plan = planRewrite(report, [id], () => revision)
       plan.writeObjects((buffer) => {
         assert.ok(buffer.toString().endsWith(entry.title + '\r\n\r\nbody\n'))

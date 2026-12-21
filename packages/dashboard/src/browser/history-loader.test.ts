@@ -11,7 +11,7 @@ describe('history-loader.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('loadHistory', () => {
-    it('should yield to the browser, consumes data scripts, and refuses truncated histories', async () => {
+    it('should yield to the browser, consume data scripts, and refuse truncated histories', async () => {
       document.body.innerHTML = '<main></main>'
       const row = analyze({
         id: 'a',

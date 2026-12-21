@@ -12,7 +12,7 @@ describe('word.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('word', () => {
-    it('should wrap native steps and preserves constrained nullable number fields', async () => {
+    it('should wrap native steps and preserve constrained nullable number fields', async () => {
       const schema = z.strictObject({
         count: z.int().nonnegative().nullable(),
         name: z.string(),

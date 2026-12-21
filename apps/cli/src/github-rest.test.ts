@@ -21,7 +21,7 @@ describe('github-rest.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('githubRest', () => {
-    it('should wait after the last successful request and retries only the limited page with a new timeout', async () => {
+    it('should wait after the last successful request and retry only the limited page with a new timeout', async () => {
       const wait = vi.fn().mockResolvedValue(undefined)
       const next = { link: '<https://untrusted.test>; rel="next"' }
       const http = vi
@@ -55,7 +55,7 @@ describe('github-rest.ts', () => {
       http.mockResolvedValueOnce(Response.json([], { headers: next }))
       await expect(rest.pages('user/repos')).rejects.toThrow('Incomplete')
     })
-    it('should honor headerless rate limits and suppresses later requests once the budget is spent', async () => {
+    it('should honor headerless rate limits and suppress later requests once the budget is spent', async () => {
       const wait = vi.fn().mockResolvedValue(undefined)
       const http = vi
         .fn()

@@ -64,7 +64,7 @@ describe('build.ts', async () => {
   afterEach(vi.restoreAllMocks)
 
   describe('build', () => {
-    it('should bundle offline tools, leaves AI optional and excludes developer files', async () => {
+    it('should bundle offline tools, leave AI optional and exclude developer files', async () => {
       await import('./build.js')
       expect(build).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({

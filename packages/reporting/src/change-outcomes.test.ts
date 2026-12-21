@@ -173,7 +173,7 @@ describe('change-outcomes.ts', () => {
       expect(sample?.rates.generated).toBeCloseTo(100 / 3)
       expect(changeOutcomes([parent, direct], [], settings).samples).toEqual([])
     })
-    it('should reject gaps and incomplete ranges and limits comparison depth', () => {
+    it('should reject gaps and incomplete ranges and limit comparison depth', () => {
       const broken = {
         ...revision,
         id: '2',

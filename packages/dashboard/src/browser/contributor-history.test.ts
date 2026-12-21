@@ -12,7 +12,7 @@ describe('contributor-history.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('contributorHistory', () => {
-    it('should align counts with both sides of every follow-up and filters the right author', () => {
+    it('should align counts with both sides of every follow-up and filter the right author', () => {
       const base: Profile = {
         author: 'ada',
         name: 'Ada',

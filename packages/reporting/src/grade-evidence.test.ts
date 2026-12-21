@@ -121,7 +121,7 @@ describe('grade-evidence.ts', () => {
         observer({ ...event, kind: 'task' })(commit).safety.flagged,
       ).toBeUndefined()
     })
-    it('should tie each signal to an eligible opportunity and honors file roles', () => {
+    it('should tie each signal to an eligible opportunity and honor file roles', () => {
       const observe = observer()
       const fn = { before: 9, after: 10, delta: 1 }
       const measured = {

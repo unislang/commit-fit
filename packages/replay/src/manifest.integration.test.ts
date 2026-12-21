@@ -14,7 +14,7 @@ describe('manifest.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('prepare', () => {
-    it('should pin PR snapshots, rejects traversal, unsafe file kinds and ambiguous experiments', (t) => {
+    it('should pin PR snapshots and reject traversal, unsafe file kinds and ambiguous experiments', (t) => {
       const cwd = mkdtempSync(join(tmpdir(), 'cf-manifest-'))
       t.onTestFinished(() => {
         rmSync(cwd, { recursive: true, force: true })

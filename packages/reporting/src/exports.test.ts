@@ -9,7 +9,7 @@ describe('exports.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('fileEvidenceCsv', () => {
-    it('should separate direct paths from association and leaves missing cells blank', () => {
+    it('should separate direct paths from association and leave missing cells blank', () => {
       expect(fileEvidenceCsv([])).toBe(
         '\uFEFFpath,touches,direct,associated_only\r\n',
       )

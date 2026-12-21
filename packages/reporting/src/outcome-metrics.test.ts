@@ -11,7 +11,7 @@ describe('outcome-metrics.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('historical', () => {
-    it('should use only earlier nonmissing observations and respects direction', () => {
+    it('should use only earlier nonmissing observations and respect direction', () => {
       const rows = Object.freeze([1, null, 5, 7, 3])
       expect(historical(metric, [9, ...rows], 4)).toMatchObject({
         reference: 4,

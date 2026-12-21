@@ -13,6 +13,8 @@ Maintain repeatable example data and checks that span package boundaries.
 | Review quality             | [complexity](complexity.test.ts) · [limits](complexity-limits.json) · [performance](report-performance.test.ts)                                                                    |
 | Build examples or releases | [demo](generate-demo.ts) · [credits](notices.ts) · [installation](distribution.test.ts)                                                                                            |
 
+The [test configuration](test-config.ts) validates [coverage inventory](coverage-inventory.ts). The [unit environment](unit-environment.ts) isolates filesystem calls and subprocesses.
+
 ## Expectations
 
 Run from the workspace root. Use synthetic fixtures. Keep thresholds strict. Remove obsolete complexity exceptions when a function improves.

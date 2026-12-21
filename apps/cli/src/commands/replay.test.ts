@@ -53,7 +53,7 @@ describe('replay.ts', async () => {
   afterEach(vi.restoreAllMocks)
 
   describe('registerReplay', () => {
-    it('should require a model and publishes failed comparisons with a nonzero exit', async (t) => {
+    it('should require a model and publish failed comparisons with a nonzero exit', async (t) => {
       const before = process.exitCode
       t.onTestFinished(() => {
         process.exitCode = before

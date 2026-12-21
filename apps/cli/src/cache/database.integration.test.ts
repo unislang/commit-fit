@@ -13,7 +13,7 @@ describe('database.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('withDatabase', () => {
-    it('should roll back failed operations and releases the writer lock for the next connection', async (t) => {
+    it('should roll back failed operations and release the writer lock for the next connection', async (t) => {
       const directory = mkdtempSync(join(tmpdir(), 'cf-state-'))
       t.onTestFinished(() => {
         rmSync(directory, { recursive: true, force: true })

@@ -13,7 +13,7 @@ describe('github-environment.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('githubEnvironment', () => {
-    it('should read only the configured token, prefers shell credentials and never loads dotenv globally', (t) => {
+    it('should read only the configured token, prefer shell credentials and never load dotenv globally', (t) => {
       const dir = mkdtempSync(join(tmpdir(), 'fit-env-'))
       t.onTestFinished(() => {
         rmSync(dir, { recursive: true, force: true })

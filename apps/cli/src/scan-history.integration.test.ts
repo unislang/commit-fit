@@ -33,7 +33,7 @@ describe('scan-history.ts', async () => {
   afterEach(vi.restoreAllMocks)
 
   describe('scanHistory', () => {
-    it('should resume completed work and rebuilds only reachable aggregate evidence', async (t) => {
+    it('should resume completed work and rebuild only reachable aggregate evidence', async (t) => {
       const cwd = mkdtempSync(join(tmpdir(), 'cf-resume-'))
       t.onTestFinished(() => {
         rmSync(cwd, { recursive: true, force: true })

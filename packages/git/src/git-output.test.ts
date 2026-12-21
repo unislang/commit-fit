@@ -9,7 +9,7 @@ describe('git-output.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('numstat', () => {
-    it('should retain literal path separators and rejects malformed counts', () => {
+    it('should retain literal path separators and reject malformed counts', () => {
       expect(numstat('2\t0\tfoo\tbar')).toEqual({
         path: 'foo\tbar',
         added: 2,
@@ -33,7 +33,7 @@ describe('git-output.ts', () => {
   })
 
   describe('sourcePairs', () => {
-    it('should distinguish absent revisions from truncated Git responses and counts bytes', () => {
+    it('should distinguish absent revisions from truncated Git responses and count bytes', () => {
       const sizes = Buffer.from('x:path with spaces missing\nabc blob 2\n')
       expect(batchSizes(sizes, 2)).toEqual([0, 2])
       expect(() => batchSizes(sizes, 1)).toThrow('Incomplete')

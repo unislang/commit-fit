@@ -130,7 +130,7 @@ describe('inventory.ts', () => {
       expect(run.restore('removed')).toEqual([])
       for (let i = 0; i < 66; i++) run.restore(String(i))
     })
-    it('should report unavailable manifest blobs and refuses a non-advancing batch', () => {
+    it('should report unavailable manifest blobs and refuse a non-advancing batch', () => {
       const policy = defaults.analysis.discovery
       const reader = {
         /**

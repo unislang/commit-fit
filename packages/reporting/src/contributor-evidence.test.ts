@@ -75,7 +75,7 @@ describe('contributor-evidence.ts', () => {
         evaluate({ ...a, files: [{ ...source, added: 0 }] }).observed.tests,
       ).toBeUndefined()
     })
-    it('should follow original IDs, includes day 30 and censors missing, inverted and immature dates', () => {
+    it('should follow original IDs, include day 30 and censor missing, inverted and immature dates', () => {
       const signal = {
         id: 'a',
         source: 'b',
@@ -127,7 +127,7 @@ describe('contributor-evidence.ts', () => {
         false,
       )
     })
-    it('should keep both directions on mixed changes and ignores anonymous, trivial, new and removed functions', () => {
+    it('should keep both directions on mixed changes and ignore anonymous, trivial, new and removed functions', () => {
       const evaluate = contributorEvidence({
         ...report,
         reporting: { ...defaults.reporting, functionComplexity: 12 },
@@ -176,7 +176,7 @@ describe('contributor-evidence.ts', () => {
         growth: { match: true, detail: 'a.ts · right 4 → 13' },
       })
     })
-    it('should accept configured CI measurements once per revision and preserves conflicting observations', () => {
+    it('should accept configured CI measurements once per revision and preserve conflicting observations', () => {
       const event = {
         commit: 'a',
         date: '2025-02-01',

@@ -39,7 +39,7 @@ describe('project-tree.ts', () => {
       host.querySelector<HTMLButtonElement>('.tree-home')?.click()
       expect(select).toHaveBeenLastCalledWith(undefined)
     })
-    it('should limit sibling groups and leaves large branches collapsed until opened', () => {
+    it('should limit sibling groups and leave large branches collapsed until opened', () => {
       const host = document.createElement('div')
       projectTree(
         host,

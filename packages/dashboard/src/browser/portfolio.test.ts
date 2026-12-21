@@ -11,7 +11,7 @@ describe('portfolio.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('showPortfolio', () => {
-    it('should compare independent organizations and preserves the chosen role in report links', () => {
+    it('should compare independent organizations and preserve the chosen role in report links', () => {
       const root = document.createElement('section')
       const role = document.createElement('select')
       role.add(new Option('All', ''))

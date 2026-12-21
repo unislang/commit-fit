@@ -13,7 +13,7 @@ describe('structure.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('structure', () => {
-    it('should compare structural evidence even at unchanged net complexity and resets nesting across functions', () => {
+    it('should compare structural evidence even at unchanged net complexity and reset nesting across functions', () => {
       expect(() => {
         structure().enter(identifier('x'), 'x')
       }).toThrow('source locations')

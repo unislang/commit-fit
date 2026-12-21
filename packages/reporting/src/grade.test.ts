@@ -173,7 +173,7 @@ describe('grade.ts', () => {
       expect(result.current.confidence).toBe('Low')
       expect(result.previous.grade).toBe('Unrated')
     })
-    it('should leave unknown dates blank on export and preserves unmeasured IDs for follow-up', () => {
+    it('should leave unknown dates blank on export and preserve unmeasured IDs for follow-up', () => {
       const report = snapshot(edits)
       const unknown = repositoryGrade({ ...report, generated: 'invalid' })
       expect(gradeCsv(unknown)).toContain('1,"current",,,"Unrated"')
@@ -188,7 +188,7 @@ describe('grade.ts', () => {
       expect(offline.current.areas.verification.rate).toBeNull()
       expect(offline.current.areas.verification.possible).toBe(20)
     })
-    it('should reserve F for explicit critical events and preserves their revision even with no other evidence', () => {
+    it('should reserve F for explicit critical events and preserve their revision even with no other evidence', () => {
       const c = edit(1)
       const critical = {
         ...ci(c),
@@ -238,7 +238,7 @@ describe('grade.ts', () => {
       ])
       expect(repositoryGrade(other).current.changes).toBe(0)
     })
-    it('should rate agreement across all five areas and respects limited scans, custom thresholds and changed scope', () => {
+    it('should rate agreement across all five areas and respect limited scans, custom thresholds and changed scope', () => {
       const full = [
         ...edits,
         ...edits.map((_, i) => edit(i + 100, '2026-03-01')),

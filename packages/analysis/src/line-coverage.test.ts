@@ -36,7 +36,7 @@ describe('line-coverage.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('lineEvidence', () => {
-    it('should limit status to the four public coverage values and keeps JSON compatible', () => {
+    it('should limit status to the four public coverage values and keep JSON compatible', () => {
       expectTypeOf(lineEvidence).returns.toEqualTypeOf<LineEvidence>()
       expectTypeOf<string>().not.toExtend<LineEvidence['status']>()
       expect(CoverageStatus).toEqual({
@@ -63,7 +63,7 @@ describe('line-coverage.ts', () => {
   })
 
   describe('lineCoverage', () => {
-    it('should join full paths, collapses repeated lines and only reports instrumented additions', () => {
+    it('should join full paths, collapse repeated lines and only report instrumented additions', () => {
       const result = lineCoverage(
         {
           'pkg/a.ts': counters,

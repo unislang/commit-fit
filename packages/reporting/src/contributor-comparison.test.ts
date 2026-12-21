@@ -76,7 +76,7 @@ describe('contributor-comparison.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('compareContributors', () => {
-    it('should order proportions with shared ranks, holds out small groups and preserves input', () => {
+    it('should order proportions with shared ranks, hold out small groups and preserve input', () => {
       const prior = structuredClone(report)
       const result = compareContributors(report, rows, 'tests')
       expect(result.rows.map((r) => [r.author, r.rank])).toEqual([
@@ -96,7 +96,7 @@ describe('contributor-comparison.ts', () => {
         expect(subset.rows.every((r) => r.rank === null)).toBe(true)
       }
     })
-    it('should filter ineligible revisions and distinguishes unclassified legacy files', () => {
+    it('should filter ineligible revisions and distinguish unclassified legacy files', () => {
       const [base] = rows
       assertFixture(base)
       const settings = {

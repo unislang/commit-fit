@@ -10,7 +10,7 @@ describe('canvas.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('paint', () => {
-    it('should paint measured cells at device resolution and leaves HTML usable without a context', () => {
+    it('should paint measured cells at device resolution and leave HTML usable without a context', () => {
       const canvas = document.createElement('canvas')
       const cell = document.createElement('button')
       const roundRect = vi.fn()

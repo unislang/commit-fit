@@ -11,7 +11,7 @@ describe('workflow.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('registerReplayWorkflow', () => {
-    it('should register a nested replay page and rejects unknown guidance variants', async () => {
+    it('should register a nested replay page and reject unknown guidance variants', async () => {
       const mastra = new Mastra({ logger: false })
       try {
         await registerReplayWorkflow(mastra, {

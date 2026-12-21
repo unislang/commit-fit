@@ -12,7 +12,7 @@ describe('selection.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('selection', () => {
-    it('should clear a focused revision on reset and cancels pending reads', () => {
+    it('should clear a focused revision on reset and cancel pending reads', () => {
       document.documentElement.innerHTML = markup.replace('__APP_CSS__', '')
       const cancel = vi.fn(),
         publish = vi.fn()

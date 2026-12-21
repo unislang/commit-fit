@@ -253,7 +253,7 @@ describe('analyze-commit.ts', () => {
         ['Platform', 'Tooling', 'Tests', 'Documentation', 'Code'],
       )
     })
-    it('should use all paths for scope and describes large changes using the dominant folders', () => {
+    it('should use all paths for scope and describe large changes using the dominant folders', () => {
       const paths = [
         '.env.example',
         'apps/cli/index.ts',

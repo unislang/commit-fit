@@ -33,7 +33,7 @@ describe('impact.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('changeImpact', () => {
-    it('should keep the shortest cause and traces independent routes to downstream tests', () => {
+    it('should keep the shortest cause and trace independent routes to downstream tests', () => {
       const r = changeImpact(graph, changes, new Map())
       expect(r.modules.map((m) => [m.path, m.distance, m.testVia])).toEqual([
         ['core.ts', 0, 'barrel.ts'],

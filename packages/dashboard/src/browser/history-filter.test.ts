@@ -11,7 +11,7 @@ describe('history-filter.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('filterHistory', () => {
-    it('should discard superseded scans and publishes only a complete, ordered selection', (t) => {
+    it('should discard superseded scans and publish only a complete, ordered selection', (t) => {
       vi.useFakeTimers()
       t.onTestFinished(() => {
         vi.useRealTimers()

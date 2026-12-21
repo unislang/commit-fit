@@ -84,7 +84,7 @@ describe('github.ts', async () => {
         githubSchema.parse({ hostname: 'token@host/path' }),
       ).toThrow()
     })
-    it('should skip disabled downloads and uses the configured token for optional metadata', async () => {
+    it('should skip disabled downloads and use the configured token for optional metadata', async () => {
       expect(await github(config).metadata('one/two')).toEqual({})
       vi.stubEnv('TEST_DEMO_TOKEN', 'demo')
       const api = github({
@@ -120,7 +120,7 @@ describe('github.ts', async () => {
         'one/two',
       )
     })
-    it('should validate remote identity, deduplicates inventory and preserves visibility gaps', async () => {
+    it('should validate remote identity, deduplicate inventory and preserve visibility gaps', async () => {
       const api = github(config)
       invoke.mockReturnValue({ stdout: 'demo' })
       const repo = {

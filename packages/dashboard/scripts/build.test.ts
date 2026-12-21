@@ -59,7 +59,7 @@ describe('build.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('build', () => {
-    it('should inline assets and rejects unsafe or malformed templates', async () => {
+    it('should inline assets and reject unsafe or malformed templates', async () => {
       await import('./build.js')
       expect(config.write).toHaveBeenCalledTimes(2)
       expect(config.write).toHaveBeenCalledWith(

@@ -9,7 +9,7 @@ describe('activity-context.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('monthlyContext', () => {
-    it('should use only prior active months and includes both usual range boundaries', () => {
+    it('should use only prior active months and include both normal range boundaries', () => {
       for (const [value, band] of [
         [1, 'below'],
         [2, 'typical'],
@@ -32,7 +32,7 @@ describe('activity-context.ts', () => {
         expect(result.get('2025-03')?.band).toBe('sparse')
       }
     })
-    it('should limit history to six months, handles ties and avoids a zero denominator', () => {
+    it('should limit history to six months, handle ties and avoid a zero denominator', () => {
       const months = new Map(
         [100, 100, 0, 0, 0, 0, 5, 7, 4, 8].map((n, i) => [
           '2025-' + String(i + 1).padStart(2, '0'),

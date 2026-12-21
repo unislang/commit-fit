@@ -88,7 +88,7 @@ describe('github-metadata.ts', () => {
   })
 
   describe('downloadKeyDates', () => {
-    it('should compare repository metadata across pages and preserves missing access as unknown', async (t) => {
+    it('should compare repository metadata across pages and preserve missing access as unknown', async (t) => {
       t.onTestFinished(() => {
         vi.unstubAllGlobals()
       })

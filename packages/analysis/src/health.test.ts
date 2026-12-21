@@ -21,7 +21,7 @@ describe('health.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('evaluateHealth', () => {
-    it('should preserve unknown evidence, measures maximum function delta and follows links', async () => {
+    it('should preserve unknown evidence, measure maximum function delta and follow links', async () => {
       expect(
         (await evaluateHealth(report)).filter((c) => c.status === 'unknown'),
       ).toHaveLength(6)
@@ -105,7 +105,7 @@ describe('health.ts', () => {
         },
       })
     })
-    it('should run custom observations once, combines facts and refuses missing or conflicting plugins', async () => {
+    it('should run custom observations once, combine facts and refuse missing or conflicting plugins', async () => {
       const measure = vi.fn(() => ({ value: 5 }))
       const plugin = { id: 'custom', measure }
       const any = ['custom', 'commits', 'flagged'].map((fact) => ({

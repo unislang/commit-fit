@@ -15,7 +15,7 @@ describe('health-snapshot.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('prepareSnapshot', () => {
-    it('should compare only committed checkpoints of the right repository and policy and strips observations', (t) => {
+    it('should compare only committed checkpoints of the right repository and policy and strip observations', (t) => {
       const directory = mkdtempSync(join(tmpdir(), 'fit-state-'))
       t.onTestFinished(() => {
         rmSync(directory, { recursive: true, force: true })

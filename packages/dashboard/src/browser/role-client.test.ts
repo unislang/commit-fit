@@ -56,7 +56,7 @@ describe('role-client.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('roleClient', () => {
-    it('should cancel transfers, rejects stale callbacks and reuses only finished indexes', () => {
+    it('should cancel transfers, reject stale callbacks and reuse only finished indexes', () => {
       vi.useFakeTimers()
       const first = port(),
         second = port(),
@@ -109,7 +109,7 @@ describe('role-client.ts', () => {
       expect(factory).toHaveBeenCalledTimes(2)
       expect(factory).toHaveBeenCalledWith()
     })
-    it('should move wide single commits to a worker and allows immediate cancellation', () => {
+    it('should move wide single commits to a worker and allow immediate cancellation', () => {
       vi.useFakeTimers()
       const source = commits[0]
       assertFixture(source, 'No fixture')
@@ -157,7 +157,7 @@ describe('role-client.ts', () => {
   })
 
   describe('openWorker', () => {
-    it('should handle blocked worker creation and cleans up blob URLs', () => {
+    it('should handle blocked worker creation and clean up blob URLs', () => {
       expect(openWorker()).toBeNull()
       const publish = vi.fn()
       roleClient(report, () => null).read([], view, publish)

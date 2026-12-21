@@ -50,7 +50,7 @@ describe('review-evidence.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('reviewEvidence', () => {
-    it('should keep reductions above the threshold visible and shows increases elsewhere in the file', () => {
+    it('should keep reductions above the threshold visible and show increases elsewhere in the file', () => {
       const { list, open } = render(reduction)
       expect(list.textContent).toContain('Still needs review')
       expect(list.textContent).toContain('2 points above threshold')
@@ -76,7 +76,7 @@ describe('review-evidence.ts', () => {
       ['Review', 'medium'],
       ['Context', 'medium'],
     ] as const)(
-      'should use the %s priority for the left bar and keeps the badge neutral',
+      'should use the %s priority for the left bar and keep the badge neutral',
       (priority, severity) => {
         const { list } = render({
           ...finding,
@@ -130,7 +130,7 @@ describe('review-evidence.ts', () => {
       expect(lower.textContent).toContain('File complexity also fell')
       expect(lower.querySelector('.review-track .below')).toBeTruthy()
     })
-    it('should label a later comparison, exposes guidance and links directly to the measured commit', () => {
+    it('should label a later comparison, expose guidance and link directly to the measured commit', () => {
       const { list, open } = render({
         ...finding,
         location: { ...measured, line: 23, symbol: 'run' },

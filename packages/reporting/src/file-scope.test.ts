@@ -10,7 +10,7 @@ describe('file-scope.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('scopeCommit', () => {
-    it('should project only files matching both dimensions and keeps unlocated context', () => {
+    it('should project only file matching both dimensions and keep unlocated context', () => {
       const file = {
         path: 'a.ts',
         language: 'TS',
