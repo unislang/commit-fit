@@ -28,6 +28,7 @@ export default defineConfig({
         'analysis',
         'ai',
         'git',
+        'i18n',
         'dashboard',
         'replay',
         'composition',

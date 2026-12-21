@@ -11,6 +11,7 @@ Find the domain contracts and focused implementations shared by the CLI, replay 
 | Data contracts                | [domain](domain/README.md)                                          |
 | Read commits and measure them | [git](git/README.md) → [analysis](analysis/README.md)               |
 | Turn results into views       | [reporting](reporting/README.md) → [dashboard](dashboard/README.md) |
+| Format translated messages    | [i18n](i18n/README.md)                                              |
 | Review a patch                | [ai](ai/README.md)                                                  |
 | Run an experiment             | [composition](composition/README.md) · [replay](replay/README.md)   |
 

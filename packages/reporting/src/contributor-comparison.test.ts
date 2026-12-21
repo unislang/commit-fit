@@ -4,6 +4,7 @@ import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { defaults, type Commit, type Report } from '@commit-fit/domain'
 import {
   compareContributors,
+  contributorQuery,
   comparisonNote,
 } from './contributor-comparison.js'
 import { measures } from './contributor-evidence.js'
@@ -74,6 +75,27 @@ describe('contributor-comparison.ts', () => {
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
+
+  describe('contributorQuery', () => {
+    it('should reuse full-revision evidence across independent filtered projections', () => {
+      const query = contributorQuery(report)
+      const selected = rows
+        .slice(0, 3)
+        .map((row) => ({ ...row, files: [file] }))
+      expect(query(selected, 'tests').rows[0]?.rates.tests).toEqual({
+        hits: 3,
+        eligible: 3,
+      })
+      expect(query(selected, 'docs').rows[0]?.rates.docs).toEqual({
+        hits: 0,
+        eligible: 3,
+      })
+      expect(query(group('external', 1, 0), 'docs').rows[0]?.author).toBe(
+        'external',
+      )
+      expect(query([], 'docs').rows).toEqual([])
+    })
+  })
 
   describe('compareContributors', () => {
     it('should order proportions with shared ranks, hold out small groups and preserve input', () => {

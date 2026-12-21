@@ -1,17 +1,19 @@
 /** @file Compose terminal summaries from reusable fields without performing I/O. */
 import { clean } from '@commit-fit/analysis'
+import { createMessages, type CountKey } from '@commit-fit/i18n'
+const { text, precise } = createMessages(process.env.COMMIT_FIT_LOCALE)
 
+export { text }
 type Field = string | number
 
 /**
- * Pair a count with an English noun, accepting irregular plurals explicitly.
+ * Select a complete count phrase using the locale’s plural rules.
  * @param value - Number of observed items.
- * @param label - Singular noun or noun phrase.
- * @param plural - Plural noun, defaulting to a regular s ending.
+ * @param label - Catalog key for a count phrase.
  * @returns A single labeled value.
  */
-export function count(value: number, label: string, plural = `${label}s`) {
-  return [value, value === 1 ? label : plural].join(' ')
+export function count(value: number, label: CountKey) {
+  return text(label, { count: value })
 }
 
 /**
@@ -31,8 +33,12 @@ export function ratio(part: number, total: number) {
  * @returns The fraction and percentage, or an explicit empty state.
  */
 export function rate(hits: number, eligible: number) {
-  if (!eligible) return 'No observations'
-  return `${ratio(hits, eligible)} (${((100 * hits) / eligible).toFixed(1)}%)`
+  if (!eligible) return text('noObservations')
+  return text('rate', {
+    part: hits,
+    total: eligible,
+    percent: precise(hits / eligible),
+  })
 }
 
 /**

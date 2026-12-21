@@ -1,4 +1,5 @@
 /** @file Compare observable contributor practices within a selection and retain commit evidence. */
+import { createMessages } from '@commit-fit/i18n'
 import {
   contributorDefaults,
   defaults,
@@ -124,6 +125,88 @@ function exclusion(c: Commit, excluded: ReadonlySet<string>) {
 }
 
 /**
+ * Add a single eligible revision and preserve examples for the active metric.
+ * @param row - Accumulator local to this selection.
+ * @param c - Complete revision to evaluate.
+ * @param observe - Report-level evidence reader.
+ * @param metric - Active measure.
+ */
+function recordRevision(
+  row: ContributorRow,
+  c: Commit,
+  observe: ReturnType<typeof contributorEvidence>,
+  metric: Measure,
+) {
+  const { test, docs, observed } = observe(c)
+  row.changes++
+  row.testChanges += Number(test)
+  row.docChanges += Number(docs)
+  for (const key of measures) {
+    const value = observed[key]
+    if (!value) continue
+    row.rates[key].eligible++
+    row.rates[key].hits += Number(value.match)
+    if (key === metric) row.examples.push({ id: c.id, date: c.date, ...value })
+  }
+}
+
+/**
+ * Construct the policy and correction indexes once per immutable report.
+ * @param report - Complete scan and measurement policy.
+ * @returns A reader for successive filtered histories.
+ */
+function comparisonReader(report: Report) {
+  const policy = report.reporting?.contributors ?? contributorDefaults
+  const excluded = new Set(
+    policy.excludeAuthors.map((name) => name.toLowerCase()),
+  )
+  const observe = contributorEvidence(report)
+
+  const threshold =
+    report.reporting?.functionComplexity ??
+    defaults.reporting.functionComplexity
+  const { minimumChanges, followupDays } = policy
+  return (selected: readonly Commit[], metric: Measure) => {
+    const grouped = new Map<string, ContributorRow>()
+    const skipped = { shared: 0, unavailable: 0, excluded: 0, legacy: 0 }
+    for (const c of selected) {
+      const reason = exclusion(c, excluded)
+      if (reason) {
+        skipped[reason]++
+        continue
+      }
+      const row = grouped.get(c.author) ?? start(c)
+      grouped.set(c.author, row)
+      recordRevision(row, c, observe, metric)
+    }
+
+    return {
+      metric,
+      minimumChanges,
+      followupDays,
+      threshold,
+      skipped,
+      ...order([...grouped.values()], metric, minimumChanges),
+    }
+  }
+}
+
+/**
+ * Build a reusable dashboard query that compares complete revisions after file filtering.
+ * @param report - Source snapshot used for author and file evidence.
+ * @returns Reader retaining only the caller's selected revisions and their order.
+ */
+export function contributorQuery(report: Report) {
+  const revisions = new Map(report.commits.map((commit) => [commit.id, commit]))
+  const compare = comparisonReader(report)
+  return (selected: readonly Commit[], metric: Measure) =>
+    compare(
+      selected.map((commit) => revisions.get(commit.id) ?? commit),
+      metric,
+    )
+}
+
+/**
  * Group selected changes by resolved Git author without attributing shared or unavailable diffs.
  * @param report - Saved evidence including corrective references outside the active filters.
  * @param selected - Revisions matched by dashboard or CLI filters.
@@ -135,87 +218,26 @@ export function compareContributors(
   selected: readonly Commit[],
   metric: Measure,
 ) {
-  const policy = report.reporting?.contributors ?? contributorDefaults
-  const excluded = new Set(
-    policy.excludeAuthors.map((name) => name.toLowerCase()),
-  )
-  const observe = contributorEvidence(report)
-  const grouped = new Map<string, ContributorRow>()
-  const skipped = { shared: 0, unavailable: 0, excluded: 0, legacy: 0 }
-  for (const c of selected) {
-    const reason = exclusion(c, excluded)
-    if (reason) {
-      skipped[reason]++
-      continue
-    }
-    const row = grouped.get(c.author) ?? start(c)
-    grouped.set(c.author, row)
-    const { test, docs, observed } = observe(c)
-    row.changes++
-    row.testChanges += Number(test)
-    row.docChanges += Number(docs)
-    for (const key of measures) {
-      const value = observed[key]
-      if (!value) continue
-      row.rates[key].eligible++
-      row.rates[key].hits += Number(value.match)
-      if (key === metric)
-        row.examples.push({ id: c.id, date: c.date, ...value })
-    }
-  }
-  const { minimumChanges, followupDays } = policy
-  const threshold =
-    report.reporting?.functionComplexity ??
-    defaults.reporting.functionComplexity
-  return {
-    metric,
-    minimumChanges,
-    followupDays,
-    threshold,
-    skipped,
-    ...order([...grouped.values()], metric, minimumChanges),
-  }
+  return comparisonReader(report)(selected, metric)
 }
 
 /**
  * Explain the selected denominator and any reason to withhold a rank.
  * @param comparison - One scoped comparison with its eligibility settings.
+ * @param text - Localized message formatter for CLI and dashboard consumers.
  * @returns Shared guidance for interactive and terminal views.
  */
 export function comparisonNote(
   comparison: ReturnType<typeof compareContributors>,
+  text = createMessages().text,
 ) {
   const { metric, minimumChanges, followupDays, threshold, ranked, skipped } =
     comparison
-  const additions = 'Changes adding source lines that also add lines to '
-  const complexity =
-    'Changes to existing named functions reaching complexity ' +
-    String(threshold) +
-    ' on either side. '
-  const ci =
-    'Measured changes in coverage, mutation score or verified behaviors. '
-  const help = {
-    tests: additions + 'test files. Check relevance and execution.',
-    docs:
-      additions +
-      'documentation files. Inline comments are outside this measure.',
-    simpler: complexity + 'At least one became simpler.',
-    growth: complexity + 'At least one grew more complex.',
-    gains: ci + 'At least one measure improved.',
-    losses: ci + 'At least one measure declined.',
-    followups:
-      'Code changes with ' +
-      String(followupDays) +
-      ' days of history and a recorded fix or revert within that window. Verify why.',
-  }
-  const order = ranked
-    ? 'Highest rate first. Compare similar work.'
-    : 'No rank. Two qualifying authors with different rates are required.'
   return [
-    help[metric],
-    order,
-    'Minimum ' + String(minimumChanges) + ' eligible changes per author.',
-    skipped.legacy ? 'Rescan to classify older file records.' : '',
+    text(`${metric}Help`, { threshold, days: followupDays }),
+    text(ranked ? 'ranking' : 'noRanking'),
+    text('minimumEvidence', { count: minimumChanges }),
+    skipped.legacy ? text('rescan') : '',
   ]
     .join(' ')
     .trim()

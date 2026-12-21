@@ -99,6 +99,22 @@ describe('grade.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('repositoryGrade', () => {
+    it.each([
+      [54, false],
+      [55, true],
+      [56, true],
+    ] as const)(
+      'should honor the inclusive 55 percent floor with %i observations',
+      (n, sufficient) => {
+        const commits = Array.from({ length: 100 }, (_, i) => edit(i))
+        const result = repositoryGrade({
+          ...snapshot(commits),
+          evidence: commits.slice(0, n).map((c) => ci(c)),
+          reporting: reportingSchema.parse({ grading: { minimumShare: 0.55 } }),
+        })
+        expect(result.current.areas.verification.sufficient).toBe(sufficient)
+      },
+    )
     it('should report exact boundaries, a conservative overall grade and no double counting', () => {
       for (const [index, letter] of [
         [1, 'A'],

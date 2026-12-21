@@ -27,6 +27,7 @@ Git → analysis → reporting → CLI → offline dashboard, JSON and CSV
 - Dependent modules or test gaps → [change impact](docs/change-impact.md)
 - Author comparisons → [signals and eligibility](docs/contributors.md)
 - Trends, role metrics or export rows → [reporting](packages/reporting/src/README.md)
+- Localized counts, messages or dates → [i18n](packages/i18n/README.md). Bind stable values separately from translated labels.
 - Charts, filters, paging or accessibility → [browser](packages/dashboard/src/browser/README.md)
 - Provider or structured patch review → [AI](packages/ai/src/README.md)
 - Workflow binding or composition DSL → [compiler](packages/composition/src/README.md)

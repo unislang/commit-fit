@@ -8,7 +8,7 @@ Group changes for role-based views, compute entropy and coupling and expose qual
 
 | Change                                                   | Start here                                                                                                                   |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Panel membership                                         | [views](views.ts) · [query](query.ts) · [exports](index.ts)                                                                  |
+| Panel membership                                         | [views](views.ts) · [query](query.ts) · [panel projections](query-panels.ts) · [exports](index.ts)                           |
 | Paths and totals                                         | [scope](file-scope.ts) · [signals](signals.ts) · [summary](summary.ts) · [CSV](exports.ts)                                   |
 | [Contributor comparisons](../../../docs/contributors.md) | [observations](contributor-evidence.ts) · [eligibility and ordering](contributor-comparison.ts)                              |
 | Repository grading                                       | [Windows and grades](grade.ts) · [Eligibility and outcomes](grade-evidence.ts) · [Rubric](../../../docs/repository-grade.md) |
@@ -16,6 +16,8 @@ Group changes for role-based views, compute entropy and coupling and expose qual
 | Reference bands                                          | [metrics](outcome-metrics.ts) · [changes](change-outcomes.ts) · [trials](replay-outcomes.ts)                                 |
 
 ## Expectations
+
+Keep selection and evidence independent of display text. [Localized messages](../../i18n/README.md) supply captions and comparison guidance only.
 
 Reuse `roleQuery(report)` per immutable report. Preserve UTC periods, first-parent comparisons, skipped pair counts and evidence IDs. Separate direct file findings from shared commits.
 
