@@ -1,9 +1,29 @@
 /** @file Apply strict type-aware linting and enforce TypeScript project source. */
 
+import { readFileSync } from 'node:fs'
+import { z } from 'zod'
 import js from '@eslint/js'
+import type { Linter } from 'eslint'
 import { defineConfig } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 
+// Enforce the strict limit by default. The integration gate also checks every
+// individual legacy function, so a file ceiling cannot be reused by another function.
+const limits = z
+  .array(z.object({ key: z.string(), score: z.int().min(36) }))
+  .parse(
+    JSON.parse(
+      readFileSync(
+        new URL('./scripts/function-size-limits.json', import.meta.url),
+        'utf8',
+      ),
+    ),
+  )
+const ceilings = new Map<string, number>()
+for (const { key, score } of limits) {
+  const path = key.slice(0, key.indexOf(' · '))
+  ceilings.set(path, Math.max(ceilings.get(path) ?? 35, score))
+}
 export default defineConfig(
   {
     ignores: [
@@ -33,6 +53,29 @@ export default defineConfig(
     },
   },
   {
+    files: ['**/*.{ts,tsx,mts,cts}'],
+    ignores: ['**/*.test.*', '**/*.d.ts'],
+    rules: {
+      'max-lines-per-function': [
+        'error',
+        { max: 35, skipComments: true, skipBlankLines: true },
+      ],
+      'max-lines': [
+        'error',
+        { max: 350, skipComments: true, skipBlankLines: true },
+      ],
+    },
+  },
+  ...Array.from(ceilings, ([file, max]): Linter.Config => ({
+    files: [file],
+    rules: {
+      'max-lines-per-function': [
+        'error',
+        { max, skipComments: true, skipBlankLines: true },
+      ],
+    },
+  })),
+  {
     files: ['apps/*/src/**/*.ts', 'packages/*/src/**/*.ts'],
     ignores: ['**/*.test.ts', '**/*.d.ts'],
     rules: {
@@ -58,10 +101,6 @@ export default defineConfig(
       'packages/analysis/src/{impact,line-coverage}.ts',
     ],
     rules: {
-      'max-lines-per-function': [
-        'error',
-        { max: 35, skipComments: true, skipBlankLines: true },
-      ],
       'prefer-template': 'error',
     },
   },

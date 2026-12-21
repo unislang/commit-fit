@@ -1,4 +1,4 @@
-/** @file Review cyclomatic complexity above ten and block new or growing high-complexity functions. */
+/** @file Block new or growing function size and complexity violations across workspace source. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { z } from 'zod'
@@ -9,31 +9,94 @@ import sonar from 'eslint-plugin-sonarjs'
 import { relative } from 'node:path'
 
 describe('complexity.ts', () => {
+  type Reading = { key: string; score: number }
+
+  /**
+   * Spend each legacy allowance once, even for callbacks with identical source signatures.
+   * @param readings - All measured scores in source order.
+   * @param baseline - Previously accepted high scores.
+   * @returns New or increased readings and allowances no longer used.
+   */
+  function compareScores(
+    readings: readonly Reading[],
+    baseline: readonly Reading[],
+  ) {
+    const remaining = new Map(baseline.map((row) => [row.key, row.score]))
+    const violations = readings.filter((row) => {
+      const maximum = row.key.endsWith(' · max-lines-per-function') ? 35 : 15
+      if (row.score <= maximum) return false
+      const limit = remaining.get(row.key) ?? maximum
+      remaining.delete(row.key)
+      return row.score > limit
+    })
+    return { violations, unused: [...remaining.keys()] }
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
+
+  describe('compareScores', () => {
+    const reading = { key: 'callback', score: 16 }
+    it('should reject new and growing long functions, including callbacks', () => {
+      const key = 'input.ts · (row) => { · max-lines-per-function'
+      const atLimit = { key, score: 35 }
+      const existing = { key, score: 36 }
+      const grown = { key, score: 37 }
+      expect(compareScores([atLimit, existing], []).violations).toEqual([
+        existing,
+      ])
+      expect(compareScores([existing, grown], [existing]).violations).toEqual([
+        grown,
+      ])
+      expect(compareScores([atLimit], [existing]).unused).toEqual([key])
+    })
+    it('should reject duplicate uses of one allowance', () => {
+      expect(compareScores([reading, reading], [reading])).toEqual({
+        violations: [reading],
+        unused: [],
+      })
+    })
+    it('should reject a higher score and identify retired allowances', () => {
+      expect(
+        compareScores(
+          [reading, { key: 'old', score: 15 }],
+          [
+            { ...reading, score: 15 },
+            { key: 'old', score: 19 },
+          ],
+        ),
+      ).toEqual({ violations: [reading], unused: ['old'] })
+    })
+  })
 
   describe('complexity', () => {
     it('should prevent new complexity violations and limit existing outliers', async () => {
       const engine = new ESLint({
         overrideConfigFile: true,
         overrideConfig: {
-          files: ['**/*.ts'],
+          files: ['**/*.{ts,tsx,cts,mts}'],
           languageOptions: { parser: tseslint.parser },
           plugins: { sonarjs: sonar },
           rules: {
+            'max-lines-per-function': [
+              'warn',
+              { max: 35, skipComments: true, skipBlankLines: true },
+            ],
             complexity: ['warn', 10],
             'sonarjs/cognitive-complexity': ['warn', 15],
           },
         },
-        ignorePatterns: ['**/*.test.ts', '**/*.d.ts', '**/dist/**'],
+        ignorePatterns: [
+          '**/*.test.*',
+          '**/*.d.ts',
+          '**/dist/**',
+          '**/node_modules/**',
+        ],
       })
       const results = await engine.lintFiles([
-        'apps/*/src/**/*.ts',
-        'packages/*/src/**/*.ts',
-        'packages/*/scripts/**/*.ts',
-        'apps/*/scripts/**/*.ts',
-        'scripts/**/*.ts',
+        '*.{ts,tsx,mts,cts}',
+        '{apps,packages,scripts}/**/*.{ts,tsx,mts,cts}',
       ])
 
       const readings = results.flatMap((result) => {
@@ -41,9 +104,10 @@ describe('complexity.ts', () => {
         const source = readFileSync(file, 'utf8').split(/\r?\n/)
         return result.messages.map((message) => {
           const rule = message.ruleId
-          const found = /(?:complexity of|Complexity from) (\d+)/.exec(
-            message.message,
-          )
+          const found =
+            /(?:complexity of |Complexity from |too many lines \()(\d+)/.exec(
+              message.message,
+            )
           if (!found || !rule) throw Error(file + ' · ' + message.message)
           const signature = source[message.line - 1]?.trim()
           if (!signature) throw Error('Missing function signature in ' + file)
@@ -59,19 +123,22 @@ describe('complexity.ts', () => {
         .parse(
           JSON.parse(readFileSync('scripts/complexity-limits.json', 'utf8')),
         )
-      const remaining = new Map(baseline.map((row) => [row.key, row.score]))
-      const complex = readings.filter((row) => row.score > 15)
-      const violations = complex.filter(
-        (row) => row.score > (remaining.get(row.key) ?? 15),
-      )
-      for (const row of complex) remaining.delete(row.key)
+      const sizes = z
+        .array(z.object({ key: z.string(), score: z.int().min(36) }))
+        .parse(
+          JSON.parse(readFileSync('scripts/function-size-limits.json', 'utf8')),
+        )
+      const { violations, unused } = compareScores(readings, [
+        ...baseline,
+        ...sizes,
+      ])
       mkdirSync('test-results', { recursive: true })
       writeFileSync(
         'test-results/complexity.json',
         JSON.stringify(readings, null, 2),
       )
       expect(violations).toEqual([])
-      expect([...remaining.keys()]).toEqual([])
+      expect(unused).toEqual([])
     }, 60000)
   })
 })
