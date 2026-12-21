@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import { defaults } from '@commit-fit/domain'
 import { importGraph } from './import-graph.js'
 import { changeImpact } from './impact.js'
+import { CoverageStatus } from './line-coverage.js'
 
 const files = new Map([
   ['core.ts', "import './barrel'"],
@@ -49,7 +50,7 @@ test('focus isolates a single source and reveals transitive consumers', () => {
   )
   expect(r.modules.find((m) => m.path === 'app.ts')).toMatchObject({
     distance: 2,
-    coverage: { status: 'zero' },
+    coverage: { status: CoverageStatus.Zero },
   })
   expect(r.tests[0]).toMatchObject({ changed: true, distance: 3 })
   expect(() =>

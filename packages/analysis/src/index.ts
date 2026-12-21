@@ -9,4 +9,8 @@ export { measureComplexity, compareComplexity } from './complexity.js'
 export { inventory } from './inventory.js'
 export { importGraph } from './import-graph.js'
 export { changeImpact } from './impact.js'
-export { lineCoverage } from './line-coverage.js'
+export {
+  CoverageStatus,
+  lineCoverage,
+  type LineEvidence,
+} from './line-coverage.js'

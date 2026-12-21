@@ -32,6 +32,55 @@ function walk(
 }
 
 /**
+ * Trace candidate tests back to affected modules without following unrelated inputs.
+ * @param graph - Import relationships and test classifications.
+ * @param steps - Affected files in breadth-first order.
+ * @param changes - Paths changed in the selected revision.
+ * @returns Reached paths, candidate tests and each reachable module’s next step toward a test.
+ */
+function testConnections(
+  graph: Graph,
+  steps: readonly Step[],
+  changes: ReadonlyMap<string, Files[number]['ranges']>,
+) {
+  const { dependencies, tests } = graph
+  const reached = new Set(steps.map((s) => s.path))
+  const linked = steps
+    .filter((s) => tests.has(s.path))
+    .map((s) => ({ ...s, changed: changes.has(s.path) }))
+  const connections = new Map(
+    walk(
+      linked.map((s) => s.path),
+      dependencies,
+      reached,
+    ).map((s) => [s.path, s.via]),
+  )
+  return { reached, linked, connections }
+}
+
+/**
+ * Select graph roots before walking the reverse dependencies.
+ * @param graph - Parsed modules and test identities.
+ * @param paths - Distinct changed paths.
+ * @param focus - Optional single starting path.
+ * @returns The selected changed production sources.
+ * @throws If the requested focus is not a changed production source.
+ */
+function changedSources(
+  graph: Graph,
+  paths: readonly string[],
+  focus?: string,
+) {
+  const sources = paths.filter(
+    (path) => graph.dependencies.has(path) && !graph.tests.has(path),
+  )
+  if (focus === undefined) return sources
+  if (!sources.includes(focus))
+    throw Error('Expected a changed, parsed source path')
+  return [focus]
+}
+
+/**
  * Classify affected modules and tests from a single revision without executing the project.
  * @param graph - Reverse dependencies and test classifications for the post-change tree.
  * @param files - First-parent file changes with ordered line ranges.
@@ -49,20 +98,11 @@ export function changeImpact(
   const { dependencies, consumers, tests, diagnostics } = graph
   const changes = new Map(files.map((f) => [f.path, f.ranges]))
   const paths = [...changes.keys()]
-  const sources = paths.filter((p) => dependencies.has(p) && !tests.has(p))
-  if (focus !== undefined && !sources.includes(focus))
-    throw Error('Expected a changed, parsed source path')
-  const steps = walk(focus === undefined ? sources : [focus], consumers)
-  const reached = new Set(steps.map((s) => s.path))
-  const linked = steps
-    .filter((s) => tests.has(s.path))
-    .map((s) => ({ ...s, changed: changes.has(s.path) }))
-  const connections = new Map(
-    walk(
-      linked.map((s) => s.path),
-      dependencies,
-      reached,
-    ).map((s) => [s.path, s.via]),
+  const steps = walk(changedSources(graph, paths, focus), consumers)
+  const { reached, linked, connections } = testConnections(
+    graph,
+    steps,
+    changes,
   )
   const modules = steps
     .filter((s) => !tests.has(s.path))

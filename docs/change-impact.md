@@ -49,6 +49,8 @@ Set `--coverage-root` to the original checkout root when the artifact contains a
 
 A **candidate test** is a file matching the configured test globs with an import path to a changed source. It may be a helper. `outsideTests` counts edits beyond the selected paths. A linked test can be unchanged, unexecuted or ineffective.
 
+In TypeScript, import `CoverageStatus` and `LineEvidence` from `@commit-fit/analysis`. Check `coverage.status !== CoverageStatus.Unknown` before reading counters. The JSON values remain `unknown`, `zero`, `partial` and `full`.
+
 **JSON** preserves all reachable `consumers`, including edges shared by multiple changed modules. In `modules` and `tests`, follow `via` toward the closest changed source. Follow a module’s `testVia` toward its nearest candidate. Distances count edges. Each path appears once even in a cycle. The terminal samples ten rows. Mermaid shows the first 30 files and shortens long labels.
 
 **Coverage** uses the maximum statement count per start line. `added` counts instrumented start lines inside added or replaced Git ranges. `missedAdded` lists those with zero hits. Deleted lines and non-instrumented additions have no new execution measurement. Full line execution leaves assertion quality and branch coverage open.
