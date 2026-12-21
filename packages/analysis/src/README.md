@@ -6,14 +6,14 @@ Compute per-change measurements and aggregate them using the scanned revision gr
 
 ## Structure
 
-| Change                                          | Start here                                                                                  |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Patch and classification                        | [analyze-commit](analyze-commit.ts) · [patch-signals](patch-signals.ts)                     |
-| [Change impact](../../../docs/change-impact.md) | [imports](import-graph.ts) · [traversal](impact.ts) · [line evidence](line-coverage.ts)     |
-| Function changes                                | [complexity](complexity.ts) · [structure](structure.ts) · [contracts](function-contract.ts) |
-| Historical projects                             | [inventory](inventory.ts) · [dependencies](dependencies.ts)                                 |
-| Health and metadata                             | [health](health.ts) · [automation](automation.ts) · [SBOM](sbom.ts)                         |
-| Corrective links                                | [contributor profiles](contributor-profiles.ts) · [public API](index.ts)                    |
+| Change                                          | Start here                                                                                                |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Patch and classification                        | [patch reader](patch-reader.ts) · [analyze-commit](analyze-commit.ts) · [patch-signals](patch-signals.ts) |
+| [Change impact](../../../docs/change-impact.md) | [imports](import-graph.ts) · [traversal](impact.ts) · [line evidence](line-coverage.ts)                   |
+| Function changes                                | [complexity](complexity.ts) · [structure](structure.ts) · [contracts](function-contract.ts)               |
+| Historical projects                             | [inventory](inventory.ts) · [dependencies](dependencies.ts)                                               |
+| Health and metadata                             | [health](health.ts) · [automation](automation.ts) · [SBOM](sbom.ts)                                       |
+| Corrective links                                | [contributor profiles](contributor-profiles.ts) · [public API](index.ts)                                  |
 
 ## Expectations
 

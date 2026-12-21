@@ -16,14 +16,36 @@ const manifest = z.object({
   main: z.string().optional(),
   exports: z.unknown().optional(),
 })
-const entry = z.union([
-  z.string(),
-  z.object({ import: z.string() }).transform((e) => e.import),
-])
-const rootExport = z.union([
-  entry,
-  z.object({ '.': entry }).transform((e) => e['.']),
-])
+enum RequestKind {
+  Import = 'import',
+  Require = 'require',
+}
+type Requests = Record<RequestKind, Set<string>>
+type Targets = Record<RequestKind, string | undefined>
+type Manifest = z.infer<typeof manifest>
+
+const conditions = z.record(z.string(), z.unknown())
+/**
+ * Resolve an explicit package root without substituting an incompatible condition.
+ * @param value - Package export string or ordered condition object.
+ * @param kind - Module loading mechanism at the call site.
+ * @returns The first compatible root, or undefined for unsupported exports.
+ */
+function exportedPath(value: unknown, kind: RequestKind) {
+  let selected = value
+  while (typeof selected !== 'string') {
+    const object = conditions.safeParse(selected).data
+    if (!object) return undefined
+    const key = Object.hasOwn(object, '.')
+      ? '.'
+      : Object.keys(object).find(
+          (k) => Object.is(k, kind) || k === 'default' || k === 'node',
+        )
+    if (!key) return undefined
+    selected = object[key]
+  }
+  return selected
+}
 const extensions = [
   '.ts',
   '.tsx',
@@ -36,6 +58,38 @@ const extensions = [
 ]
 
 /**
+ * Find a static value import or re-export and skip type-only declarations.
+ * @param node - Parsed node from a module.
+ * @returns The requested module when this declaration creates a runtime edge.
+ */
+function staticDependency(node: ast.Node) {
+  if (ast.isImportDeclaration(node)) {
+    if (
+      node.importKind !== 'type' &&
+      (!node.specifiers.length ||
+        node.specifiers.some(
+          (s) => !ast.isImportSpecifier(s) || s.importKind !== 'type',
+        ))
+    )
+      return node.source.value
+  } else if (
+    ast.isExportAllDeclaration(node) ||
+    ast.isExportNamedDeclaration(node)
+  ) {
+    if (
+      node.source &&
+      node.exportKind !== 'type' &&
+      (ast.isExportAllDeclaration(node) ||
+        node.specifiers.some(
+          (s) => !ast.isExportSpecifier(s) || s.exportKind !== 'type',
+        ))
+    )
+      return node.source.value
+  }
+  return undefined
+}
+
+/**
  * Identify literal runtime dependencies, omitting explicitly type-only edges.
  * @param body - Module source from Git.
  * @param syntax - Configured compiler dialect.
@@ -43,40 +97,20 @@ const extensions = [
  * @throws For unsupported syntax or excessive nesting.
  */
 function references(body: string, syntax: Syntax) {
-  const imports = new Set<string>()
+  const imports: Requests = { import: new Set(), require: new Set() }
   let computed = 0
   ast.traverseFast(parseModule(body, syntax), (node) => {
-    if (ast.isImportDeclaration(node)) {
-      if (
-        node.importKind !== 'type' &&
-        (!node.specifiers.length ||
-          node.specifiers.some(
-            (s) => !ast.isImportSpecifier(s) || s.importKind !== 'type',
-          ))
+    const dependency = staticDependency(node)
+    if (dependency !== undefined) imports.import.add(dependency)
+    if (!ast.isCallExpression(node)) return
+    const dynamic = ast.isImport(node.callee)
+    if (!dynamic && !ast.isIdentifier(node.callee, { name: 'require' })) return
+    const target = node.arguments[0]
+    if (!ast.isStringLiteral(target)) computed++
+    else
+      imports[dynamic ? RequestKind.Import : RequestKind.Require].add(
+        target.value,
       )
-        imports.add(node.source.value)
-    } else if (
-      ast.isExportAllDeclaration(node) ||
-      ast.isExportNamedDeclaration(node)
-    ) {
-      if (
-        node.source &&
-        node.exportKind !== 'type' &&
-        (ast.isExportAllDeclaration(node) ||
-          node.specifiers.some(
-            (s) => !ast.isExportSpecifier(s) || s.exportKind !== 'type',
-          ))
-      )
-        imports.add(node.source.value)
-    } else if (
-      ast.isCallExpression(node) &&
-      (ast.isImport(node.callee) ||
-        ast.isIdentifier(node.callee, { name: 'require' }))
-    ) {
-      const target = node.arguments[0]
-      if (ast.isStringLiteral(target)) imports.add(target.value)
-      else computed++
-    }
   })
   return { imports, computed }
 }
@@ -98,6 +132,47 @@ function locate(path: string, sources: ReadonlyMap<string, Syntax>) {
 }
 
 /**
+ * Resolve manifest entries or infer the source index of an unbuilt workspace.
+ * @param pkg - Workspace package metadata.
+ * @param root - Directory that contains the manifest.
+ * @param sources - Available source modules.
+ * @param inferred - Collector for convention-based resolutions.
+ * @returns Targets keyed by import and require requests.
+ */
+function packageTargets(
+  pkg: Manifest,
+  root: string,
+  sources: ReadonlyMap<string, Syntax>,
+  inferred: Set<string>,
+): Targets {
+  /**
+   * Match one loading mechanism to its supported entry point.
+   * @param kind - Syntax used by the importer.
+   * @returns Matching tracked module when the condition is supported.
+   */
+  function resolve(kind: RequestKind) {
+    const declared =
+      pkg.exports !== undefined
+        ? exportedPath(pkg.exports, kind)
+        : kind === RequestKind.Import
+          ? (pkg.module ?? pkg.main)
+          : pkg.main
+    if (pkg.exports !== undefined && !declared) return undefined
+    const exact = declared && locate(posix.join(root, declared), sources)
+    if (exact) return exact
+    const target =
+      locate(posix.join(root, 'src/index'), sources) ??
+      locate(posix.join(root, 'index'), sources)
+    if (target) inferred.add(target)
+    return target
+  }
+  return {
+    import: resolve(RequestKind.Import),
+    require: resolve(RequestKind.Require),
+  }
+}
+
+/**
  * Index workspace names without guessing between duplicate declarations.
  * @param packages - Parsed manifests by Git path.
  * @param sources - Available modules.
@@ -107,22 +182,15 @@ function workspace(
   packages: Map<string, z.infer<typeof manifest>>,
   sources: ReadonlyMap<string, Syntax>,
 ) {
-  const targets = new Map<string, string | undefined>()
-  const inferred: string[] = []
+  const targets = new Map<string, Targets | undefined>()
+  const inferred = new Set<string>()
   for (const [path, pkg] of packages) {
     if (!pkg.name) continue
     const root = posix.dirname(path)
-    const declared =
-      rootExport.safeParse(pkg.exports).data ?? pkg.module ?? pkg.main
-    const exact = declared && locate(posix.join(root, declared), sources)
-    const target =
-      exact ||
-      locate(posix.join(root, 'src/index'), sources) ||
-      locate(posix.join(root, 'index'), sources)
-    if (!exact && target) inferred.push(target)
-    targets.set(pkg.name, targets.has(pkg.name) ? undefined : target)
+    const entries = packageTargets(pkg, root, sources, inferred)
+    targets.set(pkg.name, targets.has(pkg.name) ? undefined : entries)
   }
-  return { targets, inferred }
+  return { targets, inferred: [...inferred] }
 }
 
 /**
@@ -192,7 +260,7 @@ function parseSources(
   const matches = matchRules()
   const tests = new Set<string>()
   const packages = new Map<string, z.infer<typeof manifest>>()
-  const pending = new Map<string, Set<string>>()
+  const pending = new Map<string, Requests>()
   let computed = 0
   for (let i = 0; i < files.length; i += batchFiles) {
     const batch = files.slice(i, i + batchFiles)
@@ -215,6 +283,16 @@ function parseSources(
 }
 
 /**
+ * Iterate both dependency kinds without allocating an expanded request list.
+ * @param refs - Literal imports of a module, grouped by loading mechanism.
+ * @returns One specifier and loading kind per distinct request.
+ */
+function* requests(refs: Requests) {
+  for (const kind of Object.values(RequestKind))
+    for (const specifier of refs[kind]) yield { kind, specifier }
+}
+
+/**
  * Retain only edges with two parsed endpoints, recording unresolved local paths.
  * @param pending - Runtime requests from each importer.
  * @param targets - Local workspace and alias entry points.
@@ -222,8 +300,8 @@ function parseSources(
  * @returns Adjacency lists in both directions and resolution failures.
  */
 function connect(
-  pending: ReadonlyMap<string, Set<string>>,
-  targets: ReadonlyMap<string, string | undefined>,
+  pending: ReadonlyMap<string, Requests>,
+  targets: ReadonlyMap<string, Targets | undefined>,
   modules: ReadonlyMap<string, Syntax>,
 ) {
   const dependencies = new Map<string, Set<string>>()
@@ -232,10 +310,10 @@ function connect(
   for (const [path, refs] of pending) {
     const edges = new Set<string>()
     dependencies.set(path, edges)
-    for (const specifier of refs) {
+    for (const { kind, specifier } of requests(refs)) {
       if (!specifier.startsWith('.') && !targets.has(specifier)) continue
       const target = targets.has(specifier)
-        ? targets.get(specifier)
+        ? targets.get(specifier)?.[kind]
         : locate(posix.join(posix.dirname(path), specifier), modules)
       if (!target || !pending.has(target)) {
         unresolved.push({ path, specifier })
@@ -248,6 +326,23 @@ function connect(
     }
   }
   return { dependencies, consumers, unresolved }
+}
+
+/**
+ * Apply explicitly configured aliases consistently for both request mechanisms.
+ * @param targets - Workspace entry points to override.
+ * @param aliases - Configured path targets.
+ * @param modules - Candidate modules.
+ */
+function addAliases(
+  targets: Map<string, Targets | undefined>,
+  aliases: Policy['importAliases'],
+  modules: ReadonlyMap<string, Syntax>,
+) {
+  for (const [name, path] of Object.entries(aliases)) {
+    const target = locate(posix.normalize(path), modules)
+    targets.set(name, { import: target, require: target })
+  }
 }
 
 /**
@@ -274,22 +369,17 @@ export function importGraph(
     policy,
   )
   const { targets, inferred } = workspace(packages, modules)
-  for (const [name, path] of Object.entries(policy.importAliases))
-    targets.set(name, locate(posix.normalize(path), modules))
-  const { dependencies, consumers, unresolved } = connect(
-    pending,
-    targets,
-    modules,
-  )
+  addAliases(targets, policy.importAliases, modules)
+  const graph = connect(pending, targets, modules)
 
   return {
-    dependencies,
-    consumers,
+    dependencies: graph.dependencies,
+    consumers: graph.consumers,
     tests,
     diagnostics: {
       parsed: pending.size,
       skipped,
-      unresolved,
+      unresolved: graph.unresolved,
       computed,
       inferred,
     },

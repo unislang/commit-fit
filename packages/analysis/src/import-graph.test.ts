@@ -50,11 +50,65 @@ describe('import-graph.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('importGraph', () => {
+    it('should trace conditional exports independently by request kind', () => {
+      const g = graph({
+        'pkg/package.json': JSON.stringify({
+          name: 'dual',
+          exports: { '.': { import: './esm.js', require: './classic.cjs' } },
+        }),
+        'pkg/esm.js': '',
+        'pkg/classic.cjs': '',
+        'module.js': "export * from 'dual'",
+        'legacy.test.cjs': "require('dual')",
+        'mixed.ts': "import('dual');require('dual');require('dual')",
+      })
+      expect(g.consumers.get('pkg/esm.js')).toEqual(
+        new Set(['module.js', 'mixed.ts']),
+      )
+      expect(g.consumers.get('pkg/classic.cjs')).toEqual(
+        new Set(['legacy.test.cjs', 'mixed.ts']),
+      )
+      expect(g.diagnostics.unresolved).toEqual([])
+    })
+    it('should resolve default and node conditions in order and reject blocked entries', () => {
+      const g = graph({
+        'pkg/package.json': JSON.stringify({
+          name: 'pkg',
+          exports: { node: { default: './ok.ts', import: './wrong.ts' } },
+        }),
+        'pkg/ok.ts': '',
+        'pkg/wrong.ts': '',
+        'unavailable/package.json': JSON.stringify({
+          name: 'blocked',
+          exports: { '.': null },
+        }),
+        'main.js': "import 'pkg';require('blocked')",
+      })
+      expect(g.dependencies.get('main.js')).toEqual(new Set(['pkg/ok.ts']))
+      expect(g.diagnostics.unresolved).toEqual([
+        { path: 'main.js', specifier: 'blocked' },
+      ])
+    })
+    it('should not guess an entry when the export condition is unavailable', () => {
+      const g = graph({
+        'pkg/package.json': JSON.stringify({
+          name: 'esm',
+          exports: { import: './entry.js' },
+        }),
+        'pkg/index.js': '',
+        'pkg/entry.js': '',
+        'main.cjs': "require('esm')",
+      })
+      expect(g.dependencies.get('main.cjs')).toEqual(new Set())
+      expect(g.diagnostics.unresolved).toEqual([
+        { path: 'main.cjs', specifier: 'esm' },
+      ])
+    })
     it('should resolve workspace exports, aliases, barrels, directories and literal runtime calls', () => {
       const g = graph(
         {
           'core/package.json':
-            '{"name":"@sample/core","exports":{".":{"import":"./lib/index.js"}}}',
+            '{"name":"@sample/core","exports":{".":{"import":"./lib/index.js","require":"./lib/index.js"}}}',
           'core/lib/index.ts':
             "export * from './parse.js'; export {foo} from './foo'; export const x=1",
           'core/lib/parse.ts': '',
