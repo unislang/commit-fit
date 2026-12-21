@@ -1,10 +1,11 @@
 /** @file Compare a group's measured activity to its own earlier active months. */
+import { text } from './locale.js'
 export const scale = {
-  sparse: { label: 'Limited history', mark: '·', fill: '#e4e9f0' },
-  below: { label: 'Below normal', mark: '↓', fill: '#c1ddff' },
-  typical: { label: 'Normal range', mark: '=', fill: '#bde8dc' },
-  above: { label: 'Above normal', mark: '↑', fill: '#ffe19e' },
-  spike: { label: 'At least double', mark: '↑↑', fill: '#a23820' },
+  sparse: { label: text('sparse'), mark: '·', fill: '#e4e9f0' },
+  below: { label: text('below'), mark: '↓', fill: '#c1ddff' },
+  typical: { label: text('Normal range'), mark: '=', fill: '#bde8dc' },
+  above: { label: text('above'), mark: '↑', fill: '#ffe19e' },
+  spike: { label: text('spike'), mark: '↑↑', fill: '#a23820' },
 } as const
 export type MonthContext = { band: keyof typeof scale; explanation: string }
 const monthKey = /^\d{4}-(0[1-9]|1[0-2])$/
@@ -41,23 +42,19 @@ export function monthlyContext(totals: ReadonlyMap<string, number>) {
         const band = classify(current / median)
         result.set(month, {
           band,
-          explanation:
-            scale[band].label +
-            ' · ' +
-            current.toLocaleString() +
-            ' vs ' +
-            median.toLocaleString() +
-            ' median across ' +
-            String(count) +
-            ' prior active months.',
+          explanation: text('median', {
+            label: scale[band].label,
+            current,
+            median,
+            count,
+          }),
         })
         continue
       }
     }
     result.set(month, {
       band: 'sparse',
-      explanation:
-        'Limited history · Need three earlier active months and a positive median.',
+      explanation: text('lack'),
     })
   }
   return result

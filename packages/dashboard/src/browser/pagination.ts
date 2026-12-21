@@ -1,7 +1,20 @@
 /** @file Page an immutable selection without accumulating rows or repeating its query. */
 
+import { text } from './locale.js'
 import { el } from './element.js'
 
+/**
+ * Reject invalid or repeated jumps.
+ * @param value - Requested page.
+ * @param current - Displayed page.
+ * @param count - Maximum page.
+ * @returns Whether the page should change.
+ */
+function validPage(value: number, current: number, count: number) {
+  return (
+    Number.isInteger(value) && value >= 1 && value <= count && value !== current
+  )
+}
 /**
  * Accept direct jumps without re-rendering when Enter is followed by blur.
  * @param controls - Parent of the labeled number field.
@@ -16,13 +29,13 @@ export function pageNumber(
   count: number,
   select: (page: number) => void,
 ) {
-  const label = el(controls, 'label', 'Page ', 'inline')
+  const label = el(controls, 'label', text('page'), 'inline')
   const jump = el(label, 'input')
   jump.type = 'number'
   jump.min = '1'
   jump.max = String(count)
-  jump.setAttribute('aria-label', 'Page of ' + unit)
-  label.append(' of ' + count.toLocaleString())
+  jump.setAttribute('aria-label', text('pageOf', { unit }))
+  label.append(` ${text('ofPages', { count })}`)
   label.hidden = count <= 2
   let current = 1
   /**
@@ -30,13 +43,7 @@ export function pageNumber(
    */
   function submit() {
     const value = jump.valueAsNumber
-    if (
-      Number.isInteger(value) &&
-      value >= 1 &&
-      value <= count &&
-      current !== value
-    )
-      select(value)
+    if (validPage(value, current, count)) select(value)
     else jump.value = String(current)
   }
   jump.onchange = submit
@@ -52,6 +59,62 @@ export function pageNumber(
   }
 }
 
+/**
+ * Append a labeled pager outside the region it updates.
+ * @param host - Container for the controls.
+ * @param unit - Collection being paged.
+ * @returns Control handles.
+ */
+function pagerControls(host: HTMLElement, unit: string) {
+  const controls = el(host, 'div', '', 'inline pager window-controls')
+  controls.setAttribute('role', 'group')
+  controls.setAttribute('aria-label', text('pagination', { unit }))
+  const status = el(controls, 'small')
+  status.setAttribute('role', 'status')
+  const previous = el(controls, 'button', text('prevPage', { unit }))
+  const next = el(controls, 'button', text('nextPage', { unit }))
+
+  return { controls, previous, next, status }
+}
+/**
+ * Keep page controls and focus aligned with the visible interval.
+ * @param handles - Mounted controls.
+ * @param unit - Collection being paged.
+ * @param count - Number of pages.
+ * @param display - Render one page and return its displayed range.
+ * @returns Page navigation callback.
+ */
+function bindPager(
+  handles: ReturnType<typeof pagerControls>,
+  unit: string,
+  count: number,
+  display: (page: number) => { first: number; last: number; total: number },
+) {
+  const { controls, previous, next, status } = handles
+  const setPage = pageNumber(controls, unit, count, show)
+  let page = 0
+  /**
+   * Select a valid page, anchoring partial pages at the older end for charts.
+   * @param value - Requested one-based page number.
+   */
+  function show(value: number) {
+    page = value
+    setPage(page)
+    previous.disabled = page === 1
+    next.disabled = page === count
+    status.textContent = text('pageRange', { ...display(page), unit })
+  }
+  previous.onclick = () => {
+    show(page - 1)
+    if (previous.disabled) next.focus()
+  }
+  next.onclick = () => {
+    show(page + 1)
+    if (next.disabled) previous.focus()
+  }
+
+  return show
+}
 /**
  * Bind a page cursor to one filtered, ordered snapshot. A fresh binding resets it.
  * @param host - Dedicated controls region, outside the content it replaces.
@@ -78,46 +141,21 @@ export function paginate<T>(
     return
   }
   const count = Math.ceil(items.length / size)
-  const controls = el(host, 'div', '', 'inline pager window-controls')
-  controls.setAttribute('role', 'group')
-  controls.setAttribute('aria-label', unit + ' pagination')
-  const status = el(controls, 'small')
-  status.setAttribute('role', 'status')
-  const previous = el(controls, 'button', 'Previous ' + unit)
-  const next = el(controls, 'button', 'Next ' + unit)
-  const setPage = pageNumber(controls, unit, count, show)
-  let page = 0
-  /**
-   * Select a valid page, anchoring partial pages at the older end for charts.
-   * @param value - Requested one-based page number.
-   */
-  function show(value: number) {
-    page = value
-    setPage(page)
-    const offset =
-      (page - 1) * size - (recent ? count * size - items.length : 0)
-    const start = Math.max(0, offset)
-    const end = Math.min(items.length, offset + size)
-    previous.disabled = page === 1
-    next.disabled = page === count
-    status.textContent =
-      (start + 1).toLocaleString() +
-      '–' +
-      end.toLocaleString() +
-      ' of ' +
-      items.length.toLocaleString() +
-      ' ' +
-      unit
-    render(items.slice(start, end), start)
-  }
-  previous.onclick = () => {
-    show(page - 1)
-    if (previous.disabled) next.focus()
-  }
-  next.onclick = () => {
-    show(page + 1)
-    if (next.disabled) previous.focus()
-  }
+  const { controls, previous, next, status } = pagerControls(host, unit)
+  const show = bindPager(
+    { controls, previous, next, status },
+    unit,
+    count,
+    (page) => {
+      const offset =
+        (page - 1) * size - (recent ? count * size - items.length : 0)
+      const start = Math.max(0, offset)
+      const end = Math.min(items.length, offset + size)
+
+      render(items.slice(start, end), start)
+      return { first: start + 1, last: end, total: items.length }
+    },
+  )
   show(recent ? count : 1)
 }
 

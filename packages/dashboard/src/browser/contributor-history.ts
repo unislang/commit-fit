@@ -1,6 +1,8 @@
 /** @file Display contribution history, finding patterns and evidence for linked follow-ups. */
 
 import type { Profile } from '@commit-fit/domain'
+import { html, render } from 'lit-html'
+import { text as message, number } from './locale.js'
 import { evidenceBrowser } from './evidence-browser.js'
 import { paginate } from './pagination.js'
 import { el } from './element.js'
@@ -29,12 +31,15 @@ function table(root: HTMLElement, caption: string, headings: string[]) {
 function findings(root: HTMLElement, p: Profile) {
   const sorted = Object.entries(p.patterns).sort(([, a], [, b]) => b - a)
   if (!sorted.length) {
-    el(root, 'p', 'No review findings in this scan.', 'profile-empty')
+    el(root, 'p', message('emptyRules'), 'profile-empty')
     return
   }
   const controls = el(root, 'div')
-  const body = table(root, 'Review findings', ['Rule', 'Commits'])
-  paginate(controls, sorted, 'rules', { size: 5 }, (rows) => {
+  const body = table(root, message('reviewFindings'), [
+    message('rule'),
+    message('Commits'),
+  ])
+  paginate(controls, sorted, message('rules'), { size: 5 }, (rows) => {
     body.replaceChildren()
     for (const [rule, count] of rows) {
       const row = body.insertRow()
@@ -43,7 +48,7 @@ function findings(root: HTMLElement, p: Profile) {
       const bar = el(cell, 'span')
       el(bar, 'i').style.width =
         String((100 * count) / Math.max(1, p.count)) + '%'
-      el(cell, 'b', count.toLocaleString())
+      el(cell, 'b', number(count))
     }
   })
 }
@@ -55,17 +60,17 @@ function findings(root: HTMLElement, p: Profile) {
  */
 function followups(root: HTMLElement, p: Profile, open: Select) {
   if (!p.signals.length) {
-    el(root, 'p', 'No linked fixes or reverts in this scan.', 'profile-empty')
+    el(root, 'p', message('emptyLinks'), 'profile-empty')
     return
   }
-  el(root, 'h3', 'Linked changes')
+  el(root, 'h3', message('links'))
   evidenceBrowser(
     root,
     p.signals,
     {
       unit: 'linked changes',
-      positive: 'Fixes',
-      negative: 'Reverts',
+      positive: message('fixes'),
+      negative: message('reverts'),
       /**
        * Identify observations in the first outcome group.
        * @param item - Individual evidence record.
@@ -74,35 +79,99 @@ function followups(root: HTMLElement, p: Profile, open: Select) {
       match: (item) => item.kind === 'fix',
     },
     (target, rows) => {
-      const body = table(target, 'Linked changes', [
-        'Date',
-        'Type',
-        'Original',
-        'Follow-up',
-      ])
-      for (const link of rows) {
-        const row = body.insertRow()
-        const date = link.date.slice(0, 10)
-        el(row.insertCell(), 'time', date).dateTime = date
-        el(row.insertCell(), 'span', link.kind, 'tag')
-        for (const [role, id] of [
-          ['original', link.id],
-          ['follow-up', link.source],
-        ] as const) {
-          const control = el(
-            row.insertCell(),
-            'button',
-            id.slice(0, 10),
-            'link mono',
-          )
-          control.setAttribute('aria-label', 'Open ' + role + ' commit ' + id)
-          control.onclick = () => {
-            open(id)
-          }
-        }
-      }
+      linkedRows(target, rows, open)
     },
   )
+}
+/**
+ * Render one linked-change page and its accessible actions.
+ * @param target - Page host.
+ * @param rows - Visible correction links.
+ * @param open - Revision selection.
+ */
+function linkedRows(
+  target: HTMLElement,
+  rows: Profile['signals'],
+  open: Select,
+) {
+  const body = table(target, message('links'), [
+    message('date'),
+    message('Type'),
+    message('original'),
+    message('followUp'),
+  ])
+  for (const link of rows) {
+    const row = body.insertRow()
+    const date = link.date.slice(0, 10)
+    el(row.insertCell(), 'time', date).dateTime = date
+    el(row.insertCell(), 'span', link.kind, 'tag')
+    for (const [role, id] of [
+      ['originalCommit', link.id],
+      ['relatedCommit', link.source],
+    ] as const) {
+      const control = el(
+        row.insertCell(),
+        'button',
+        id.slice(0, 10),
+        'link mono',
+      )
+      control.setAttribute('aria-label', message(role, { id }))
+      control.onclick = () => {
+        open(id)
+      }
+    }
+  }
+}
+/**
+ * Render a localized profile heading at all display sizes.
+ * @param item - Owner disclosure.
+ * @param p - Contributor profile.
+ */
+function profileSummary(item: HTMLDetailsElement, p: Profile) {
+  const stats = [
+    [p.count, 'profileCommit'],
+    [p.churn, 'profileLine'],
+    [p.signals.length, 'profileLink'],
+  ] as const
+  const summary = el(item, 'summary')
+  render(
+    html`<span class="profile-name"
+        ><b>${p.name || p.author}</b
+        >${p.review ? html`<span class="warn">${message('pair')}</span>` : null}</span
+      >
+      <span class="profile-stats"
+        >${stats.map(([count, label]) => html`<span><b>${number(count)}</b><span> ${message(label, { count })}</span></span>`)}</span
+      >`,
+    summary,
+  )
+}
+/**
+ * Render contributor totals without creating the detailed evidence until requested.
+ * @param root - Contributor list.
+ * @param p - Immutable contributor profile.
+ * @param filter - Select this contributor.
+ * @param open - Open a linked revision.
+ */
+function profile(root: HTMLElement, p: Profile, filter: Select, open: Select) {
+  const item = el(root, 'details')
+  profileSummary(item, p)
+  item.ontoggle = () => {
+    if (!item.open || item.children.length > 1) return
+    const body = el(item, 'div', undefined, 'profile-body')
+    const bar = el(body, 'div', undefined, 'profile-tools')
+    el(bar, 'span', p.author)
+    const button = el(bar, 'button', message('filterAuthor'))
+    button.setAttribute(
+      'aria-label',
+      message('filterName', { author: p.author }),
+    )
+    button.onclick = () => {
+      filter(p.author)
+    }
+    const panes = el(body, 'div', undefined, 'profile-panes')
+    findings(el(panes, 'section'), p)
+    followups(el(panes, 'section'), p, open)
+  }
 }
 /**
  * Build expandable profiles for contributors in the visible selection.
@@ -121,51 +190,11 @@ export function contributorHistory(
 ) {
   const matches = profiles.filter((p) => visible.has(p.author))
   const controls = el(root, 'div')
-  paginate(controls, matches, 'contributors', { size: 20 }, (rows) => {
+  paginate(controls, matches, message('authorUnit'), { size: 20 }, (rows) => {
     while (controls.nextSibling) controls.nextSibling.remove()
     for (const p of rows) {
-      const item = el(root, 'details')
-      const summary = el(item, 'summary')
-      const identity = el(summary, 'span', undefined, 'profile-name')
-      el(identity, 'b', p.name || p.author)
-      if (p.review) el(identity, 'span', 'Pair review', 'warn')
-      const stats = el(summary, 'span', undefined, 'profile-stats')
-      for (const [n, unit] of [
-        [p.count, 'commit'],
-        [p.churn, 'line changed'],
-        [p.signals.length, 'linked change'],
-      ] as const) {
-        const stat = el(stats, 'span')
-        el(stat, 'b', n.toLocaleString())
-        const label =
-          n === 1
-            ? unit
-            : unit === 'line changed'
-              ? 'lines changed'
-              : unit + 's'
-        el(stat, 'span', ' ' + label)
-      }
-      item.ontoggle = () => {
-        if (!item.open || item.children.length > 1) return
-        const body = el(item, 'div', undefined, 'profile-body')
-        const bar = el(body, 'div', undefined, 'profile-tools')
-        el(bar, 'span', p.author)
-        const button = el(bar, 'button', 'Filter by author')
-        button.setAttribute('aria-label', 'Filter by author ' + p.author)
-        button.onclick = () => {
-          filter(p.author)
-        }
-        const panes = el(body, 'div', undefined, 'profile-panes')
-        findings(el(panes, 'section'), p)
-        followups(el(panes, 'section'), p, open)
-      }
+      profile(root, p, filter, open)
     }
-    if (!rows.length)
-      el(
-        root,
-        'p',
-        'No contributors match the current filters.',
-        'profile-empty',
-      )
+    if (!rows.length) el(root, 'p', message('noContributors'), 'profile-empty')
   })
 }

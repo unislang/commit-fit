@@ -1,5 +1,6 @@
 /** @file Validate embedded data and coordinate shared repository dashboard interactions. */
 
+import { languagePicker, number, text } from './locale.js'
 import { showGrade } from './grade.js'
 import { repositoryGrade } from '@commit-fit/reporting'
 import { timeExplorer } from './trends.js'
@@ -35,6 +36,9 @@ function snapshot() {
   const portfolio = portfolioSchema.safeParse(payload)
   start(portfolio.success ? portfolio.data : reportSchema.parse(payload))
 }
+languagePicker(document, (url) => {
+  location.assign(url)
+})
 snapshot()
 
 /**
@@ -63,57 +67,31 @@ function start(data: Report | Portfolio) {
   if (bar instanceof HTMLElement && content) pageNavigation(bar, content)
 }
 
+type Actions = ReturnType<typeof selection>
+type Routes = ReturnType<typeof routing>
+type Views = {
+  data: Report
+  actions: Actions
+  map: ReturnType<typeof explorer>
+  drawOverview: ReturnType<typeof overview>
+  drawReport: ReturnType<typeof brief>
+  drawLog?: ReturnType<typeof changeLog> | undefined
+  trends?: ReturnType<typeof timeExplorer>
+}
 /**
- * Bind report filters, navigation, charts and change details to one selection.
- * @param data - Validated repository report.
- * @throws If a required report control is absent or malformed.
+ * Bind the selection recovery action and repository-wide grade.
+ * @param data - Complete repository snapshot.
+ * @param actions - Selection commands.
+ * @throws For malformed dashboard controls.
  */
-function render(data: Report) {
-  const drawOverview = overview(
-    data,
-    (key, value) => {
-      filter(key, value)
-    },
-    (id) => {
-      openDiff(id)
-    },
-    (id) => {
-      find(id)
-    },
-    () => {
-      browseFiles()
-    },
-  )
+function configure(data: Report, actions: Actions) {
+  const { reset, drill } = actions
   showActivity(requiredElement('#recency'), data)
-  let drawLog: ReturnType<typeof changeLog> | undefined
   requiredElement('#repo').textContent =
     data.repo + ' / ' + data.head.slice(0, 9)
   requiredElement('#provider').textContent =
     data.provider + ' · ' + data.generated.slice(0, 10)
 
-  const {
-    fileScope,
-    drill,
-    filter,
-    find,
-    update,
-    reset,
-    clearFocus,
-    focused,
-    showRoleFilters,
-    browseFiles,
-    syncReviewScope,
-  } = selection(data, present, () => {
-    drawReport.cancel()
-  })
-  /**
-   * Reveal a specific revision in the change log.
-   * @param id - Commit ID.
-   */
-  const openDiff = (id: string) => {
-    drill('Commit ' + id.slice(0, 9), [id])
-  }
-  const empty = requiredElement('#selection-empty')
   const clearSelection = button('#selection-empty button')
   const scanned = data.commits.length > 0
   requiredElement('#empty-title').textContent = scanned
@@ -131,98 +109,190 @@ function render(data: Report) {
     reset()
     drill(label, ids)
   })
-  const map = explorer(data, drill)
-  let trends: ReturnType<typeof timeExplorer> | undefined
-  const drawReport = brief(requiredElement('#reports'), data, (entry) => {
-    drill(entry.label, entry.ids)
-  })
-
-  const { roles, persona, reportScope, route } = routing(data, (page) => {
-    showRoleFilters(page === 'reports' || page === 'trends')
-    syncReviewScope()
-    const changes = page === 'changes'
-    if (!changes) clearFocus()
-    const section = requiredElement('#' + page)
-    if (page === 'health' && !section.childElementCount)
-      showHealth(section, data, (id) => {
-        reset()
-        openDiff(id)
-      })
-    if (page === 'projects' && !section.childElementCount)
-      projects(section, data, (project) => {
-        reset()
-        filter('Project', project)
-        location.hash = '#overview'
-      })
-    if (!changes && drawLog) {
-      drawLog.dispose()
-      drawLog = undefined
-    }
-
-    update()
-  })
-  /**
-   * Format numeric labels using the active locale.
-   * @param n - Numeric value.
-   * @returns Localized display text.
-   */
-  const fmt = (n: number) => n.toLocaleString()
-  /**
-   * Initialize playback on demand and pause it when leaving the time view.
-   * @param rows - Current history selection.
-   */
-  function presentTrends(rows: Commit[]) {
-    if (!requiredElement('#trends').hidden) {
-      trends ??= timeExplorer(requiredElement('#trends'), drill)
-      trends.update(rows)
-    } else trends?.pause()
+}
+/**
+ * Open a single revision with the shared selection.
+ * @param actions - Selection commands.
+ * @param id - Exact revision identifier.
+ */
+function openDiff(actions: Actions, id: string) {
+  actions.drill('Commit ' + id.slice(0, 9), [id])
+}
+/**
+ * Release a hidden log and lazily mount one-time sections.
+ * @param views - Report controllers.
+ * @param page - Destination route.
+ */
+function activate(views: Views, page: string) {
+  const { actions, data } = views
+  const {
+    showRoleFilters,
+    syncReviewScope,
+    clearFocus,
+    filter,
+    reset,
+    update,
+  } = actions
+  showRoleFilters(page === 'reports' || page === 'trends')
+  syncReviewScope()
+  const changes = page === 'changes'
+  if (!changes) clearFocus()
+  const section = requiredElement('#' + page)
+  if (page === 'health' && !section.childElementCount)
+    showHealth(section, data, (id) => {
+      reset()
+      openDiff(actions, id)
+    })
+  if (page === 'projects' && !section.childElementCount)
+    projects(section, data, (project) => {
+      reset()
+      filter('Project', project)
+      location.hash = '#overview'
+    })
+  if (!changes && views.drawLog) {
+    views.drawLog.dispose()
+    views.drawLog = undefined
   }
-  /**
-   * Publish the completed selection only to views on the active route.
-   * @param rows - All matches in repository order.
-   */
-  function present(rows: Commit[]) {
-    empty.hidden =
-      rows.length > 0 ||
-      !requiredElement('#health').hidden ||
-      !requiredElement('#projects').hidden
-    const back = document.querySelector('.portfolio-back')
-    if (back) back.setAttribute('href', '../../index.html' + persona.value)
-    if (!requiredElement('#reports').hidden) {
-      const index = persona.selectedIndex - 1
-      drawReport(
-        rows,
-        index,
-        () => {
-          map(
-            requiredElement('#exploreRole'),
-            rows.filter((c) => c.parents.length < 2 && !c.diffUnavailable),
-            roles[index],
-          )
-        },
-        fileScope(),
-      )
-      requiredElement('#reportsLink').setAttribute('href', persona.value)
-    }
-    if (!requiredElement('#overview').hidden) {
-      map(requiredElement('#exploreHome'), rows)
-      drawOverview(rows)
-    }
-    presentTrends(rows)
-    requiredElement('#navCount').textContent = fmt(rows.length)
-    const count =
-      fmt(rows.length) + ' of ' + fmt(data.commits.length) + ' commits'
-    requiredElement('#results').textContent = count
-    reportScope.textContent = 'Filters · ' + count
-    if (!requiredElement('#changes').hidden) {
-      drawLog ??= changeLog(
-        requiredElement('#log'),
-        button('#more'),
-        data.evidence ?? [],
-        signed,
-      )
-      drawLog(rows, focused())
-    }
+
+  update()
+}
+/**
+ * Render the active role after its filtered report has arrived.
+ * @param views - Mounted report views.
+ * @param routes - Active navigation.
+ * @param rows - Selected revisions.
+ */
+function presentRole(views: Views, routes: Routes, rows: Commit[]) {
+  const { persona, roles } = routes
+  const {
+    map,
+    drawReport,
+    actions: { fileScope },
+  } = views
+  const back = document.querySelector('.portfolio-back')
+  if (back) back.setAttribute('href', '../../index.html' + persona.value)
+  if (!requiredElement('#reports').hidden) {
+    const index = persona.selectedIndex - 1
+    drawReport(
+      rows,
+      index,
+      () => {
+        map(
+          requiredElement('#exploreRole'),
+          rows.filter((c) => c.parents.length < 2 && !c.diffUnavailable),
+          roles[index],
+        )
+      },
+      fileScope(),
+    )
+    requiredElement('#reportsLink').setAttribute('href', persona.value)
   }
-  route()
+}
+/**
+ * Compute the active chart only while visible and release playback on exit.
+ * @param views - Report controllers.
+ * @param rows - Filtered history.
+ */
+function presentTrends(views: Views, rows: Commit[]) {
+  if (!requiredElement('#trends').hidden) {
+    views.trends ??= timeExplorer(
+      requiredElement('#trends'),
+      views.actions.drill,
+    )
+    views.trends.update(rows)
+  } else views.trends?.pause()
+}
+/**
+ * Synchronize the current route with the selected data.
+ * @param views - Mounted report views.
+ * @param routes - Active navigation.
+ * @param rows - Selected revisions.
+ */
+function present(views: Views, routes: Routes, rows: Commit[]) {
+  const { data, map, drawOverview, actions } = views
+  const empty = requiredElement('#selection-empty')
+  empty.hidden =
+    rows.length > 0 ||
+    !requiredElement('#health').hidden ||
+    !requiredElement('#projects').hidden
+
+  presentRole(views, routes, rows)
+  if (!requiredElement('#overview').hidden) {
+    map(requiredElement('#exploreHome'), rows)
+    drawOverview(rows)
+  }
+
+  presentTrends(views, rows)
+  requiredElement('#navCount').textContent = number(rows.length)
+  const count = text('resultCount', {
+    selected: rows.length,
+    total: data.commits.length,
+  })
+  requiredElement('#results').textContent = count
+  routes.reportScope.textContent = text('filtersCount', { count })
+  if (!requiredElement('#changes').hidden) {
+    views.drawLog ??= changeLog(
+      requiredElement('#log'),
+      button('#more'),
+      data.evidence ?? [],
+      signed,
+    )
+    views.drawLog(rows, actions.focused())
+  }
+}
+
+/**
+ * Defer action lookups until the user interacts with a mounted chart.
+ * @param data - Repository report.
+ * @param getActions - Reader for selection commands.
+ * @returns Overview renderer.
+ * @throws For invalid dashboard controls.
+ */
+function bindOverview(data: Report, getActions: () => Actions) {
+  return overview(
+    data,
+    (key, value) => {
+      getActions().filter(key, value)
+    },
+    (id) => {
+      openDiff(getActions(), id)
+    },
+    (id) => {
+      getActions().find(id)
+    },
+    () => {
+      getActions().browseFiles()
+    },
+  )
+}
+/**
+ * Bind shared navigation, filters and report views before the first route.
+ * @param data - Repository report.
+ * @throws When required dashboard controls are missing.
+ */
+function render(data: Report) {
+  const drawOverview = bindOverview(data, () => actions)
+  const actions = selection(
+    data,
+    (rows) => {
+      present(views, routes, rows)
+    },
+    () => {
+      views.drawReport.cancel()
+    },
+  )
+  configure(data, actions)
+  const views: Views = {
+    data,
+    actions,
+    drawOverview,
+    map: explorer(data, actions.drill),
+    drawReport: brief(requiredElement('#reports'), data, (entry) => {
+      actions.drill(entry.label, entry.ids)
+    }),
+  }
+  const routes = routing(data, (page) => {
+    activate(views, page)
+  })
+  routes.route()
 }

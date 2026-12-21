@@ -6,7 +6,7 @@ Keep chart bindings independent of application routing.
 
 ## Structure
 
-[overview.ts](overview.ts) connects [selection totals](../../../../reporting/src/summary.ts), [diff series](../diff-timeline.ts) and [data tables](../chart-table.ts).
+[Overview](overview.ts) binds [metric cards](metrics.ts) and [chart options](overview-options.ts). It connects [selection totals](../../../../reporting/src/summary.ts), [diff series](../diff-timeline.ts) and [data tables](../chart-table.ts).
 
 ## Expectations
 

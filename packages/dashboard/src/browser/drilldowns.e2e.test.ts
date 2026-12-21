@@ -11,6 +11,43 @@ import { ok as assertFixture } from 'node:assert/strict'
 test.describe('main.ts', () => {
   const demo = pathToFileURL(resolve('examples/demo.html')).href
 
+  test.describe('languagePicker', () => {
+    // Exercise the standalone file in Spanish. Captions change while stable filters and the flagged log keep the same records.
+    test('should preserve the active route and bind translated controls to the original metrics', async ({
+      page,
+    }) => {
+      await page.goto(demo + '#overview')
+      await page.locator('#reportLocale').selectOption('es')
+      await expect(page.locator('html')).toHaveAttribute('lang', 'es')
+      await expect(page.locator('#title')).toHaveText('Resumen del repositorio')
+      await expect(page.locator('.grade-toggle')).toHaveText(
+        'Detalles de calificación',
+      )
+      await page.setViewportSize({ width: 1280, height: 900 })
+      const group = page.locator('[data-control=group]')
+      await group.selectOption({ label: 'Autor' })
+      await expect(group).toHaveValue('Author')
+      await expect(page.locator('.map-stage table')).toHaveAttribute(
+        'aria-label',
+        /por Autor/,
+      )
+      const metric = page.locator('#contributions select')
+      await metric.selectOption({ label: 'Documentación añadida' })
+      await expect(metric).toHaveValue('docs')
+      await expect(page.locator('.contribution-note')).toContainText(
+        'Se excluyen los comentarios',
+      )
+      await page.getByRole('link', { name: /Commits marcados/ }).click()
+      await expect(page.locator('#title')).toHaveText('Commits marcados')
+      await expect(page.locator('#results')).toHaveText('57 de 84 commits')
+      await expect(page.locator('#status')).toHaveValue('With alerts')
+      await expect(page.locator('#log summary .warn')).toHaveCount(50)
+      await page.locator('#reportLocale').selectOption('en')
+      await expect(page.locator('#title')).toHaveText('Flagged commits')
+      await expect(page.locator('#results')).toHaveText('57 of 84 commits')
+    })
+  })
+
   test.describe('changeLog', () => {
     // Use the count as the expected result set.
     // A drill-down that silently drops a filter can still land on the correct page.

@@ -1,6 +1,13 @@
 /** @file Coordinate activity selections, real month windows and responsive map updates. */
 import type { Report, Commit } from '@commit-fit/domain'
-import { activityMap, associations, type Selection } from './activity-map.js'
+import { text } from './locale.js'
+import {
+  Group,
+  Measure,
+  activityMap,
+  associations,
+  type Selection,
+} from './activity-map.js'
 import { drawGrid, monthlyBuckets, syncSelection } from './activity-grid.js'
 import { activityView, inspection } from './activity-view.js'
 import { paint } from './canvas.js'
@@ -15,7 +22,11 @@ type Focus = {
   search: string
 }
 type Open = (name: string, ids: string[]) => void
-const standard = { title: 'All roles', group: 'Folder', metric: 'Commits' }
+const standard = {
+  title: 'All roles',
+  group: Group.Folder,
+  metric: Measure.Commits,
+}
 const size = 6
 
 /**
@@ -26,20 +37,28 @@ const size = 6
  * @returns Human-readable pager status.
  */
 function groupRange(start: number, count: number, total: number) {
-  if (!count) return 'No matching groups. Try a different group or measure.'
-  return `${(start + 1).toLocaleString()}–${(start + count).toLocaleString()} of ${total.toLocaleString()} groups`
+  if (!count) return text('noGroups')
+  return text('groupRange', { first: start + 1, last: start + count, total })
 }
 
+/**
+ * Read the localized caption independently of the stable option value.
+ * @param select - Active map control.
+ * @returns Visible group or measurement.
+ */
+function caption(select: HTMLSelectElement) {
+  return select.selectedOptions.item(0)?.text ?? select.value
+}
 /** Keep one report's selection and baseline independent of other explorers. */
 class ActivityExplorer {
   private readonly ui = activityView()
   private readonly labels: ReturnType<typeof associations>
   private rows: Commit[] = []
-  private preset = standard
+  private preset: Preset = standard
   private model: ReturnType<typeof activityMap>
   private page = 0
   private end = 0
-  private active: Selection = { label: 'All matching changes', rows: [] }
+  private active: Selection = { label: text('allMatching'), rows: [] }
   private baseline: Selection | undefined
   private focus: Focus | undefined
   private cells: HTMLElement[] = []
@@ -84,9 +103,9 @@ class ActivityExplorer {
   private updateInspector() {
     const { info, pin, zoom, go } = this.ui
     inspection(info, this.active, this.baseline, this.focus?.selection.label)
-    pin.textContent = this.baseline ? 'Clear comparison' : 'Pin to compare'
+    pin.textContent = this.baseline ? text('clearPin') : text('pin')
     pin.disabled = !this.baseline && !this.active.rows.length
-    zoom.textContent = this.focus ? 'Back to all groups' : 'Break down'
+    zoom.textContent = this.focus ? text('back') : text('breakdown')
     zoom.disabled = !this.focus && !this.active.rows.length
     go.disabled = !this.active.rows.length
   }
@@ -105,11 +124,8 @@ class ActivityExplorer {
     ui.monthBar.hidden = this.width >= this.model.months.length
     ui.navigation.hidden = total <= size
     ui.status.textContent = groupRange(this.page, count, total)
-    ui.stage.hidden =
-      ui.aside.hidden =
-      ui.table.hidden =
-      ui.help.hidden =
-        !count
+    ui.aside.hidden = !count && !this.focus
+    ui.stage.hidden = ui.table.hidden = ui.help.hidden = !count
     ui.footer.classList.toggle('empty-state', !count)
     ui.legend.hidden = !count || ui.coloring.selectedIndex !== 0
   }
@@ -120,14 +136,18 @@ class ActivityExplorer {
    */
   private describeScale(maximum: number) {
     const { settings, metric, group, explain, legend } = this.ui
-    settings.textContent = `${metric.value} by ${group.value.toLowerCase()}`
+    const label = caption(metric)
+    settings.textContent = text('by', {
+      metric: label,
+      group: caption(group).toLowerCase(),
+    })
     settings.setAttribute(
       'aria-label',
-      `Map settings · ${settings.textContent}`,
+      text('mapSettings', { label: settings.textContent }),
     )
     explain.textContent = legend.hidden
-      ? `Darker cells mean more ${metric.value.toLowerCase()} on this page. Peak ${maximum.toLocaleString()}. Months use the author date (MM/YY). File, folder, language and project totals count only matching lines. Flags apply to commits.`
-      : 'Normal range is 50–150% of each row’s median over 3–6 prior active months. Dashes mean no matches. Partial months can look low. Activity alone does not establish quality.'
+      ? text('volumeHelp', { metric: label.toLowerCase(), maximum })
+      : text('normalHelp')
   }
 
   /**
@@ -146,7 +166,7 @@ class ActivityExplorer {
       )
     )
       return
-    this.active = groups[0] ?? { label: 'No selection', rows: [] }
+    this.active = groups[0] ?? { label: text('noSelection'), rows: [] }
     this.updateInspector()
   }
 
@@ -184,8 +204,8 @@ class ActivityExplorer {
     )
     this.describeScale(maximum)
     this.cells = drawGrid(table, buckets, {
-      metric: metric.value,
-      group: group.value,
+      metric: caption(metric),
+      group: caption(group),
       relative: !legend.hidden,
       months,
       maximum,
@@ -216,7 +236,10 @@ class ActivityExplorer {
       this.labels,
     )
     this.end = this.model.months.length
-    this.active = this.model.ranked[0] ?? { label: 'No selection', rows: [] }
+    this.active = this.model.ranked[0] ?? {
+      label: text('noSelection'),
+      rows: [],
+    }
     this.updateInspector()
     this.draw()
   }
@@ -263,7 +286,7 @@ class ActivityExplorer {
       end: this.end,
       search: search.value,
     }
-    group.value = group.value === 'File' ? 'Author' : 'File'
+    group.value = Object.is(group.value, Group.File) ? Group.Author : Group.File
     this.refresh()
   }
 

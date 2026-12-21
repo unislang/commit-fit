@@ -11,6 +11,30 @@ describe('evidence-browser.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('evidenceBrowser', () => {
+    it('should explain an empty group and pluralize the next action', () => {
+      const root = document.createElement('div')
+      const draw = vi.fn()
+      const groups = {
+        unit: 'records',
+        positive: 'Yes',
+        negative: 'No',
+        match: vi.fn().mockReturnValue(true),
+      } as const
+      evidenceBrowser(root, [], groups, draw)
+      expect(root.querySelector('button')?.textContent).toBe('View 0 changes')
+      expect(root.textContent).toContain('No changes in this group.')
+      root.replaceChildren()
+      const row = { date: '2025-01-05' }
+      evidenceBrowser(root, [row], groups, draw)
+      expect(root.querySelector('button')?.textContent).toBe('View 1 change')
+      expect(
+        root
+          .querySelector('.evidence-periods button')
+          ?.getAttribute('aria-label'),
+      ).toBe('2025-01 · 1 record')
+      expect(groups.match).toHaveBeenCalledExactlyOnceWith(row)
+      expect(draw).toHaveBeenCalledTimes(0)
+    })
     it('should bound the plot and the rows across year, month, type and empty groups', () => {
       const root = document.createElement('div')
       const data = Array.from({ length: 10000 }, (_, i) => ({

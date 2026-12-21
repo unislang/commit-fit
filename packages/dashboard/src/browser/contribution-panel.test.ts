@@ -81,6 +81,28 @@ describe('contribution-panel.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('contributionPanel', () => {
+    it('should count documentation in the original revision when a language filter hides it', () => {
+      const root = document.createElement('div')
+      const revision = {
+        ...base,
+        files: [file, { ...file, path: 'README.md', role: 'docs' as const }],
+      }
+      const draw = contributionPanel(
+        root,
+        { ...report, commits: [revision] },
+        vi.fn(),
+      )
+      draw([base])
+      const selector = root.querySelector('select')
+      expect(selector).toBeTruthy()
+      selector
+        ?.querySelector('option[value="docs"]')
+        ?.setAttribute('selected', '')
+      selector?.dispatchEvent(new Event('change'))
+      expect(root.querySelector('.chosen i')?.getAttribute('style')).toContain(
+        '100%',
+      )
+    })
     it('should compare filtered changes and open both sides of each attributed follow-up', () => {
       const root = document.createElement('div')
       const open = vi.fn()
@@ -134,7 +156,7 @@ describe('contribution-panel.ts', () => {
       const draw = contributionPanel(root, report, vi.fn())
       draw([])
       expect(root.textContent).toContain('No individual changes')
-      draw([base])
+      draw([{ ...base, id: 'b' }])
       const select = root.querySelector('select')
       assertFixture(select)
       /**

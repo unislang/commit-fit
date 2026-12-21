@@ -2,6 +2,10 @@
 
 [All guides](README.md) · [Overview](#follow-a-count) · [Activity map](#read-the-activity-map) · [Prioritize review work](#prioritize-review-work) · [Walk through time](#walk-through-time) · [Repository health](#repository-health) · [Read the commit size charts](#read-the-commit-size-charts)
 
+### Language
+
+Use **Language / Idioma** in the footer or open the report with `?lang=es` before the page fragment. Switching languages reloads the current page and resets unsaved filters. The Spanish preview covers navigation, counts, grades, the activity map, contributor history and paging controls. Other panels, source data and report text may still appear in English. Both catalogs ship with the report.
+
 Open **[Grade details](repository-grade.md)** on Overview or Health to compare the last two periods. Select a concern or evidence gap to see the underlying commits. The repository grade stays fixed when history filters change.
 
 On phones, open **More filters** to choose an author, period or Git tag. Active filters stay visible as removable chips when you collapse the controls. In **Role reports** and **Time explorer**, open **Filters** to reach those controls directly. Use **On this page** to jump to [Contributors](contributors.md) or any other visible section.
