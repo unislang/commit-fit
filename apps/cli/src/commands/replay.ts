@@ -1,5 +1,7 @@
 /** @file Translate PR replay arguments into a controlled experiment. */
 
+import { output } from '../output.js'
+import { words } from '../presentation.js'
 import type { Command } from 'commander'
 import type { ReviewOptions } from '@commit-fit/domain'
 import { paths } from '../options.js'
@@ -48,8 +50,8 @@ export function registerReplay(cli: Command) {
         )
         save(out, 'replay.json', JSON.stringify(result, null, 2))
         for (const task of result.results) {
-          console.log(task.id, task.oracle)
-          console.table(
+          output.write(words(task.id, task.oracle))
+          output.table(
             task.trials.map(
               ({
                 variant,
@@ -74,10 +76,10 @@ export function registerReplay(cli: Command) {
               }),
             ),
           )
-          console.table(task.summary)
+          output.table(task.summary)
           if (task.trials.some((t) => t.acceptance !== 1)) process.exitCode = 2
         }
-        console.log(resolve(out, 'replay.json'))
+        output.write(resolve(out, 'replay.json'))
       },
     )
 }

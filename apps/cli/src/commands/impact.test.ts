@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import { CoverageStatus } from '@commit-fit/analysis'
 import { Command } from 'commander'
 import { expect, test, vi, type TestContext } from 'vitest'
+import { LogLevel } from '../logger.js'
+import { createOutput } from '../output.js'
 import { registerImpact } from './impact.js'
 
 /**
@@ -60,7 +62,9 @@ function fixture(t: TestContext) {
    */
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim()
-  const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  const log = vi.fn()
+  const diagnostics = { log: vi.fn() }
+  const writer = createOutput({ log, table: vi.fn() })
   /**
    * Invoke a fresh Commander handler with the fixture root.
    * @param args - Impact options.
@@ -68,11 +72,11 @@ function fixture(t: TestContext) {
    */
   async function run(...args: string[]) {
     const cli = new Command().option('--repo <dir>', 'root', dir)
-    registerImpact(cli)
+    registerImpact(cli, diagnostics, writer)
     await cli.parseAsync(['impact', ...args], { from: 'user' })
     return String(log.mock.lastCall?.[0])
   }
-  return { dir, git, run, id: seed(dir, git) }
+  return { dir, git, run, diagnostics, log, id: seed(dir, git) }
 }
 
 test('traces consumers beyond a package boundary using only committed sources', async (t) => {
@@ -80,7 +84,7 @@ test('traces consumers beyond a package boundary using only committed sources', 
   expect(await run(git('rev-parse', 'HEAD^'))).toContain('root inventory')
   expect(await run()).toContain('2 without a test path')
   expect(await run('--mermaid')).toContain('n0 --> n1')
-  expect(await run('--file', 'lib/entry.ts')).toContain('1 test edits outside')
+  expect(await run('--file', 'lib/entry.ts')).toContain('1 test edit outside')
 })
 
 test('reports line evidence only when the coverage commit matches', async (t) => {
@@ -126,5 +130,19 @@ test('rejects missing parent history at a shallow boundary', async (t) => {
   registerImpact(cli)
   await expect(cli.parseAsync(['impact'], { from: 'user' })).rejects.toThrow(
     'shallow boundary',
+  )
+})
+
+test('keeps analysis metadata separate from each requested format', async (t) => {
+  const { run, diagnostics, log, id } = fixture(t)
+  expect(await run('--mermaid')).toMatch(/^flowchart LR/)
+  expect(JSON.parse(await run('--json'))).toMatchObject({ id })
+  expect(await run()).toMatch(/^Impact /)
+  expect(log).toHaveBeenCalledTimes(3)
+  expect(diagnostics.log).toHaveBeenCalledTimes(3)
+  expect(diagnostics.log).toHaveBeenCalledWith(
+    LogLevel.Debug,
+    'Impact analysis complete',
+    { command: 'impact', commit: id, modules: 2, tests: 0 },
   )
 })

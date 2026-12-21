@@ -35,7 +35,7 @@ test('only a requested branch produces a mapping', async () => {
     registerRewrite(cli)
     await cli.parseAsync(['rewrite', ...args], { from: 'user' })
   }
-  expect(log).toHaveBeenCalledWith('abc', 'old', '→', 'new')
+  expect(log).toHaveBeenCalledWith('abc old → new')
   expect(save).toHaveBeenCalledTimes(1)
   expect(save).toHaveBeenCalledWith(
     'reports',

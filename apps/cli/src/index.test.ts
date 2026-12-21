@@ -467,3 +467,20 @@ test('displays the distributed license and offers help without a subcommand', as
     expect.stringContaining('--include=optional'),
   )
 })
+test('routes Commander argument errors through the diagnostic sink', async () => {
+  vi.resetModules()
+  const { Command } = await import('commander')
+  const parse = vi
+    .spyOn(Command.prototype, 'parseAsync')
+    .mockResolvedValue(new Command())
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await import('./index.js')
+  const root = parse.mock.contexts[0]
+  if (!(root instanceof Command)) throw Error('Missing CLI root')
+  expect(() =>
+    root.exitOverride().parse(['--invalid-option'], { from: 'user' }),
+  ).toThrow('unknown option')
+  expect(error).toHaveBeenCalledWith(
+    expect.stringContaining('--invalid-option'),
+  )
+})

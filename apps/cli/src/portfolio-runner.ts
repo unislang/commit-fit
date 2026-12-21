@@ -16,6 +16,8 @@ import {
 import { github } from './github.js'
 import { fingerprint } from './fingerprint.js'
 import { previousSnapshot } from './health-snapshot.js'
+import { logger, LogLevel } from './logger.js'
+import { output } from './output.js'
 import { runScan } from './repository-scan.js'
 import { saveBundle } from './report-store.js'
 
@@ -206,11 +208,10 @@ export async function publishPortfolio(
       const issue: PortfolioIssue = { ...label, stage }
       attachPrevious(issue, history, base)
       failures.push(issue)
-      console.error(
-        target.name +
-          ' failed during ' +
-          stage +
-          '. See the portfolio for coverage.',
+      logger.log(
+        LogLevel.Error,
+        `${target.name} failed during ${stage}. See the portfolio for coverage.`,
+        { command: 'portfolio', stage },
       )
     }
   }
@@ -218,7 +219,7 @@ export async function publishPortfolio(
     'portfolio.json': JSON.stringify(portfolio, null, 2),
     'index.html': dashboard(portfolio),
   })
-  console.log(resolve(base, 'index.html'))
+  output.write(resolve(base, 'index.html'))
   if (failures.length || inventory?.gaps.length) process.exitCode = 1
   return portfolio
 }

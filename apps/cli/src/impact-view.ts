@@ -1,10 +1,18 @@
 /** @file Present bounded review cues and graph excerpts for terminal and Markdown readers. */
 import {
-  clean,
   CoverageStatus,
   type changeImpact,
   type LineEvidence,
 } from '@commit-fit/analysis'
+
+import {
+  lines,
+  count,
+  ratio,
+  row as summaryRow,
+  transition,
+  words,
+} from './presentation.js'
 
 type Impact = ReturnType<typeof changeImpact>
 type Row = Impact['modules'][number]
@@ -12,7 +20,6 @@ type Test = Impact['tests'][number]
 type Samples = { concerns: Row[]; unlinked: Row[]; others: Row[] }
 const sampleLimit = 10
 const diagramLimit = 30
-const separator = ' · '
 
 /**
  * Identify measured coverage gaps consistently across terminal and graph output.
@@ -34,11 +41,14 @@ function hasCoverageGap(coverage: LineEvidence) {
 function cue({ coverage, testVia }: Row) {
   const test = testVia ? 'Test path' : 'No test path found'
   if (coverage.status === CoverageStatus.Unknown)
-    return `${test} · coverage unknown`
+    return summaryRow(test, 'coverage unknown')
   if (coverage.missedAdded.length)
     return `Missed added lines ${coverage.missedAdded.slice(0, 5).join(', ')}`
   if (coverage.status === CoverageStatus.Zero) return 'Zero executed lines'
-  return `${test} · ${coverage.covered.toString()}/${coverage.total.toString()} lines`
+  return summaryRow(
+    test,
+    words(ratio(coverage.covered, coverage.total), 'lines'),
+  )
 }
 
 /**
@@ -91,29 +101,19 @@ function summarize(modules: readonly Row[]) {
 }
 
 /**
- * Pair a numeric total with its terminal label.
- * @param value - Computed count.
- * @param label - Meaning of the count.
- * @returns One field of a summary line.
- */
-function count(value: number, label: string) {
-  return `${value.toString()} ${label}`
-}
-
-/**
  * Describe graph completeness independently of coverage.
  * @param impact - Traversal and parsing diagnostics.
  * @returns A summary of parsed and unresolved inputs.
  */
 function describeScope({ diagnostics: d, unassessed }: Impact) {
-  return [
-    count(d.parsed, 'parsed'),
-    count(d.skipped.length, 'skipped'),
-    count(d.unresolved.length, 'unresolved local imports'),
-    count(d.computed, 'computed'),
-    count(d.inferred.length, 'inferred entries'),
-    count(unassessed.length, 'changes outside graph'),
-  ].join(separator)
+  return summaryRow(
+    words(d.parsed, 'parsed'),
+    words(d.skipped.length, 'skipped'),
+    count(d.unresolved.length, 'unresolved local import'),
+    words(d.computed, 'computed'),
+    count(d.inferred.length, 'inferred entry', 'inferred entries'),
+    words(count(unassessed.length, 'change'), 'outside graph'),
+  )
 }
 
 /**
@@ -123,8 +123,8 @@ function describeScope({ diagnostics: d, unassessed }: Impact) {
  */
 function describePath(row: Row | Test) {
   const evidence = 'coverage' in row ? cue(row) : 'Candidate test'
-  const path = row.via ? `${row.via} → ${row.path}` : row.path
-  return clean(`${evidence} · ${path}`)
+  const path = row.via ? transition(row.via, row.path) : row.path
+  return summaryRow(evidence, path)
 }
 
 /**
@@ -139,10 +139,10 @@ function describeCoverage(
 ) {
   if (counts.unknown === total) return 'No line coverage matched this scope.'
   const executed = counts.added - counts.missed
-  return [
-    count(counts.gaps, 'files with zero hits or missed additions'),
-    `${executed.toString()}/${counts.added.toString()} instrumented added lines executed`,
-  ].join(separator)
+  return summaryRow(
+    words(count(counts.gaps, 'file'), 'with zero hits or missed additions'),
+    words(ratio(executed, counts.added), 'instrumented added lines executed'),
+  )
 }
 
 /**
@@ -159,26 +159,26 @@ export function describeImpact(impact: Impact) {
     0,
     sampleLimit,
   )
-  return [
-    [
-      count(counts.changed, 'changed sources'),
-      count(counts.direct, 'direct consumers'),
-      count(indirect, 'indirect'),
-    ].join(separator),
-    [
-      count(tests.length, 'candidate tests'),
-      count(edited, 'edited'),
-      count(outsideTests.length, 'test edits outside these paths'),
-    ].join(separator),
-    [
-      count(counts.withoutTest, 'without a test path'),
-      count(counts.unknown, 'with unknown coverage'),
-    ].join(separator),
+  return lines([
+    summaryRow(
+      count(counts.changed, 'changed source'),
+      count(counts.direct, 'direct consumer'),
+      words(indirect, 'indirect'),
+    ),
+    summaryRow(
+      count(tests.length, 'candidate test'),
+      words(edited, 'edited'),
+      words(count(outsideTests.length, 'test edit'), 'outside these paths'),
+    ),
+    summaryRow(
+      words(counts.withoutTest, 'without a test path'),
+      words(counts.unknown, 'with unknown coverage'),
+    ),
     describeCoverage(counts, modules.length),
     describeScope(impact),
     ...sample.map(describePath),
     'Static paths suggest tests to verify. Use --file to focus, --json for all results.',
-  ].join('\n')
+  ])
 }
 
 /**
@@ -189,12 +189,12 @@ export function describeImpact(impact: Impact) {
 function nodeLabel(row: Row | Test) {
   const role =
     'coverage' in row
-      ? [row.distance ? 'Consumer' : 'Changed', cue(row)].join(separator)
+      ? summaryRow(row.distance ? 'Consumer' : 'Changed', cue(row))
       : 'Candidate test'
   const name = row.path.replace(/[^\p{L}\p{N} ._/@-]/gu, '_')
   const label =
     name.length > 64 ? `${name.slice(0, 20)}…${name.slice(-40)}` : name
-  return `${role} · ${label}`
+  return summaryRow(role, label)
 }
 
 /**
@@ -211,18 +211,18 @@ export function diagram({ modules, tests }: Impact) {
     .sort((a, b) => a.distance - b.distance)
     .slice(0, diagramLimit)
   const ids = new Map(rows.map((r, i) => [r.path, `n${i.toString()}`]))
-  const lines = ['flowchart LR']
+  const graph = ['flowchart LR']
   for (const row of rows) {
     const id = String(ids.get(row.path))
-    lines.push(`  ${id}["${nodeLabel(row)}"]`)
+    graph.push(`  ${id}["${nodeLabel(row)}"]`)
     if ('coverage' in row && hasCoverageGap(row.coverage))
-      lines.push(
+      graph.push(
         `  style ${id} fill:#fff1e6,stroke:#a33a12,stroke-width:3px,color:#491600`,
       )
-    if (row.via) lines.push(`  ${String(ids.get(row.via))} --> ${id}`)
+    if (row.via) graph.push(`  ${String(ids.get(row.via))} --> ${id}`)
   }
   const omitted = modules.length + tests.length - rows.length
-  if (omitted) lines.push(`  more["${omitted.toString()} more files in JSON"]`)
-  if (!rows.length) lines.push('  empty["No changed source in graph"]')
-  return lines.join('\n')
+  if (omitted) graph.push(`  more["${count(omitted, 'more file')} in JSON"]`)
+  if (!rows.length) graph.push('  empty["No changed source in graph"]')
+  return lines(graph)
 }

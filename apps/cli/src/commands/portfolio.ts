@@ -1,5 +1,8 @@
 /** @file Wire Commander to local manifests, GitHub discovery and portfolio publication. */
 
+import { logger, LogLevel } from '../logger.js'
+import { output } from '../output.js'
+import { lines, row } from '../presentation.js'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import {
@@ -100,10 +103,12 @@ export function registerPortfolio(cli: Command) {
     const inventory = await client.discover(owners ?? config.organizations)
     const { out } = paths(cli)
     save(out, 'github-inventory.json', JSON.stringify(inventory, null, 2))
-    console.log(resolve(out, 'github-inventory.json'))
+    output.write(resolve(out, 'github-inventory.json'))
     if (inventory.gaps.length) {
-      console.error(
-        'Unable to list organizations · ' + inventory.gaps.join(', '),
+      logger.log(
+        LogLevel.Error,
+        row('Unable to list organizations', inventory.gaps.join(', ')),
+        { command: 'github' },
       )
       process.exitCode = 1
     }
@@ -126,23 +131,23 @@ export function registerPortfolio(cli: Command) {
     .command('status')
     .description('Print the current GitHub login')
     .action(async () => {
-      console.log(await api().status())
+      output.write(await api().status())
     })
   group
     .command('orgs')
     .description('List accessible organization memberships')
     .action(async () => {
-      console.log((await api().organizations()).join('\n'))
+      output.write(lines(await api().organizations()))
     })
   group
     .command('repos')
     .description('List repositories available to the active account')
     .option('--org <owners...>', 'filter by organization or personal account')
     .action(async (options: { org?: string[] }) => {
-      console.log(
-        (
-          await api().repositories(options.org ?? connection().organizations)
-        ).join('\n'),
+      output.write(
+        lines(
+          await api().repositories(options.org ?? connection().organizations),
+        ),
       )
     })
   limits(

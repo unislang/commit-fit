@@ -1,5 +1,5 @@
 /** @file Pack and exercise the exact npm archive in a fresh consumer directory with no network. */
-import { execFileSync, execSync } from 'node:child_process'
+import { execFileSync, execSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   mkdtempSync,
@@ -44,6 +44,88 @@ function pack() {
   return pkg
 }
 
+/**
+ * Capture installed command output with JSON diagnostics, including failures.
+ * @param entry - Installed Node.js entry point.
+ * @param cwd - Sample repository with one committed source.
+ * @param env - Consumer environment without local configuration.
+ * @param args - Command and options to run.
+ * @returns Process status and both output streams.
+ */
+function runLogged(
+  entry: string,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+  ...args: string[]
+) {
+  return spawnSync(process.execPath, [entry, ...args], {
+    cwd,
+    windowsHide: true,
+    encoding: 'utf8',
+    env: { ...env, COMMIT_FIT_LOG_FORMAT: 'json' },
+  })
+}
+
+/**
+ * Check published scan counts against artifacts even below the progress interval.
+ * @param entry - Installed Node.js entry point.
+ * @param cwd - Sample repository with one committed source.
+ * @param env - Consumer environment without local configuration.
+ * @throws If CLI output or saved alerts cannot be read as JSON.
+ */
+function checkScanStreams(entry: string, cwd: string, env: NodeJS.ProcessEnv) {
+  const scan = runLogged(entry, cwd, env, 'scan', '--limit', '1')
+  expect(scan.status).toBe(0)
+  expect(scan.stdout).toContain('index.html')
+  const events = scan.stderr
+    .trim()
+    .split(/\r?\n/)
+    .map((line): unknown => JSON.parse(line))
+  const saved = readFileSync(join(cwd, '.commit-fit', 'alerts.json'), 'utf8')
+  const alerts = z.array(z.unknown()).parse(JSON.parse(saved))
+  expect(events.at(-1)).toMatchObject({
+    command: 'scan',
+    commits: 1,
+    alerts: alerts.length,
+  })
+}
+
+/**
+ * Verify independent result and diagnostic streams in the installed executable.
+ * @param entry - Installed Node.js entry point.
+ * @param cwd - Sample repository with one committed source.
+ * @param env - Consumer environment without local configuration.
+ * @throws If the installed CLI writes invalid JSON.
+ */
+function checkImpactStreams(
+  entry: string,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+) {
+  const result = runLogged(entry, cwd, env, 'impact', '--json')
+  expect(result.status).toBe(0)
+  expect(JSON.parse(result.stdout)).toMatchObject({
+    modules: [{ path: 'example.ts' }],
+  })
+  expect(JSON.parse(result.stderr)).toMatchObject({
+    command: 'impact',
+    modules: 1,
+    tests: 0,
+  })
+  const graph = runLogged(entry, cwd, env, 'impact', '--mermaid')
+  expect(graph.status).toBe(0)
+  expect(graph.stdout).toMatch(/^flowchart LR/)
+  expect(graph.stdout).not.toContain('"msg"')
+  expect(JSON.parse(graph.stderr)).toMatchObject({ command: 'impact' })
+  const error = runLogged(entry, cwd, env, 'impact', '--mermaid', '--json')
+  expect(error.status).toBe(1)
+  expect(error.stdout).toBe('')
+  expect(JSON.parse(error.stderr)).toMatchObject({
+    component: 'commander',
+    level: 50,
+  })
+}
+
 test('the release installs offline with no account and scans a real repository through the npm binary', (t) => {
   const pkg = pack()
   const cwd = mkdtempSync(join(tmpdir(), 'commit fit consumer-'))
@@ -76,6 +158,7 @@ test('the release installs offline with no account and scans a real repository t
   const credits = readFileSync(join(base, 'THIRD-PARTY-NOTICES.txt'), 'utf8')
   expect(credits).toContain('echarts@')
   expect(credits).toContain('commander@')
+  expect(credits).toContain('pino@')
   expect(credits).not.toContain('@mastra/core@')
   const version = execSync(
     process.platform === 'win32'
@@ -112,7 +195,8 @@ test('the release installs offline with no account and scans a real repository t
     ],
     options,
   )
-  expect(cli('scan', '--limit', '1')).toContain('index.html')
+  checkImpactStreams(entry, cwd, env)
+  checkScanStreams(entry, cwd, env)
   expect(cli('query', 'offline sample', '--json')).toContain('example.ts')
   expect(cli('rewrite')).toContain('Preview only')
   const html = readFileSync(join(cwd, '.commit-fit', 'index.html'), 'utf8')

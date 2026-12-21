@@ -31,10 +31,10 @@ const impact = changeImpact(
 test('bounds output, sanitizes graph labels and prioritizes measured misses', () => {
   const text = describeImpact(impact)
   expect(text.split('\n').slice(0, 4)).toEqual([
-    '1 changed sources · 35 direct consumers · 0 indirect',
+    '1 changed source · 35 direct consumers · 0 indirect',
     '0 candidate tests · 0 edited · 0 test edits outside these paths',
     '36 without a test path · 34 with unknown coverage',
-    '1 files with zero hits or missed additions · 0/0 instrumented added lines executed',
+    '1 file with zero hits or missed additions · 0/0 instrumented added lines executed',
   ])
   expect(text.split('\n')[5]).toContain('Zero executed lines')
   expect(text.split('\n')).toHaveLength(16)
@@ -106,7 +106,7 @@ test('counts every module while keeping the diagram in dependency order and term
     tests: [{ path: 'bridge.test.ts', via: root, distance: 1, changed: true }],
   }
   const text = describeImpact(result)
-  expect(text).toContain('1 changed sources · 0 direct consumers · 35 indirect')
+  expect(text).toContain('1 changed source · 0 direct consumers · 35 indirect')
   expect(text).toContain(
     '36 files with zero hits or missed additions · 0/36 instrumented added lines executed',
   )
