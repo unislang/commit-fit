@@ -3,11 +3,52 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { CoverageStatus } from '@commit-fit/analysis'
 import { Command } from 'commander'
-import { expect, test, vi } from 'vitest'
+import { expect, test, vi, type TestContext } from 'vitest'
 import { registerImpact } from './impact.js'
 
-test('traces consumers beyond a package boundary and rejects misattributed execution', async (t) => {
+/**
+ * Commit a package, its consumer and an unrelated test, then change the package.
+ * @param dir - Temporary fixture root.
+ * @param git - Git runner scoped to the fixture.
+ * @returns The new revision under test.
+ * @throws If the fixture cannot be written or committed.
+ */
+function seed(dir: string, git: (...args: string[]) => string) {
+  git('init', '-q')
+  git('config', 'core.autocrlf', 'false')
+  git('config', 'user.name', 'Test')
+  git('config', 'user.email', 'test@example.org')
+  git('config', 'commit.gpgsign', 'false')
+  mkdirSync(join(dir, 'lib'))
+  writeFileSync(
+    join(dir, 'lib/package.json'),
+    '{"name":"lib","main":"./entry.js"}',
+  )
+  writeFileSync(join(dir, 'lib/entry.ts'), 'export const a=1\n')
+  writeFileSync(
+    join(dir, 'service.ts'),
+    "import {a} from 'lib'\nexport const result=a\n",
+  )
+  writeFileSync(join(dir, 'other.test.ts'), '')
+  git('add', '.')
+  git('commit', '-qm', 'base')
+  writeFileSync(join(dir, 'lib/entry.ts'), 'export const a=2\n')
+  writeFileSync(join(dir, 'other.test.ts'), '// unrelated')
+  git('commit', '-qam', 'fix')
+  const id = git('rev-parse', 'HEAD')
+  writeFileSync(join(dir, 'service.ts'), '// uncommitted')
+  return id
+}
+
+/**
+ * Prepare an isolated repository and command runner for this test.
+ * @param t - Test lifecycle that owns the temporary checkout.
+ * @returns A runner and the revision to inspect.
+ * @throws If creating the repository fails.
+ */
+function fixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'fit-impact-'))
   t.onTestFinished(() => {
     rmSync(dir, { recursive: true, force: true })
@@ -31,33 +72,19 @@ test('traces consumers beyond a package boundary and rejects misattributed execu
     await cli.parseAsync(['impact', ...args], { from: 'user' })
     return String(log.mock.lastCall?.[0])
   }
-  git('init', '-q')
-  git('config', 'core.autocrlf', 'false')
-  git('config', 'user.name', 'Test')
-  git('config', 'user.email', 'test@example.org')
-  git('config', 'commit.gpgsign', 'false')
-  mkdirSync(join(dir, 'lib'))
-  writeFileSync(
-    join(dir, 'lib/package.json'),
-    '{"name":"lib","main":"./entry.js"}',
-  )
-  writeFileSync(join(dir, 'lib/entry.ts'), 'export const a=1\n')
-  writeFileSync(
-    join(dir, 'service.ts'),
-    "import {a} from 'lib'\nexport const result=a\n",
-  )
-  writeFileSync(join(dir, 'other.test.ts'), '')
-  git('add', '.')
-  git('commit', '-qm', 'base')
-  expect(await run()).toContain('root inventory')
-  writeFileSync(join(dir, 'lib/entry.ts'), 'export const a=2\n')
-  writeFileSync(join(dir, 'other.test.ts'), '// unrelated')
-  git('commit', '-qam', 'fix')
-  const id = git('rev-parse', 'HEAD')
-  writeFileSync(join(dir, 'service.ts'), '// uncommitted')
+  return { dir, git, run, id: seed(dir, git) }
+}
+
+test('traces consumers beyond a package boundary using only committed sources', async (t) => {
+  const { run, git } = fixture(t)
+  expect(await run(git('rev-parse', 'HEAD^'))).toContain('root inventory')
   expect(await run()).toContain('2 without a test path')
   expect(await run('--mermaid')).toContain('n0 --> n1')
   expect(await run('--file', 'lib/entry.ts')).toContain('1 test edits outside')
+})
+
+test('reports line evidence only when the coverage commit matches', async (t) => {
+  const { run, dir, id, git } = fixture(t)
   const file = join(dir, 'coverage-final.json')
   writeFileSync(
     file,
@@ -76,8 +103,11 @@ test('traces consumers beyond a package boundary and rejects misattributed execu
     coverageCommit: id,
     outsideTests: ['other.test.ts'],
     modules: [
-      { path: 'lib/entry.ts', coverage: { status: 'zero', missedAdded: [1] } },
-      { path: 'service.ts', coverage: { status: 'unknown' } },
+      {
+        path: 'lib/entry.ts',
+        coverage: { status: CoverageStatus.Zero, missedAdded: [1] },
+      },
+      { path: 'service.ts', coverage: { status: CoverageStatus.Unknown } },
     ],
   })
   expect(await run(...opts, '--coverage-root', dir)).toContain(
@@ -86,6 +116,10 @@ test('traces consumers beyond a package boundary and rejects misattributed execu
   await expect(run('--coverage', file)).rejects.toThrow('full selected')
   await expect(run('--coverage-commit', id)).rejects.toThrow('Pair')
   await expect(run(git('rev-parse', 'HEAD^'), ...opts)).rejects.toThrow('Pair')
+})
+
+test('rejects missing parent history at a shallow boundary', async (t) => {
+  const { dir, git } = fixture(t)
   const shallow = join(dir, 'copy')
   git('clone', '--quiet', '--depth', '1', '--no-local', dir, shallow)
   const cli = new Command().option('--repo <dir>', 'root', shallow)

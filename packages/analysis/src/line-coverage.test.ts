@@ -1,7 +1,23 @@
 /** @file Verify coverage attribution on file paths and sparse new-side hunks. */
-import { expect, test } from 'vitest'
+import { expect, expectTypeOf, test } from 'vitest'
 import { resolve } from 'node:path'
-import { lineCoverage, lineEvidence } from './line-coverage.js'
+import {
+  CoverageStatus,
+  lineCoverage,
+  lineEvidence,
+  type LineEvidence,
+} from './line-coverage.js'
+
+test('limits status to the four public coverage values and keeps JSON compatible', () => {
+  expectTypeOf(lineEvidence).returns.toEqualTypeOf<LineEvidence>()
+  expectTypeOf<string>().not.toExtend<LineEvidence['status']>()
+  expect(CoverageStatus).toEqual({
+    Unknown: 'unknown',
+    Zero: 'zero',
+    Partial: 'partial',
+    Full: 'full',
+  })
+})
 
 const root = resolve('work')
 const counters = {
@@ -31,7 +47,7 @@ test('joins full paths, collapses repeated lines and only reports instrumented a
     { newStart: 6, added: 2, oldStart: 7, deleted: 0 },
   ])
   expect(evidence).toEqual({
-    status: 'partial',
+    status: CoverageStatus.Partial,
     total: 4,
     covered: 1,
     added: 2,
@@ -39,10 +55,14 @@ test('joins full paths, collapses repeated lines and only reports instrumented a
   })
 })
 test('distinguishes unknown, measured zero and full execution', () => {
-  expect(lineEvidence(undefined, [])).toEqual({ status: 'unknown' })
-  expect(lineEvidence(new Map(), [])).toEqual({ status: 'unknown' })
-  expect(lineEvidence(new Map([[7, 0]]), []).status).toBe('zero')
-  expect(lineEvidence(new Map([[9, 1]]), []).status).toBe('full')
+  expect(lineEvidence(undefined, [])).toEqual({
+    status: CoverageStatus.Unknown,
+  })
+  expect(lineEvidence(new Map(), [])).toEqual({
+    status: CoverageStatus.Unknown,
+  })
+  expect(lineEvidence(new Map([[7, 0]]), []).status).toBe(CoverageStatus.Zero)
+  expect(lineEvidence(new Map([[9, 1]]), []).status).toBe(CoverageStatus.Full)
 })
 test('rejects missing counters, collisions and negative counts', () => {
   expect(() => lineCoverage({ 'a.ts': { ...counters, s: {} } }, root)).toThrow(

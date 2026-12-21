@@ -17,6 +17,8 @@ Compute per-change measurements and aggregate them using the scanned revision gr
 
 ## Expectations
 
+Use `CoverageStatus` from `@commit-fit/analysis` when consuming line evidence. Narrow `LineEvidence` before reading counters. Unknown coverage has no counters.
+
 Preserve parent-first order and the distinction between baseline and new findings. Use the returned `commit` from inventory and the returned value of `measureComplexity`.
 
 ## Example

@@ -3,6 +3,26 @@ import { relative, resolve, isAbsolute, sep } from 'node:path'
 import { z } from 'zod'
 import type { Commit } from '@commit-fit/domain'
 
+/** Stable values used by the impact JSON output and its renderers. */
+export enum CoverageStatus {
+  Unknown = 'unknown',
+  Zero = 'zero',
+  Partial = 'partial',
+  Full = 'full',
+}
+
+/** Unknown coverage carries no counters. Only measured files can have missed lines. */
+export type LineEvidence =
+  | { readonly status: CoverageStatus.Unknown }
+  | {
+      readonly status:
+        CoverageStatus.Zero | CoverageStatus.Partial | CoverageStatus.Full
+      readonly covered: number
+      readonly total: number
+      readonly added: number
+      readonly missedAdded: readonly number[]
+    }
+
 const lineMap = z.record(
   z.string(),
   z.object({
@@ -26,17 +46,28 @@ export function lineCoverage(data: unknown, root: string) {
   for (const [name, entry] of Object.entries(lineMap.parse(data))) {
     const path = relative(root, resolve(root, name)).split(sep).join('/')
     if (path.startsWith('../') || isAbsolute(path)) continue
-    if (result.has(path)) throw Error('Duplicate coverage path ' + path)
+    if (result.has(path)) throw Error(`Duplicate coverage path ${path}`)
     const lines = new Map<number, number>()
     for (const [id, statement] of Object.entries(entry.statementMap)) {
       const hits = entry.s[id]
-      if (hits === undefined) throw Error('Missing statement count for ' + path)
+      if (hits === undefined) throw Error(`Missing statement count for ${path}`)
       const line = statement.start.line
       lines.set(line, Math.max(hits, lines.get(line) ?? 0))
     }
     result.set(path, lines)
   }
   return result
+}
+
+/**
+ * Classify a file with at least one executable line.
+ * @param covered - Lines with at least one hit.
+ * @param total - Instrumented lines in the file.
+ * @returns The extent of execution among measured lines.
+ */
+function measuredStatus(covered: number, total: number) {
+  if (covered === 0) return CoverageStatus.Zero
+  return covered === total ? CoverageStatus.Full : CoverageStatus.Partial
 }
 
 /**
@@ -48,8 +79,8 @@ export function lineCoverage(data: unknown, root: string) {
 export function lineEvidence(
   lines: ReadonlyMap<number, number> | undefined,
   ranges: Commit['files'][number]['ranges'],
-) {
-  if (!lines?.size) return { status: 'unknown' as const }
+): LineEvidence {
+  if (!lines?.size) return { status: CoverageStatus.Unknown }
   const missedAdded: number[] = []
   let covered = 0,
     added = 0,
@@ -64,8 +95,7 @@ export function lineEvidence(
     if (!hits) missedAdded.push(line)
   }
   return {
-    status:
-      covered === 0 ? 'zero' : covered === lines.size ? 'full' : 'partial',
+    status: measuredStatus(covered, lines.size),
     covered,
     total: lines.size,
     added,

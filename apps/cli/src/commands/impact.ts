@@ -9,6 +9,7 @@ import {
   lineCoverage,
   patchReader,
 } from '@commit-fit/analysis'
+import type { Settings } from '@commit-fit/domain'
 import { repository } from '@commit-fit/git'
 import { paths } from '../options.js'
 import { describeImpact, diagram } from '../impact-view.js'
@@ -44,6 +45,75 @@ function coverageFor(opts: Options, id: string, repo: string) {
 }
 
 /**
+ * Resolve the post-change import graph from pinned Git blobs.
+ * @param git - Reader for the selected repository.
+ * @param id - Full commit ID for every file lookup.
+ * @param policy - Language, discovery and blob size limits.
+ * @returns Dependency graph with parsing diagnostics.
+ * @throws If the tree or source blobs cannot be read.
+ */
+function graphAt(
+  git: ReturnType<typeof repository>,
+  id: string,
+  policy: Settings['analysis'],
+) {
+  return importGraph(
+    git.tree(id),
+    (batch) =>
+      git.sources({ id, parents: [] }, batch, policy.complexity.maxBytes),
+    policy,
+  )
+}
+
+/**
+ * Analyze one pinned revision and join only matching execution evidence.
+ * @param cli - Command carrying the repository and configuration paths.
+ * @param revision - User-selected revision, defaulting to HEAD.
+ * @param opts - Scope and coverage inputs.
+ * @returns The revision identity, impact graph and execution evidence.
+ * @throws For missing history, invalid coverage, or a failed Git read.
+ */
+async function analyzeRevision(
+  cli: Command,
+  revision: string | undefined,
+  opts: Options,
+) {
+  const { repo, settings } = paths(cli)
+  const git = repository(repo, settings.git)
+  const id = revision === undefined ? git.head : git.resolveCommit(revision)
+  const patch = git.inspect(id, false)
+  if (patch.diffUnavailable) throw Error('Missing parent at shallow boundary')
+  const counts = coverageFor(opts, id, repo)
+  const reader = patchReader(patch.files, 0)
+  if (opts.coverage) await git.streamDiff(patch, reader.accept)
+  const graph = graphAt(git, id, settings.analysis)
+  return {
+    id,
+    base: patch.parents[0] ?? null,
+    coverageCommit: opts.coverageCommit ?? null,
+    ...changeImpact(graph, reader.result().files, counts, opts.file),
+  }
+}
+
+/**
+ * Select the requested representation without changing the analysis.
+ * @param result - Impact with revision metadata.
+ * @param opts - Mutually exclusive output flags.
+ * @returns JSON, a Mermaid diagram or the terminal summary.
+ */
+function formatImpact(
+  result: Awaited<ReturnType<typeof analyzeRevision>>,
+  opts: Options,
+) {
+  if (opts.json) return JSON.stringify(result, null, 2)
+  if (opts.mermaid) return diagram(result)
+  const scope = result.base ? 'first-parent change' : 'root inventory'
+  return [clean(`Impact ${result.id} · ${scope}`), describeImpact(result)].join(
+    '\n',
+  )
+}
+
+/**
  * Register a read-only analysis of one commit against its first parent.
  * @param cli - Root command with repository and policy options.
  */
@@ -70,43 +140,7 @@ export function registerImpact(cli: Command) {
       ),
     )
     .action(async (revision: string | undefined, opts: Options) => {
-      const { repo, settings } = paths(cli)
-      const git = repository(repo, settings.git)
-      const id = revision === undefined ? git.head : git.resolveCommit(revision)
-      const patch = git.inspect(id, false)
-      if (patch.diffUnavailable)
-        throw Error('Missing parent at shallow boundary')
-      const counts = coverageFor(opts, id, repo)
-      const reader = patchReader(patch.files, 0)
-      if (opts.coverage) await git.streamDiff(patch, reader.accept)
-      const graph = importGraph(
-        git.tree(id),
-        (batch) =>
-          git.sources(
-            { id, parents: [] },
-            batch,
-            settings.analysis.complexity.maxBytes,
-          ),
-        settings.analysis,
-      )
-      const result = {
-        id,
-        base: patch.parents[0] ?? null,
-        coverageCommit: opts.coverageCommit ?? null,
-        ...changeImpact(graph, reader.result().files, counts, opts.file),
-      }
-      if (opts.json) console.log(JSON.stringify(result, null, 2))
-      else if (opts.mermaid) console.log(diagram(result))
-      else
-        console.log(
-          clean(
-            'Impact ' +
-              id +
-              ' · ' +
-              (result.base ? 'first-parent change' : 'root inventory'),
-          ) +
-            '\n' +
-            describeImpact(result),
-        )
+      const result = await analyzeRevision(cli, revision, opts)
+      console.log(formatImpact(result, opts))
     })
 }

@@ -43,6 +43,17 @@ export default defineConfig(
     },
   },
   {
+    files: [
+      'apps/cli/src/commands/impact{,.test}.ts',
+      'apps/cli/src/impact-view{,.test}.ts',
+      'packages/analysis/src/{impact,line-coverage}{,.test}.ts',
+    ],
+    rules: {
+      'max-lines-per-function': ['error', { max: 35, skipComments: true }],
+      'prefer-template': 'error',
+    },
+  },
+  {
     files: ['**/*.{js,cjs,mjs}'],
     rules: {
       'no-restricted-syntax': [
