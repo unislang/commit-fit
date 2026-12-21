@@ -3,13 +3,12 @@
 import { Option, type Command } from 'commander'
 import { paths } from '../options.js'
 import { output } from '../output.js'
-import { count, rate, row, tally, transition, words } from '../presentation.js'
+import { text, rate, row, tally, transition, words } from '../presentation.js'
 import { matchesSearch, type Commit } from '@commit-fit/domain'
 import {
   compareContributors,
   comparisonNote,
   measures,
-  measureLabels,
   type Measure,
   reviewHistory,
 } from '@commit-fit/reporting'
@@ -74,16 +73,16 @@ function printContributors(
     output.json(result)
     return
   }
-  output.write(row(measureLabels[result.metric], comparisonNote(result)))
+  output.write(row(text(result.metric), comparisonNote(result, text)))
   for (const person of result.rows) {
     const { hits, eligible } = person.rates[result.metric]
     output.write(
       row(
-        person.rank === null ? 'Unranked' : `#${person.rank.toString()}`,
+        person.rank === null ? text('unranked') : `#${person.rank.toString()}`,
         person.name || person.author,
         rate(hits, eligible),
-        words(count(person.testChanges, 'change'), 'adding test lines'),
-        words(person.docChanges, 'adding doc lines'),
+        text('testChanges', { count: person.testChanges }),
+        text('docChanges', { count: person.docChanges }),
       ),
     )
   }

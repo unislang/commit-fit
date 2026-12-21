@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit && tsc -p src/browser && tsc -p scripts"
   },
   "dependencies": {
+    "@commit-fit/i18n": "workspace:*",
     "@commit-fit/domain": "workspace:*",
     "@commit-fit/reporting": "workspace:*",
     "lit-html": "^3.3.3",

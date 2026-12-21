@@ -111,7 +111,7 @@ function describeScope({ diagnostics: d, unassessed }: Impact) {
     words(d.skipped.length, 'skipped'),
     count(d.unresolved.length, 'unresolved local import'),
     words(d.computed, 'computed'),
-    count(d.inferred.length, 'inferred entry', 'inferred entries'),
+    count(d.inferred.length, 'inferred entry'),
     words(count(unassessed.length, 'change'), 'outside graph'),
   )
 }

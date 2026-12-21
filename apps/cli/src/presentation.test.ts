@@ -23,7 +23,7 @@ describe('presentation.ts', () => {
         row(
           count(0, 'alert'),
           count(1, 'commit'),
-          count(3, 'entry', 'entries'),
+          count(3, 'entry'),
           words(ratio(2, 3), 'lines'),
         ),
       ).toBe('0 alerts · 1 commit · 3 entries · 2/3 lines')

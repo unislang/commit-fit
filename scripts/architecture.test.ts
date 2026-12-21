@@ -4,7 +4,7 @@ import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { globSync, readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 import ts from 'typescript'
-import { cyclicComponents } from '../packages/analysis/src/module-structure.js'
+import { cyclicComponents } from '@commit-fit/analysis'
 
 describe('architecture.ts', () => {
   const dependencies: Record<string, readonly string[]> = {
@@ -15,16 +15,18 @@ describe('architecture.ts', () => {
       'dashboard',
       'domain',
       'git',
+      'i18n',
       'replay',
       'reporting',
     ],
     'packages/domain': [],
+    'packages/i18n': [],
     'packages/composition': [],
     'packages/ai': ['domain'],
     'packages/analysis': ['domain'],
     'packages/git': ['domain'],
-    'packages/reporting': ['domain'],
-    'packages/dashboard': ['domain', 'reporting'],
+    'packages/reporting': ['domain', 'i18n'],
+    'packages/dashboard': ['domain', 'i18n', 'reporting'],
     'packages/replay': ['domain', 'composition', 'ai', 'analysis'],
   }
 

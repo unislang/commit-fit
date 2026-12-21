@@ -79,7 +79,9 @@ function assess(counts: Sample, policy: GradingPolicy) {
   const rate = n ? (100 * counts.flagged.length) / n : null
   const [a, b, c] = policy.maximumRates
   const sufficient =
-    n >= policy.minimumChanges && n >= policy.minimumShare * counts.possible
+    n >= policy.minimumChanges &&
+    counts.possible > 0 &&
+    n / counts.possible >= policy.minimumShare
   let grade: Grade = 'Unrated'
   if (counts.critical.length) grade = 'F'
   else if (rate !== null && sufficient)
@@ -163,22 +165,19 @@ function timestamps(report: Report, start: number, end: number) {
 }
 
 /**
- * Build a dated assessment without retaining patches or contributor data.
- * @param report - Complete report independent of interactive filters.
- * @param policy - Current grading policy.
- * @param end - Inclusive end timestamp.
- * @param incomplete - Limited scan flag.
- * @returns Repo and dimension results for one period.
+ * Collect direct and late evidence for each eligible revision once.
+ * @param report - Full revision history.
+ * @param policy - Active grading policy.
+ * @param dates - Pending revision IDs and their timestamps, consumed by this call.
+ * @param end - Inclusive window end.
+ * @returns Evidence samples by dimension.
  */
-function period(
+function measureAreas(
   report: Report,
   policy: GradingPolicy,
+  dates: Map<string, number>,
   end: number,
-  incomplete: boolean,
 ) {
-  const start = end - policy.windowDays * 86400000
-  const dates = timestamps(report, start, end)
-  const changes = dates.size
   const observe = gradeEvidence(report, policy, dates, end)
   const samples = {
     safety: sample(),
@@ -201,6 +200,27 @@ function period(
     const facts = observe(c)
     for (const key of gradeAreas) record(samples[key], c.id, facts[key])
   }
+
+  return samples
+}
+/**
+ * Build a dated assessment without retaining patches or contributor data.
+ * @param report - Complete report independent of interactive filters.
+ * @param policy - Current grading policy.
+ * @param end - Inclusive end timestamp.
+ * @param incomplete - Limited scan flag.
+ * @returns Repo and dimension results for one period.
+ */
+function period(
+  report: Report,
+  policy: GradingPolicy,
+  end: number,
+  incomplete: boolean,
+) {
+  const start = end - policy.windowDays * 86400000
+  const dates = timestamps(report, start, end)
+  const changes = dates.size
+  const samples = measureAreas(report, policy, dates, end)
   const areas: Results = {
     safety: assess(samples.safety, policy),
     verification: assess(samples.verification, policy),
@@ -226,7 +246,10 @@ type Period = ReturnType<typeof period>
  * @param previous - Immediately preceding window.
  * @returns Direction only when both assessments have the same rated areas.
  */
-function movement(current: Period, previous: Period) {
+function movement(
+  current: Period,
+  previous: Period,
+): 'No comparison' | 'Improved' | 'Declined' | 'Steady' {
   if (
     current.confidence === 'Low' ||
     previous.confidence === 'Low' ||

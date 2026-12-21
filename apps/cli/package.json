@@ -49,6 +49,7 @@
     "@commit-fit/analysis": "workspace:*",
     "@commit-fit/dashboard": "workspace:*",
     "@commit-fit/domain": "workspace:*",
+    "@commit-fit/i18n": "workspace:*",
     "@commit-fit/git": "workspace:*",
     "@commit-fit/replay": "workspace:*",
     "@commit-fit/reporting": "workspace:*",

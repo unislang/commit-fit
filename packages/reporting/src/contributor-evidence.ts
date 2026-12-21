@@ -1,4 +1,5 @@
 /** @file Classify observable changes without treating absent measurement as a success. */
+import { defaultMeasureLabels } from '@commit-fit/i18n'
 import {
   defaults,
   contributorDefaults,
@@ -18,15 +19,7 @@ export const measures = [
   'followups',
 ] as const
 export type Measure = (typeof measures)[number]
-export const measureLabels: Record<Measure, string> = {
-  tests: 'Test additions',
-  docs: 'Doc additions',
-  simpler: 'Simplified',
-  growth: 'More complex',
-  gains: 'CI gains',
-  losses: 'CI declines',
-  followups: 'Linked fixes',
-}
+export const measureLabels: Record<Measure, string> = defaultMeasureLabels
 type Observation = { match: boolean; detail: string; source?: string }
 type Observations = Partial<Record<Measure, Observation>>
 type File = Commit['files'][number]

@@ -34,6 +34,7 @@ export {
 } from './contributor-evidence.js'
 export {
   compareContributors,
+  contributorQuery,
   comparisonNote,
   type ContributorRow,
 } from './contributor-comparison.js'
