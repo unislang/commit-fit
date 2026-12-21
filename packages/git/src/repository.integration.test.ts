@@ -39,6 +39,10 @@ describe('repository.ts', () => {
       git('commit', '--date=2001-01-01T12:00:00Z', '-qm', 'add binary')
       const repo = repository(cwd)
       const { head } = repo
+      const tag = String(2025 + Number(head.startsWith('2025')))
+      git('tag', tag)
+      expect(() => repo.resolveCommit(tag)).toThrow()
+      git('tag', '-d', tag)
       expect(repo.resolveCommit(head.slice(0, 9))).toBe(head)
       expect(() => repo.resolveCommit('--help')).toThrow(
         'Expected a Git commit ID',
