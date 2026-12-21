@@ -1,2 +1,16 @@
 * text=auto eol=lf
 *.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff2 binary
+*.pdf binary
+*.tgz binary
+*.zip binary
+*.sh text eol=lf
+.husky/* text eol=lf
+pnpm-lock.yaml linguist-generated=true
+# Preserve whitespace inside the demo's bundled JavaScript template literals.
+examples/demo.html linguist-generated=true whitespace=-blank-at-eol,-space-before-tab

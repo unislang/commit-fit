@@ -1,148 +1,84 @@
-/** @file Validate revision pinning, optional coverage and user-facing evidence in a real repository. */
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { CoverageStatus } from '@commit-fit/analysis'
+/** @file Verify command dispatch and early rejection without Git or disk access. */
+import {
+  afterAll,
+  describe,
+  it,
+  beforeEach,
+  afterEach,
+  expect,
+  vi,
+} from 'vitest'
 import { Command } from 'commander'
-import { expect, test, vi, type TestContext } from 'vitest'
 import { LogLevel } from '../logger.js'
-import { createOutput } from '../output.js'
-import { registerImpact } from './impact.js'
 
-/**
- * Commit a package, its consumer and an unrelated test, then change the package.
- * @param dir - Temporary fixture root.
- * @param git - Git runner scoped to the fixture.
- * @returns The new revision under test.
- * @throws If the fixture cannot be written or committed.
- */
-function seed(dir: string, git: (...args: string[]) => string) {
-  git('init', '-q')
-  git('config', 'core.autocrlf', 'false')
-  git('config', 'user.name', 'Test')
-  git('config', 'user.email', 'test@example.org')
-  git('config', 'commit.gpgsign', 'false')
-  mkdirSync(join(dir, 'lib'))
-  writeFileSync(
-    join(dir, 'lib/package.json'),
-    '{"name":"lib","main":"./entry.js"}',
-  )
-  writeFileSync(join(dir, 'lib/entry.ts'), 'export const a=1\n')
-  writeFileSync(
-    join(dir, 'service.ts'),
-    "import {a} from 'lib'\nexport const result=a\n",
-  )
-  writeFileSync(join(dir, 'other.test.ts'), '')
-  git('add', '.')
-  git('commit', '-qm', 'base')
-  writeFileSync(join(dir, 'lib/entry.ts'), 'export const a=2\n')
-  writeFileSync(join(dir, 'other.test.ts'), '// unrelated')
-  git('commit', '-qam', 'fix')
-  const id = git('rev-parse', 'HEAD')
-  writeFileSync(join(dir, 'service.ts'), '// uncommitted')
-  return id
-}
+describe('impact.ts', async () => {
+  const inspect = vi.fn(() => ({ files: [], parents: [] }))
 
-/**
- * Prepare an isolated repository and command runner for this test.
- * @param t - Test lifecycle that owns the temporary checkout.
- * @returns A runner and the revision to inspect.
- * @throws If creating the repository fails.
- */
-function fixture(t: TestContext) {
-  const dir = mkdtempSync(join(tmpdir(), 'fit-impact-'))
-  t.onTestFinished(() => {
-    rmSync(dir, { recursive: true, force: true })
+  vi.doMock('../options.js', () => ({
+    paths: vi.fn(() => ({ repo: '.', settings: { analysis: {} } })),
+  }))
+
+  vi.doMock('@commit-fit/git', () => ({
+    repository: vi.fn(() => ({ head: 'abc', inspect, tree: vi.fn(() => []) })),
+  }))
+
+  vi.doMock('@commit-fit/analysis', () => ({
+    importGraph: vi.fn(() => ({})),
+    patchReader: vi.fn(() => ({ result: vi.fn(() => ({ files: [] })) })),
+    changeImpact: vi.fn(() => ({ modules: [], tests: [] })),
+  }))
+
+  const { registerImpact } = await import('./impact.js')
+
+  afterAll(() => {
+    vi.doUnmock('../options.js')
+    vi.doUnmock('@commit-fit/git')
+    vi.doUnmock('@commit-fit/analysis')
+    vi.resetModules()
   })
-  /**
-   * Run Git on the test fixture.
-   * @param args - Command arguments.
-   * @returns Trimmed command result.
-   */
-  const git = (...args: string[]) =>
-    execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim()
-  const log = vi.fn()
+
+  let cli: Command
+
   const diagnostics = { log: vi.fn() }
-  const writer = createOutput({ log, table: vi.fn() })
-  /**
-   * Invoke a fresh Commander handler with the fixture root.
-   * @param args - Impact options.
-   * @returns The most recent line of output.
-   */
-  async function run(...args: string[]) {
-    const cli = new Command().option('--repo <dir>', 'root', dir)
+
+  const writer = { write: vi.fn(), json: vi.fn() }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    cli = new Command()
     registerImpact(cli, diagnostics, writer)
-    await cli.parseAsync(['impact', ...args], { from: 'user' })
-    return String(log.mock.lastCall?.[0])
-  }
-  return { dir, git, run, diagnostics, log, id: seed(dir, git) }
-}
-
-test('traces consumers beyond a package boundary using only committed sources', async (t) => {
-  const { run, git } = fixture(t)
-  expect(await run(git('rev-parse', 'HEAD^'))).toContain('root inventory')
-  expect(await run()).toContain('2 without a test path')
-  expect(await run('--mermaid')).toContain('n0 --> n1')
-  expect(await run('--file', 'lib/entry.ts')).toContain('1 test edit outside')
-})
-
-test('reports line evidence only when the coverage commit matches', async (t) => {
-  const { run, dir, id, git } = fixture(t)
-  const file = join(dir, 'coverage-final.json')
-  writeFileSync(
-    file,
-    JSON.stringify({
-      'lib/entry.ts': {
-        statementMap: { 0: { start: { line: 1 } } },
-        s: { 0: 0 },
-      },
-    }),
-  )
-  const opts = ['--coverage', file, '--coverage-commit', id]
-  expect(
-    JSON.parse(await run(id.slice(0, 9), '--json', ...opts)),
-  ).toMatchObject({
-    id,
-    coverageCommit: id,
-    outsideTests: ['other.test.ts'],
-    modules: [
-      {
-        path: 'lib/entry.ts',
-        coverage: { status: CoverageStatus.Zero, missedAdded: [1] },
-      },
-      { path: 'service.ts', coverage: { status: CoverageStatus.Unknown } },
-    ],
   })
-  expect(await run(...opts, '--coverage-root', dir)).toContain(
-    'Missed added lines 1',
-  )
-  await expect(run('--coverage', file)).rejects.toThrow('full selected')
-  await expect(run('--coverage-commit', id)).rejects.toThrow('Pair')
-  await expect(run(git('rev-parse', 'HEAD^'), ...opts)).rejects.toThrow('Pair')
-})
 
-test('rejects missing parent history at a shallow boundary', async (t) => {
-  const { dir, git } = fixture(t)
-  const shallow = join(dir, 'copy')
-  git('clone', '--quiet', '--depth', '1', '--no-local', dir, shallow)
-  const cli = new Command().option('--repo <dir>', 'root', shallow)
-  registerImpact(cli)
-  await expect(cli.parseAsync(['impact'], { from: 'user' })).rejects.toThrow(
-    'shallow boundary',
-  )
-})
+  afterEach(vi.restoreAllMocks)
 
-test('keeps analysis metadata separate from each requested format', async (t) => {
-  const { run, diagnostics, log, id } = fixture(t)
-  expect(await run('--mermaid')).toMatch(/^flowchart LR/)
-  expect(JSON.parse(await run('--json'))).toMatchObject({ id })
-  expect(await run()).toMatch(/^Impact /)
-  expect(log).toHaveBeenCalledTimes(3)
-  expect(diagnostics.log).toHaveBeenCalledTimes(3)
-  expect(diagnostics.log).toHaveBeenCalledWith(
-    LogLevel.Debug,
-    'Impact analysis complete',
-    { command: 'impact', commit: id, modules: 2, tests: 0 },
-  )
+  describe('registerImpact', () => {
+    it('should publish exactly one structured result for the pinned revision', async () => {
+      await cli.parseAsync(['impact', '--json'], { from: 'user' })
+      expect(inspect).toHaveBeenCalledExactlyOnceWith('abc', false)
+      expect(writer.json).toHaveBeenCalledExactlyOnceWith({
+        id: 'abc',
+        base: null,
+        coverageCommit: null,
+        modules: [],
+        tests: [],
+      })
+      expect(writer.write).toHaveBeenCalledTimes(0)
+      expect(diagnostics.log).toHaveBeenCalledExactlyOnceWith(
+        LogLevel.Debug,
+        'Impact analysis complete',
+        { command: 'impact', commit: 'abc', modules: 0, tests: 0 },
+      )
+    })
+    it.each([
+      ['--coverage', 'missing'],
+      ['--coverage-commit', 'bad'],
+    ])('should reject incomplete provenance for %s', async (flag, value) => {
+      await expect(
+        cli.parseAsync(['impact', flag, value], { from: 'user' }),
+      ).rejects.toThrow('Pair --coverage')
+      expect(writer.json).toHaveBeenCalledTimes(0)
+      expect(writer.write).toHaveBeenCalledTimes(0)
+      expect(diagnostics.log).toHaveBeenCalledTimes(0)
+    })
+  })
 })

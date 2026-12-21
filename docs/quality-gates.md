@@ -1,18 +1,27 @@
 # Quality gates
 
+## Staged changes
+
+`pnpm install --frozen-lockfile` installs Husky through the root `prepare` script. `git config --get core.hooksPath` should print `.husky/_`. Run `pnpm prepare` to restore the hook after an install that skipped scripts.
+
+Stage the intended hunks with `git add -p`. Run `pnpm check:staged` to preview the hook, then inspect `git diff --cached`. lint-staged hides unstaged hunks on partially staged files, runs Prettier on supported files, runs ESLint with fixes and zero warnings on code, and verifies the final formatting. Fix any errors and stage your corrections before retrying. Use `pnpm format` to format the workspace or `pnpm format:check` to check it without writing. Generated reports, lockfiles and replay inputs are preserved.
+
 ## Purpose
 
 Use these checks to protect the integrity of comparisons, keep dependencies acyclic and catch performance regressions in role reports. Run them from the workspace root using the pnpm version in `package.json`.
 
 ## Structure
 
-| Command | Contract | Local evidence |
-| --- | --- | --- |
-| `pnpm check` | Build every package, format-check, type-check, lint without warnings, run Vitest and enforce 95% coverage on lines, statements, branches and functions independently in every production file. | `coverage/index.html` |
-| `pnpm test:performance` | Run the isolated large-history benchmark after building. | `test-results/performance.json` |
-| `pnpm test:mutation` | Mutate paired savings, repository and replay outcomes, reference bands and diagnostics. Break below 85% overall across these five modules. | `test-results/mutations/report.json` |
-| `pnpm test:playwright` | Regenerate the demo, check accessible role views, keyboard controls, charts, data bindings, narrow screens and cancellation in a 10,003-commit offline report. | `test-results/playwright/` on failure |
-| `pnpm test:replay` | Exercise Git, the Mastra workflow, an in-process model fixture and isolated Docker acceptance. Reimport the resulting measurements, including the ordered write trace. | Vitest console output |
+| Command                 | Contract                                                                                                                                                                                       | Local evidence                        |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `pnpm test:unit`        | Run isolated cases with an in-memory filesystem.                                                                                                                                               | Vitest unit project                   |
+| `pnpm test:integration` | Check real Git, installed binaries, templates and repository policy.                                                                                                                           | Vitest integration project            |
+| `pnpm check:staged`     | Format staged content, lint code and verify formatting.                                                                                                                                        | Git index                             |
+| `pnpm check`            | Build every package, format-check, type-check, lint without warnings, run Vitest and enforce 95% coverage on lines, statements, branches and functions independently in every production file. | `coverage/index.html`                 |
+| `pnpm test:performance` | Run the isolated large-history benchmark after building.                                                                                                                                       | `test-results/performance.json`       |
+| `pnpm test:mutation`    | Mutate paired savings, repository and replay outcomes, reference bands and diagnostics. Break below 85% overall across these five modules.                                                     | `test-results/mutations/report.json`  |
+| `pnpm test:playwright`  | Regenerate the demo, check accessible role views, keyboard controls, charts, data bindings, narrow screens and cancellation in a 10,003-commit offline report.                                 | `test-results/playwright/` on failure |
+| `pnpm test:replay`      | Exercise Git, the Mastra workflow, an in-process model fixture and isolated Docker acceptance. Reimport the resulting measurements, including the ordered write trace.                         | Vitest console output                 |
 
 The standard CI matrix runs `pnpm check` on Windows and Linux. Ubuntu with Node 24 also runs the performance, mutation and browser checks. The replay integration suite requires a running Docker engine with the fixture image `node:24` available locally. It runs separately.
 

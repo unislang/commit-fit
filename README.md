@@ -26,16 +26,16 @@ flowchart LR
 
 ## Choose a task
 
-| Goal | Start here |
-| --- | --- |
-| Follow a trend or inspect a large commit | [Dashboard](docs/dashboard.md) · [Change log](docs/changes.md) |
-| Trace a change across packages and tests | [Change impact](docs/change-impact.md) |
-| Understand the repository grade | [A–F rubric and evidence](docs/repository-grade.md) |
-| Prioritize findings | [Review queue](docs/review-priorities.md) · [Health checks](docs/repository-health.md) |
-| Explore contributor practices and outcomes | [Contributor evidence](docs/contributors.md) |
-| Compare teams, projects or workloads | [Role reports](docs/evidence.md) · [Portfolios](docs/portfolios.md) |
-| Configure a local model or replay a PR | [Configuration](docs/configuration.md) · [Replay](examples/replay/README.md) |
-| Examine exports or preview titles | [Saved results](docs/cli.md#explore-the-knowledge-base) · [Rewrite](docs/cli.md#preview-and-rewrite) |
+| Goal                                       | Start here                                                                                           |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Follow a trend or inspect a large commit   | [Dashboard](docs/dashboard.md) · [Change log](docs/changes.md)                                       |
+| Trace a change across packages and tests   | [Change impact](docs/change-impact.md)                                                               |
+| Understand the repository grade            | [A–F rubric and evidence](docs/repository-grade.md)                                                  |
+| Prioritize findings                        | [Review queue](docs/review-priorities.md) · [Health checks](docs/repository-health.md)               |
+| Explore contributor practices and outcomes | [Contributor evidence](docs/contributors.md)                                                         |
+| Compare teams, projects or workloads       | [Role reports](docs/evidence.md) · [Portfolios](docs/portfolios.md)                                  |
+| Configure a local model or replay a PR     | [Configuration](docs/configuration.md) · [Replay](examples/replay/README.md)                         |
+| Examine exports or preview titles          | [Saved results](docs/cli.md#explore-the-knowledge-base) · [Rewrite](docs/cli.md#preview-and-rewrite) |
 
 ## Run from source
 
@@ -48,6 +48,10 @@ node apps/cli/dist/index.js scan --provider offline --limit 100
 ```
 
 **Check** · `pnpm check` runs build, formatting, types, lint and per-file coverage. See [browser checks](docs/development.md#playwright-dashboard-checks), [CI](.github/workflows/README.md) and [packaging](docs/distribution.md).
+
+## Community
+
+[Contributing](CONTRIBUTING.md) · [Conduct](CODE_OF_CONDUCT.md) · [Support](SUPPORT.md) · [Security](SECURITY.md) · [Agent guide](AGENTS.md)
 
 ## License
 

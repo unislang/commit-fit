@@ -4,24 +4,24 @@
 
 ## What should I see first?
 
-| View | First question | Path to evidence |
-| --- | --- | --- |
-| Overview | How much changed? | Select a count to inspect the matching revisions, timeline or files. |
-| Time explorer | Is the measure moving? | Compare the selected period with the previous one, then switch to the file map or table. |
-| Health | What needs review first? | Choose a priority and open the underlying revision. Expand the guide for bar meanings. |
-| Role reports | Which findings matter to this role? | Review outcomes or the first configured panels before exploring the map. |
-| Projects | Where is the work? | Search the repository tree, choose a project and explore its changes. |
-| Change log | Which revision caused it? | Search, jump to a page and expand a commit for file and line ranges. |
+| View          | First question                      | Path to evidence                                                                         |
+| ------------- | ----------------------------------- | ---------------------------------------------------------------------------------------- |
+| Overview      | How much changed?                   | Select a count to inspect the matching revisions, timeline or files.                     |
+| Time explorer | Is the measure moving?              | Compare the selected period with the previous one, then switch to the file map or table. |
+| Health        | What needs review first?            | Choose a priority and open the underlying revision. Expand the guide for bar meanings.   |
+| Role reports  | Which findings matter to this role? | Review outcomes or the first configured panels before exploring the map.                 |
+| Projects      | Where is the work?                  | Search the repository tree, choose a project and explore its changes.                    |
+| Change log    | Which revision caused it?           | Search, jump to a page and expand a commit for file and line ranges.                     |
 
 ## Findings and changes
 
-| Problem | Change | Before → after on a phone |
-| --- | --- | --- |
-| Navigation and filters displaced counts | Put counts first and use the persistent section menu | First card at 572 → 277 px |
-| Controls filled the first screen | Fold history filters and show the selected value above the chart | Time explorer frame at 935 → 720 px |
-| Security opened with map configuration | Lead with control warnings and sensitive surfaces | First data panel at 901 → 300 px |
-| Long lists obscured navigation | Use 10 commits per phone page and keep direct jumps | Initial page length 11.4 → 3.0 screens |
-| Review instructions competed with priorities | Keep action labels visible and expand methods on demand | Priority filters at 478 → 456 px |
+| Problem                                      | Change                                                           | Before → after on a phone              |
+| -------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------- |
+| Navigation and filters displaced counts      | Put counts first and use the persistent section menu             | First card at 572 → 277 px             |
+| Controls filled the first screen             | Fold history filters and show the selected value above the chart | Time explorer frame at 935 → 720 px    |
+| Security opened with map configuration       | Lead with control warnings and sensitive surfaces                | First data panel at 901 → 300 px       |
+| Long lists obscured navigation               | Use 10 commits per phone page and keep direct jumps              | Initial page length 11.4 → 3.0 screens |
+| Review instructions competed with priorities | Keep action labels visible and expand methods on demand          | Priority filters at 478 → 456 px       |
 
 Measurements use the same synthetic 84-commit report in headless Edge with reduced motion. Positions are CSS pixels from the top of a 390 × 844 viewport at scroll position zero. The security comparison measures the first map grid before and the first role card after. Page length is document height divided by viewport height. At 1366 × 768, the first overview card moved from 350 to 148 px and the time frame from 572 to 407 px.
 

@@ -50,7 +50,12 @@ Use a trusted file with `--config settings.json github scan` to repeat a selecti
 For independent local repositories, run `node apps/cli/dist/index.js portfolio repos.json` with paths relative to the manifest file.
 
 ```json
-{"repositories":[{"name":"team-one/service","path":"../service-one"},{"name":"team-two/service","path":"../service-two"}]}
+{
+  "repositories": [
+    { "name": "team-one/service", "path": "../service-one" },
+    { "name": "team-two/service", "path": "../service-two" }
+  ]
+}
 ```
 
 Open `.commit-fit/portfolio/index.html` or the equivalent under `--out`. The [portfolio preview](../examples/dashboard-portfolio.png) shows owner, search, sort and health filters. Select **Changed checks** for status transitions. A failed repository or organization listing produces a partial report and exit code 1. The coverage section identifies missing, stale and skipped targets and links the previous successful report when available. Only current results contribute to totals. Shared commits count once per repository. Each attempt has a separate directory under `portfolio/repositories`. Use `portfolio.json` to map keys to repositories. Older reports remain on disk until removed.

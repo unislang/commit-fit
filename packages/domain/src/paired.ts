@@ -1,5 +1,7 @@
 /** @file Rebuild paired statistics from whitelisted observations at evaluation and import time. */
 import type { Experiment } from './reporting.schema.js'
+import { matchedRounds } from './matched-rounds.js'
+export { matchedRounds } from './matched-rounds.js'
 type Task = Experiment['results'][number]
 type Trial = Task['trials'][number]
 type Reading = Omit<Trial, 'acceptance'> & { acceptance: number }
@@ -103,19 +105,6 @@ export function summarize(pairs: readonly ReturnType<typeof compare>[]) {
       ),
     }
   })
-}
-/**
- * Check ordered, adjacent rounds without trusting an imported summary or regrouping attempts.
- * @param trials - Trials as emitted by the alternating replay runner.
- * @returns Whether every round has exactly one observation of each variant.
- */
-export function matchedRounds(trials: readonly { variant: string }[]) {
-  return (
-    trials.length % 2 === 0 &&
-    trials.every(
-      (trial, i) => i % 2 === 0 || trial.variant !== trials[i - 1]?.variant,
-    )
-  )
 }
 
 /**

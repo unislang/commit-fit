@@ -17,7 +17,7 @@ export default defineConfig(
     ],
   },
   {
-    files: ['**/*.ts'],
+    files: ['**/*.{ts,tsx,mts,cts}'],
     extends: [js.configs.recommended, ...tseslint.configs.strictTypeChecked],
     languageOptions: {
       parserOptions: {
@@ -49,20 +49,24 @@ export default defineConfig(
   },
   {
     files: [
-      'apps/cli/src/commands/impact{,.test}.ts',
+      'apps/cli/src/commands/impact.ts',
+      'packages/dashboard/src/browser/{contribution-panel,explorer,activity-view,activity-grid}.ts',
       'apps/cli/src/commands/{query,rewrite}.ts',
       'apps/cli/src/repository-scan.ts',
-      'apps/cli/src/{logger,output,presentation}{,.test}.ts',
-      'apps/cli/src/impact-view{,.test}.ts',
-      'packages/analysis/src/{impact,line-coverage}{,.test}.ts',
+      'apps/cli/src/{logger,output,presentation}.ts',
+      'apps/cli/src/impact-view.ts',
+      'packages/analysis/src/{impact,line-coverage}.ts',
     ],
     rules: {
-      'max-lines-per-function': ['error', { max: 35, skipComments: true }],
+      'max-lines-per-function': [
+        'error',
+        { max: 35, skipComments: true, skipBlankLines: true },
+      ],
       'prefer-template': 'error',
     },
   },
   {
-    files: ['**/*.{js,cjs,mjs}'],
+    files: ['**/*.{js,jsx,cjs,mjs}'],
     rules: {
       'no-restricted-syntax': [
         'error',

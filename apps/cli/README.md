@@ -26,16 +26,16 @@ In the source workspace, start in `apps/cli/src/index.ts` for commands and `apps
 
 **Check from root** · `pnpm package:cli`
 
-| Command | Result |
-| --- | --- |
-| `commit-fit scan` | Offline HTML, JSON evidence, findings and file-level CSV exports |
-| `commit-fit impact` | Trace JS/TS consumers and candidate tests at HEAD. Add `--mermaid` for a graph or `--json` for all paths |
-| `commit-fit query --contributors tests` | Compare contributor rates. Use `--json` for commit evidence |
-| `commit-fit query src --json` | Search the last saved scan |
-| `commit-fit --out ../reports/sample scan` | Write to a dedicated folder |
-| `commit-fit config` | Inspect configuration defaults |
-| `commit-fit rewrite` | Preview title changes. Only an explicit `--branch` writes a new branch |
-| `commit-fit license` | Read the personal use terms |
+| Command                                   | Result                                                                                                   |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `commit-fit scan`                         | Offline HTML, JSON evidence, findings and file-level CSV exports                                         |
+| `commit-fit impact`                       | Trace JS/TS consumers and candidate tests at HEAD. Add `--mermaid` for a graph or `--json` for all paths |
+| `commit-fit query --contributors tests`   | Compare contributor rates. Use `--json` for commit evidence                                              |
+| `commit-fit query src --json`             | Search the last saved scan                                                                               |
+| `commit-fit --out ../reports/sample scan` | Write to a dedicated folder                                                                              |
+| `commit-fit config`                       | Inspect configuration defaults                                                                           |
+| `commit-fit rewrite`                      | Preview title changes. Only an explicit `--branch` writes a new branch                                   |
+| `commit-fit license`                      | Read the personal use terms                                                                              |
 
 ## Expectations
 

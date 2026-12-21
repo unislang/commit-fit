@@ -1,8 +1,17 @@
 /** @file Test Git package exports. */
 
-import { test, expect } from 'vitest'
+import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import * as api from './index.js'
-test('exposes the git workspace API', () => {
-  for (const name of ['repository', 'planRewrite', 'validateTitle'])
-    expect(api).toHaveProperty(name)
+
+describe('index.ts', () => {
+  beforeEach(vi.clearAllMocks)
+
+  afterEach(vi.restoreAllMocks)
+
+  describe('exports', () => {
+    it('should expose the git workspace API', () => {
+      for (const name of ['repository', 'planRewrite', 'validateTitle'])
+        expect(api).toHaveProperty(name)
+    })
+  })
 })

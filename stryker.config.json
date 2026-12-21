@@ -17,11 +17,7 @@
     "low": 85,
     "break": 85
   },
-  "reporters": [
-    "clear-text",
-    "json",
-    "progress"
-  ],
+  "reporters": ["clear-text", "json", "progress"],
   "jsonReporter": {
     "fileName": "test-results/mutations/report.json"
   },

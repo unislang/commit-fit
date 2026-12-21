@@ -5,13 +5,58 @@
   "creationInfo": { "created": "2025-12-19T00:00:00Z" },
   "packages": [
     { "SPDXID": "SPDXRef-Repository", "name": "demo/storefront" },
-    { "SPDXID": "SPDXRef-Cart", "name": "demo-cart", "versionInfo": "4.0.0", "licenseDeclared": "MIT", "externalRefs": [{"referenceType":"purl","referenceLocator":"pkg:npm/demo-cart@4.0.0"}] },
-    { "SPDXID": "SPDXRef-Format", "name": "demo-format", "versionInfo": "2.0.0", "licenseDeclared": "Apache-2.0", "externalRefs": [{"referenceType":"purl","referenceLocator":"pkg:npm/demo-format@2.0.0"}] },
-    { "SPDXID": "SPDXRef-Legacy", "name": "demo-format", "versionInfo": "1.2.0", "licenseConcluded": "NOASSERTION", "externalRefs": [{"referenceType":"purl","referenceLocator":"pkg:npm/demo-format@1.2.0"}] }
+    {
+      "SPDXID": "SPDXRef-Cart",
+      "name": "demo-cart",
+      "versionInfo": "4.0.0",
+      "licenseDeclared": "MIT",
+      "externalRefs": [
+        {
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/demo-cart@4.0.0"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Format",
+      "name": "demo-format",
+      "versionInfo": "2.0.0",
+      "licenseDeclared": "Apache-2.0",
+      "externalRefs": [
+        {
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/demo-format@2.0.0"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Legacy",
+      "name": "demo-format",
+      "versionInfo": "1.2.0",
+      "licenseConcluded": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/demo-format@1.2.0"
+        }
+      ]
+    }
   ],
   "relationships": [
-    {"spdxElementId":"SPDXRef-Repository","relationshipType":"DEPENDS_ON","relatedSpdxElement":"SPDXRef-Cart"},
-    {"spdxElementId":"SPDXRef-Repository","relationshipType":"DEPENDS_ON","relatedSpdxElement":"SPDXRef-Format"},
-    {"spdxElementId":"SPDXRef-Cart","relationshipType":"DEPENDS_ON","relatedSpdxElement":"SPDXRef-Legacy"}
+    {
+      "spdxElementId": "SPDXRef-Repository",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Cart"
+    },
+    {
+      "spdxElementId": "SPDXRef-Repository",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Format"
+    },
+    {
+      "spdxElementId": "SPDXRef-Cart",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Legacy"
+    }
   ]
 }

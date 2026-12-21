@@ -1,6 +1,6 @@
 /** @file Validate report views, panels and analysis settings used in the browser. */
 
-import { matchedRounds } from './paired.js'
+import { matchedRounds } from './matched-rounds.js'
 import { z } from 'zod'
 const name = z.string().trim().min(1)
 const count = z.int().nonnegative()

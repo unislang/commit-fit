@@ -14,3 +14,4 @@ export {
   lineCoverage,
   type LineEvidence,
 } from './line-coverage.js'
+export { cyclicComponents, moduleStructure } from './module-structure.js'

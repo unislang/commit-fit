@@ -12,13 +12,13 @@ On narrow screens, each collapsed row shows the selected rate. Expand it to comp
 
 Each fraction counts matching commits over eligible commits. Only the selected column determines order. Green bars show additions or improvements. Amber bars show changes worth reviewing. A longer bar means **more frequent**.
 
-| Measure | Eligible changes | What to check |
-| --- | --- | --- |
-| `tests` | Added source lines | Did the commit also add lines to a test file? Verify the assertions and [affected consumers](change-impact.md). |
-| `docs` | Added source lines | Did the commit also add lines to documentation? Check whether behavior, configuration or usage changed. |
-| `simpler` / `growth` | Complexity changed in a surviving named function meeting the threshold before or after | Inspect the named function and scores. A change can simplify one function while complicating another. |
-| `gains` / `losses` | Accepted quality measurements linked to the exact revision | Did coverage, mutation score or verified behavior count rise or fall? Check scope and producer. Both directions can occur. |
-| `followups` | Source changes with a full observation window before the scanned HEAD | Inspect both commits behind the recorded fix or revert. Credit the link to the original change, regardless of who fixed it. |
+| Measure              | Eligible changes                                                                       | What to check                                                                                                               |
+| -------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `tests`              | Added source lines                                                                     | Did the commit also add lines to a test file? Verify the assertions and [affected consumers](change-impact.md).             |
+| `docs`               | Added source lines                                                                     | Did the commit also add lines to documentation? Check whether behavior, configuration or usage changed.                     |
+| `simpler` / `growth` | Complexity changed in a surviving named function meeting the threshold before or after | Inspect the named function and scores. A change can simplify one function while complicating another.                       |
+| `gains` / `losses`   | Accepted quality measurements linked to the exact revision                             | Did coverage, mutation score or verified behavior count rise or fall? Check scope and producer. Both directions can occur.  |
+| `followups`          | Source changes with a full observation window before the scanned HEAD                  | Inspect both commits behind the recorded fix or revert. Credit the link to the original change, regardless of who fixed it. |
 
 **No data** means no eligible observations. **0 / 8** means eight opportunities and no matching signal. A test-file addition can be a replacement or an unrelated edit. Separate test and documentation commits count in expanded totals. Inline comments and docstrings are outside the documentation-file measure.
 

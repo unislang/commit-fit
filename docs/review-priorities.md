@@ -24,12 +24,12 @@ The neutral badges and filters in **Complexity reductions** describe the functio
 
 For example, in the self-scan, `analyze` fell from 70 to 14. That still left it four points over the review threshold of 10. Its function score fell by 56 while other code in the same file gained 70, so the file total rose by 14. **Other code** is the file delta minus the selected function delta. Inspect the diff for new branches or extracted helpers before interpreting the change as an improvement across the file.
 
-| Priority | What to do |
-| --- | --- |
-| High | Check the impact of high-severity findings first. Trace inputs for executable code and verify any text-only matches manually. |
-| Elevated | Inspect defect and follow-up signals, repeated source findings, and complexity growth reaching the configured threshold. |
-| Review | Check coverage and inspect new changes. Method length alone stays here even if it increased several times. |
-| Context | Verify test setup and examine complexity increases followed by a measured decrease below the configured threshold. High-severity test findings still come first. |
+| Priority | What to do                                                                                                                                                       |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| High     | Check the impact of high-severity findings first. Trace inputs for executable code and verify any text-only matches manually.                                    |
+| Elevated | Inspect defect and follow-up signals, repeated source findings, and complexity growth reaching the configured threshold.                                         |
+| Review   | Check coverage and inspect new changes. Method length alone stays here even if it increased several times.                                                       |
+| Context  | Verify test setup and examine complexity increases followed by a measured decrease below the configured threshold. High-severity test findings still come first. |
 
 The count is the number of matching revisions. Each ancestor counts once per rule, path and optional function. A match can include the initial inventory. Different branches do not lend evidence to one another. The count stops at missing first parents. Filtering changes the visible rows, retaining comparisons from the scanned history. Ties use occurrence count, then complexity after an increase, then reverse scan order.
 
@@ -44,11 +44,11 @@ The reductions list requires a single parent and a surviving named function with
 
 ## What Commit Fit found in itself
 
-| Observed evidence | Correction and check |
-| --- | --- |
-| An example containing an execution call blocked the initial high gate. A skipped-test string also triggered an alert. | [Syntax tests](../packages/analysis/src/patch-signals.test.ts) distinguish fixtures from real executable calls, including calls in tests. |
-| A 377-file import was labeled with the first path. It had 376 structural and size observations. | Repository-wide scope and a bounded summary describe the change. The initial inventory remains accessible separately from three test-context alerts. |
-| The activity map assigned 40,258 lines to a folder containing 25. | [Activity tests](../packages/dashboard/src/browser/activity-map.test.ts) cover path grouping, project boundaries, language, binary files and drill-down. |
+| Observed evidence                                                                                                              | Correction and check                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| An example containing an execution call blocked the initial high gate. A skipped-test string also triggered an alert.          | [Syntax tests](../packages/analysis/src/patch-signals.test.ts) distinguish fixtures from real executable calls, including calls in tests.                                                                                                                          |
+| A 377-file import was labeled with the first path. It had 376 structural and size observations.                                | Repository-wide scope and a bounded summary describe the change. The initial inventory remains accessible separately from three test-context alerts.                                                                                                               |
+| The activity map assigned 40,258 lines to a folder containing 25.                                                              | [Activity tests](../packages/dashboard/src/browser/activity-map.test.ts) cover path grouping, project boundaries, language, binary files and drill-down.                                                                                                           |
 | The review queue elevated a one-line length increase above decision growth. The scanner repeated progress and inventory logic. | Length remains visible at review priority. Commit `47532b0` separated revision measurement from traversal. The score for `collect` fell from 21 to 12, with a net file change of −2. The score for `patchSignals` fell from 24 to 9, with a net file change of +1. |
 
 The local history starts with an import. It cannot establish historical defect rates, long-term maintainership or the original authorship of those files.

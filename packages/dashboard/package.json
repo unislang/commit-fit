@@ -16,6 +16,7 @@
   "dependencies": {
     "@commit-fit/domain": "workspace:*",
     "@commit-fit/reporting": "workspace:*",
+    "lit-html": "^3.3.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

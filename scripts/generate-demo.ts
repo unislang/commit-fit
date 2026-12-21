@@ -349,8 +349,12 @@ const report: Report = {
   ...compile(commits),
 }
 report.health = await evaluateHealth(report)
-// Keep the checked-in fixture stable across Windows and Unix builds.
-const html = dashboard(report)
-  .replace(/\r\n/g, '\n')
-  .replace(/[ \t]+$/gm, '')
-writeFileSync('examples/demo.html', html)
+/**
+ * Keep the checked-in demo portable without altering whitespace inside bundled template literals.
+ * @param html - Standalone browser report with inline JavaScript.
+ * @returns Report with LF line endings and all meaningful spaces and tabs intact.
+ */
+export function normalizeLineEndings(html: string) {
+  return html.replaceAll('\r\n', '\n')
+}
+writeFileSync('examples/demo.html', normalizeLineEndings(dashboard(report)))

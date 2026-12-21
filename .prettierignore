@@ -1,0 +1,10 @@
+node_modules/
+**/dist/
+coverage/
+test-results/
+playwright-report/
+.commit-fit/
+.commit-fit-cache/
+pnpm-lock.yaml
+examples/demo.html
+examples/replay/

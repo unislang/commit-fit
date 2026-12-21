@@ -4,14 +4,14 @@ Use a **local worktree or bare clone** for disconnected review. For automatic re
 
 ## Choose the source
 
-| Command | GitHub REST activity | Git transfer | Model work |
-| --- | --- | --- | --- |
-| `scan --repo PATH` | None | Reads the selected local repository | Selected review profile |
-| `portfolio repos.json` | None | Reads each local path relative to the manifest | One profile across members |
-| `github discover` | Account lookup and paginated listing | None | None |
-| `github scan OWNER/REPO` | Account lookup and requested optional evidence | Temporary single-branch bare clone | Same local pipeline as scan |
-| `github scan --inventory FILE` | Account, identity verification per selected entry and requested evidence | Temporary clone per eligible repository | Same local pipeline |
-| `github scan --org OWNER` | Discovery followed by inventory scan using the same REST session | Temporary clone per eligible repository | Same local pipeline |
+| Command                        | GitHub REST activity                                                     | Git transfer                                   | Model work                  |
+| ------------------------------ | ------------------------------------------------------------------------ | ---------------------------------------------- | --------------------------- |
+| `scan --repo PATH`             | None                                                                     | Reads the selected local repository            | Selected review profile     |
+| `portfolio repos.json`         | None                                                                     | Reads each local path relative to the manifest | One profile across members  |
+| `github discover`              | Account lookup and paginated listing                                     | None                                           | None                        |
+| `github scan OWNER/REPO`       | Account lookup and requested optional evidence                           | Temporary single-branch bare clone             | Same local pipeline as scan |
+| `github scan --inventory FILE` | Account, identity verification per selected entry and requested evidence | Temporary clone per eligible repository        | Same local pipeline         |
+| `github scan --org OWNER`      | Discovery followed by inventory scan using the same REST session         | Temporary clone per eligible repository        | Same local pipeline         |
 
 A saved inventory avoids repeating organization discovery. It is a list of identities, without Git objects. Temporary clones are cleaned up on success and failure. `--limit` bounds the commits analyzed per repository. Git still fetches the selected branch history. Scans run serially. Excluded forks, archived projects and disabled entries are recorded separately.
 
@@ -78,14 +78,14 @@ The [scanner](../apps/cli/src/scan-history.ts) loads the [Mastra patch reviewer]
 
 GitHub documents [REST rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) separately from [Git read operations](https://docs.github.com/en/repositories/creating-and-managing-repositories/repository-limits#activity). A Git clone uses a Git transport. REST quota headers do not tell the client how many clones remain.
 
-| Setting under `github` | Default | Behavior |
-| --- | ---: | --- |
-| `retries` | 2 | Maximum additional throttled attempts per REST page or Git clone. Octokit also uses this count for eligible transient HTTP failures. Set zero for no retries. |
-| `maxRetryAfterSeconds` | 90 | Maximum individual rate-limit wait. If the required wait is longer, the command suspends the affected transport. |
-| `timeoutMs` | 60000 | REST request deadline in milliseconds. A new rate-limit attempt receives a fresh deadline. |
-| `apiIntervalMs` | 100 | Minimum spacing for shared REST page starts and rate-limit retries with `cache.coordinate` enabled. |
-| `cloneIntervalMs` | 1000 | Minimum spacing between Git transfers, including repeated attempts and managed refreshes. |
-| `cloneTimeoutMs` | 0 | Git process timeout in milliseconds. Zero leaves the transfer without a CLI deadline. |
+| Setting under `github` | Default | Behavior                                                                                                                                                      |
+| ---------------------- | ------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `retries`              |       2 | Maximum additional throttled attempts per REST page or Git clone. Octokit also uses this count for eligible transient HTTP failures. Set zero for no retries. |
+| `maxRetryAfterSeconds` |      90 | Maximum individual rate-limit wait. If the required wait is longer, the command suspends the affected transport.                                              |
+| `timeoutMs`            |   60000 | REST request deadline in milliseconds. A new rate-limit attempt receives a fresh deadline.                                                                    |
+| `apiIntervalMs`        |     100 | Minimum spacing for shared REST page starts and rate-limit retries with `cache.coordinate` enabled.                                                           |
+| `cloneIntervalMs`      |    1000 | Minimum spacing between Git transfers, including repeated attempts and managed refreshes.                                                                     |
+| `cloneTimeoutMs`       |       0 | Git process timeout in milliseconds. Zero leaves the transfer without a CLI deadline.                                                                         |
 
 [REST reads](../apps/cli/src/github-rest.ts) share one Octokit session per connection. The reader checks the remaining budget on success and considers both `Retry-After` and `X-RateLimit-Reset` on throttling. Where neither gives a wait, it starts at 60 seconds and doubles on repeated throttling. It retries only the affected page and never follows a pagination URL to another host. Authentication and ordinary authorization failures surface directly.
 
