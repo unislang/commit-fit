@@ -39,7 +39,7 @@ describe('presentation.ts', () => {
   })
 
   describe('lines', () => {
-    it('should normalize untrusted fields and preserves intentional line breaks', () => {
+    it('should normalize untrusted fields and preserve intentional line breaks', () => {
       expect(
         lines([
           row('Complexity', transition(20, 7), 'src/\na.ts'),

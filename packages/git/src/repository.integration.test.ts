@@ -15,7 +15,7 @@ describe('repository.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('repository', () => {
-    it('should validate a real repository and rejects stale plans and existing branches', async (t) => {
+    it('should validate a real repository and reject stale plans and existing branches', async (t) => {
       const cwd = mkdtempSync(join(tmpdir(), 'cf-git-'))
       t.onTestFinished(() => {
         rmSync(cwd, { recursive: true, force: true })

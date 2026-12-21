@@ -6,6 +6,10 @@
 
 Stage the intended hunks with `git add -p`. Run `pnpm check:staged` to preview the hook, then inspect `git diff --cached`. lint-staged hides unstaged hunks on partially staged files, runs Prettier on supported files, runs ESLint with fixes and zero warnings on code, and verifies the final formatting. Fix any errors and stage your corrections before retrying. Use `pnpm format` to format the workspace or `pnpm format:check` to check it without writing. Generated reports, lockfiles and replay inputs are preserved.
 
+## Coverage inventory
+
+The [inventory check](../scripts/coverage-inventory.ts) requires a sibling test and a coverage record for every implementation, including `.mjs` and `.cjs`. Vitest always omits its own configuration and setup entries. Keep `vitest.config.ts` and `scripts/unit.setup.ts` import-only. Their tested logic lives in [test-config.ts](../scripts/test-config.ts) and [unit-environment.ts](../scripts/unit-environment.ts).
+
 ## Purpose
 
 Use these checks to protect the integrity of comparisons, keep dependencies acyclic and catch performance regressions in role reports. Run them from the workspace root using the pnpm version in `package.json`.

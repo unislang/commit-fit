@@ -23,7 +23,7 @@ describe('diff-summary.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('diffSummary', () => {
-    it('should compare additions independently of deletions and counts unavailable dates only in totals', () => {
+    it('should compare additions independently of deletions and count unavailable dates only in totals', () => {
       const result = document.createElement('div')
       const first = { ...base, added: 8, deleted: 2 }
       const last = {

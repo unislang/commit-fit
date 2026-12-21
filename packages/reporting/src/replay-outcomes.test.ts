@@ -51,7 +51,7 @@ describe('replay-outcomes.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('replayOutcomes', () => {
-    it('should charge failures to successful work and guards apparent efficiency wins', () => {
+    it('should charge failures to successful work and guard apparent efficiency wins', () => {
       const result = replayOutcomes(task, 2)
       expect(result.guard).toBe(true)
       expect(result.candidate).toMatchObject({
@@ -100,7 +100,7 @@ describe('replay-outcomes.ts', () => {
       expect(missing.candidate.coverage).toBe(50)
       expect(missing.rows.at(-1)?.current).toBe(3)
     })
-    it('should prevent a forged complexity win and withholds premature acceptance warnings', () => {
+    it('should prevent a forged complexity win and withhold premature acceptance warnings', () => {
       const increased = { ...candidate, complexity: 12 }
       const report = replayOutcomes(
         { ...task, trials: [trial, increased, increased, trial] },
@@ -165,7 +165,7 @@ describe('replay-outcomes.ts', () => {
         ).rows.every((r) => r.status === 'Insufficient data'),
       ).toBe(true)
     })
-    it('should separate no successes from no observations and reports legacy Docker evidence', () => {
+    it('should separate no successes from no observations and report legacy Docker evidence', () => {
       const failed = task.trials.map((t) => ({
         ...t,
         acceptance: 0 as const,

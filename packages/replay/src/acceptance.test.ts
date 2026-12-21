@@ -47,7 +47,7 @@ describe('acceptance.ts', async () => {
       }
       expect(spawn).toHaveBeenCalledTimes(0)
     })
-    it('should isolate the check and distinguishes test failures from infrastructure errors', () => {
+    it('should isolate the check and distinguish test failures from infrastructure errors', () => {
       /**
        * Invoke the isolated check with the fixture command.
        * @returns Whether the mocked check passes.

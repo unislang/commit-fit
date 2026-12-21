@@ -32,7 +32,7 @@ describe('contributor-profiles.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('compile', () => {
-    it('should keep root execution alerts and excludes structural inventory from contributor flags', () => {
+    it('should keep root execution alerts and exclude structural inventory from contributor flags', () => {
       const original = commit('root', [])
       for (const rule of ['Large patch', 'Test gap', 'Dynamic execution'])
         original.findings.push({ rule, severity: 'medium', detail: 'fixture' })
@@ -111,7 +111,7 @@ describe('contributor-profiles.ts', () => {
       assert.equal(result.profiles[0].review, true)
       assert.equal(result.commits[1]?.findings.length, 2)
     })
-    it('should count repeated patterns once per change and skips missing history', () => {
+    it('should count repeated patterns once per change and skip missing history', () => {
       const a = commit('aaaaaaaa', ['missing'])
       const b = commit('bbbbbbbb', [a.id])
       for (const c of [a, b])

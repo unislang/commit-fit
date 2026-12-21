@@ -9,7 +9,7 @@ describe('output.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('createOutput', () => {
-    it('should print one intact document per write and leaves tabular data structured', () => {
+    it('should print one intact document per write and leave tabular data structured', () => {
       const sink = { log: vi.fn(), table: vi.fn() }
       const writer = createOutput(sink)
       const graph = 'flowchart LR\n  a --> b'

@@ -81,7 +81,7 @@ describe('contribution-panel.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('contributionPanel', () => {
-    it('should compare filtered changes and opens both sides of each attributed follow-up', () => {
+    it('should compare filtered changes and open both sides of each attributed follow-up', () => {
       const root = document.createElement('div')
       const open = vi.fn()
       const draw = contributionPanel(root, { ...report, head: 'tip' }, open)

@@ -97,7 +97,7 @@ describe('repository-scan.ts', async () => {
         Number(vi.mocked(save).mock.invocationCallOrder[0]),
       )
     })
-    it('should keep compatible baselines across storage moves and isolates a new reviewer revision', async () => {
+    it('should keep compatible baselines across storage moves and isolate a new reviewer revision', async () => {
       vi.spyOn(console, 'log').mockImplementation(() => {})
       /**
        * Run the publication pipeline and read the persisted policy identifier.

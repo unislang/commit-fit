@@ -122,7 +122,7 @@ describe('query.ts', async () => {
         expect.stringContaining('"improved"'),
       )
     })
-    it('should export comparable contributor rates and keeps a filtered singleton unranked', async () => {
+    it('should export comparable contributor rates and keep a filtered singleton unranked', async () => {
       vi.resetModules()
       const commits = ['a', 'b', 'c'].flatMap((author, index) =>
         Array.from({ length: 5 }, (_, i) => ({

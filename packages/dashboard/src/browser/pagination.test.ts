@@ -11,7 +11,7 @@ describe('pagination.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('paginate', () => {
-    it('should replace pages, restores invalid jumps and resets on a new snapshot', () => {
+    it('should replace pages, restore invalid jumps and reset on a new snapshot', () => {
       const host = document.createElement('div')
       document.body.replaceChildren(host)
       const render = vi.fn()

@@ -39,7 +39,7 @@ describe('impact-view.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('describeImpact', () => {
-    it('should bound output, sanitizes graph labels and prioritizes measured misses', () => {
+    it('should bound output, sanitize graph labels and prioritize measured misses', () => {
       const text = describeImpact(impact)
       expect(text.split('\n').slice(0, 4)).toEqual([
         '1 changed source · 35 direct consumers · 0 indirect',
@@ -131,7 +131,7 @@ describe('impact-view.ts', () => {
         expect(output).toContain('Candidate test')
       }
     })
-    it('should retain both ends of long paths and distinguishes unmeasured test links', () => {
+    it('should retain both ends of long paths and distinguish unmeasured test links', () => {
       const long = `src/${'nested/'.repeat(14)}reader.ts`
       const r = {
         ...impact,

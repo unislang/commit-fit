@@ -30,7 +30,7 @@ describe('change-files.ts', async () => {
   afterEach(vi.restoreAllMocks)
 
   describe('changeFiles', () => {
-    it('should bound rows for 5,001 files, 201 hunks, alerts and functions and finds the final path', () => {
+    it('should bound rows for 5,001 files, 201 hunks, alerts and functions and find the final path', () => {
       const root = document.createElement('section')
       const c = analyze({
         name: 'Alex',

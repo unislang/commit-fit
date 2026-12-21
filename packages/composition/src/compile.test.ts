@@ -38,7 +38,7 @@ describe('compile.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('compile', () => {
-    it('should infer boundaries and pulls selected fields from separate producers', () => {
+    it('should infer boundaries and pull selected fields from separate producers', () => {
       const a = block('a', ['request'], ['text', 'unused'])
       const b = block('b', ['text', 'optional'], ['score'])
       b.inputSchema.required = ['text']

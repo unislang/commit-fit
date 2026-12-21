@@ -425,7 +425,7 @@ describe('main.ts', () => {
       expect(search.value).toBe('')
       vi.unstubAllGlobals()
     })
-    it('should open a segmented snapshot and cancels stale large-history searches on reset', async (t) => {
+    it('should open a segmented snapshot and cancel stale large-history searches on reset', async (t) => {
       vi.resetModules()
       t.onTestFinished(() => {
         vi.unstubAllGlobals()

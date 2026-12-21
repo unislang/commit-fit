@@ -10,7 +10,7 @@ describe('personas.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('rolePicker', () => {
-    it('should offer default and configured roles and focuses the requested section', () => {
+    it('should offer default and configured roles and focus the requested section', () => {
       const select = document.createElement('select')
       const entries = rolePicker(select, [
         { name: 'QA', description: 'Inspect quality', panels: ['work'] },

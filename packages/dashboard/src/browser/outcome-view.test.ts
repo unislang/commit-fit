@@ -14,7 +14,7 @@ describe('outcome-view.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('outcomeView', () => {
-    it('should switch from history to trials, drills into the right task and explains confidence', () => {
+    it('should switch from history to trials, drill into the right task and explain confidence', () => {
       const root = document.createElement('div')
       const open = vi.fn()
       const base: Report = {

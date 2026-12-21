@@ -40,7 +40,7 @@ describe('report-store.ts', async () => {
   afterEach(vi.restoreAllMocks)
 
   describe('saveBundle', () => {
-    it('should stage all artifacts and rolls back both newly created and replaced files', (t) => {
+    it('should stage all artifacts and roll back both newly created and replaced files', (t) => {
       const out = mkdtempSync(join(tmpdir(), 'cf-bundle-'))
       t.onTestFinished(() => {
         rmSync(out, { recursive: true, force: true })

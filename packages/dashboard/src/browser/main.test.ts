@@ -26,7 +26,7 @@ describe('main.ts', () => {
       document.body.replaceChildren()
       await expect(import('./main.js')).rejects.toThrow('Missing report')
     })
-    it('should recognize a portfolio and renders links separately from a single report', async () => {
+    it('should recognize a portfolio and render links separately from a single report', async () => {
       const portfolio = {
         generated: 'now',
         repositories: [

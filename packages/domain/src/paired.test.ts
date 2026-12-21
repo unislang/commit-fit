@@ -48,7 +48,7 @@ describe('paired.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('matchedRounds', () => {
-    it('should rebuild alternating pairs and rejects conflicting summaries', () => {
+    it('should rebuild alternating pairs and reject conflicting summaries', () => {
       const result = verifyPairs(task)
       expect(result.discrepancies).toEqual(['complexity'])
       expect(result.summary.at(-1)).toMatchObject({
@@ -88,7 +88,7 @@ describe('paired.ts', () => {
   })
 
   describe('compare', () => {
-    it('should compare only nonempty identical measured sets and skips failed or partial costs', () => {
+    it('should compare only nonempty identical measured sets and skip failed or partial costs', () => {
       for (const measuredPaths of [
         undefined,
         [],
@@ -173,7 +173,7 @@ describe('paired.ts', () => {
         ),
       ).toBe(true)
     })
-    it('should count ties separately and takes medians independently of input order and missing percent denominators', () => {
+    it('should count ties separately and take medians independently of input order and missing percent denominators', () => {
       const trials = [5, 20, -8, 0, 42].flatMap((amount) => [
         trial,
         { ...candidate, tokens: 100 - amount },

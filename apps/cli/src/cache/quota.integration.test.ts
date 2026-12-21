@@ -14,7 +14,7 @@ describe('quota.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('quota', () => {
-    it('should recheck the deadline after sleeping and isolates hosts, groups and transports', async (t) => {
+    it('should recheck the deadline after sleeping and isolate hosts, groups and transports', async (t) => {
       const directory = mkdtempSync(join(tmpdir(), 'cf-wait-'))
       t.onTestFinished(() => {
         rmSync(directory, { recursive: true, force: true })

@@ -10,7 +10,7 @@ describe('automation.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('automationInventory', () => {
-    it('should detect tracked workflow and Dependabot paths and compares normalized key dates', () => {
+    it('should detect tracked workflow and Dependabot paths and compare normalized key dates', () => {
       expect(
         automationInventory(
           [

@@ -11,7 +11,7 @@ describe('navigation.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('pageNavigation', () => {
-    it('should build section jumps from the active page and focuses the selected destination', () => {
+    it('should build section jumps from the active page and focus the selected destination', () => {
       const main = document.createElement('main'),
         header = document.createElement('header')
       document.body.replaceChildren(header, main)

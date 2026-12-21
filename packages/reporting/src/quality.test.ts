@@ -48,7 +48,7 @@ describe('quality.ts', () => {
           RangeError,
         )
     })
-    it('should keep intra-month increases and decreases, ignores merges and distinguishes missing measurements', () => {
+    it('should keep intra-month increases and decreases, ignore merges and distinguish missing measurements', () => {
       const merge = change('2025-01-01', 100)
       merge.parents = ['a', 'b']
       const series = qualitySeries(
@@ -79,7 +79,7 @@ describe('quality.ts', () => {
       expect(previousPeriod(series, 1)).toBe(1)
       expect(previousPeriod(series, 3)).toBeNull()
     })
-    it('should count affected commits once and weights the rolling rate by review coverage', () => {
+    it('should count affected commits once and weight the rolling rate by review coverage', () => {
       const a = change('2025-01-01')
       const b = change('2025-02-10')
       const c = change('2025-02-11')

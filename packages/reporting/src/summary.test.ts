@@ -10,7 +10,7 @@ describe('summary.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('selectionSummary', () => {
-    it('should preserve source order and counts a label at most once per change', () => {
+    it('should preserve source order and count a label at most once per change', () => {
       const first: Commit = {
         id: 'one',
         parents: [],

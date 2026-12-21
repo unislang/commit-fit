@@ -51,7 +51,7 @@ describe('review-history.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('reviewHistory', () => {
-    it('should count each rule once per ancestor, restores fork state and respects a missing parent boundary', () => {
+    it('should count each rule once per ancestor, restore fork state and respect a missing parent boundary', () => {
       const root = commit('a', [])
       root.baseline = { findings: [growth] }
       const b = commit('b', ['a'], growth, growth)
@@ -74,7 +74,7 @@ describe('review-history.ts', () => {
       expect(reviewHistory([missing], 12).queue[0]?.priority).toBe('Review')
       expect(root.findings).toEqual([])
     })
-    it('should keep high severity first, explains contextual alerts and separates different functions', () => {
+    it('should keep high severity first, explain contextual alerts and separate different functions', () => {
       const signal: Finding = {
         rule: 'Dynamic execution',
         severity: 'high',
@@ -113,7 +113,7 @@ describe('review-history.ts', () => {
         queue.find((r) => r.location?.basis === 'pattern')?.reason,
       ).toContain('text match')
     })
-    it('should highlight surviving functions, ignores removals and shows offsetting file growth', () => {
+    it('should highlight surviving functions, ignore removals and show offsetting file growth', () => {
       const c = commit('after', ['before'])
       const score = { before: 100, after: 109, delta: 9 }
       c.files = [
@@ -155,7 +155,7 @@ describe('review-history.ts', () => {
         reviewHistory([{ ...c, parents: ['left', 'right'] }]).improved,
       ).toEqual([])
     })
-    it('should use the full chain for filtered results and ranks length alone below repeated complexity', () => {
+    it('should use the full chain for filtered results and rank length alone below repeated complexity', () => {
       const length = { ...growth, rule: 'Long Method' }
       const first = commit('a', [], length, growth)
       const second = commit('b', ['a'], length, growth)

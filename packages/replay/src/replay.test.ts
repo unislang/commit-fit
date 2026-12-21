@@ -43,7 +43,7 @@ describe('replay.ts', async () => {
   afterEach(vi.restoreAllMocks)
 
   describe('replay', () => {
-    it('should execute paired Mastra workflows and checks quality before savings', async () => {
+    it('should execute paired Mastra workflows and check quality before savings', async () => {
       const task = {
         id: 'task',
         prompt: 'do it',

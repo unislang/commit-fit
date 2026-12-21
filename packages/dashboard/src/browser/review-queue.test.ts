@@ -12,7 +12,7 @@ describe('review-queue.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('reviewQueue', () => {
-    it('should page historical findings and links to both sides of a repeat and measured improvements', () => {
+    it('should page historical findings and link to both sides of a repeat and measured improvements', () => {
       const root = document.createElement('section')
       document.body.replaceChildren(root)
       const open = vi.fn()

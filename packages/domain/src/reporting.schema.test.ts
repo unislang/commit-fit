@@ -46,7 +46,7 @@ describe('reporting.schema.ts', () => {
   })
 
   describe('reportingSchema.safeParse', () => {
-    it('should bound historical comparisons and keeps missing trials distinct from zero cost', () => {
+    it('should bound historical comparisons and keep missing trials distinct from zero cost', () => {
       expect(
         reportingSchema.parse({ outcomes: { artifactPaths: ['dist/site'] } })
           .outcomes,
@@ -104,7 +104,7 @@ describe('reporting.schema.ts', () => {
   })
 
   describe('experimentSchema.safeParse', () => {
-    it('should reject impossible accepted trials and preserves safe oracle provenance', () => {
+    it('should reject impossible accepted trials and preserve safe oracle provenance', () => {
       const record = {
         variant: 'baseline',
         completed: true,

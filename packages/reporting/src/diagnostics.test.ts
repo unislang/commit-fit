@@ -234,7 +234,7 @@ describe('diagnostics.ts', () => {
         }).success,
       ).toBe(false)
     })
-    it('should preserve acceptance harm and ignores decreases below the review threshold', () => {
+    it('should preserve acceptance harm and ignore decreases below the review threshold', () => {
       const failing = {
         ...task,
         summary: [],
@@ -249,7 +249,7 @@ describe('diagnostics.ts', () => {
       expect(rows).toHaveLength(1)
       expect(rows[0]?.evidence).toContain('acceptance fell')
     })
-    it('should hold steady counters and distinguishes actual tradeoffs from lower costs alone', () => {
+    it('should hold steady counters and distinguish actual tradeoffs from lower costs alone', () => {
       const same = { before: 1, after: 1 }
       const metrics = {
         coverage: up,
@@ -339,7 +339,7 @@ describe('diagnostics.ts', () => {
       )
       expect(shifted.at(-1)?.evidence).toContain('target, target · 2 files')
     })
-    it('should link repeated file writes only to the failed trial and observes policy limits', () => {
+    it('should link repeated file writes only to the failed trial and observe policy limits', () => {
       const writes = [
         { slot: 0, changed: true },
         { slot: 1, changed: true },

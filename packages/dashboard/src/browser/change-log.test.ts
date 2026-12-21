@@ -30,7 +30,7 @@ describe('change-log.ts', async () => {
   afterEach(vi.restoreAllMocks)
 
   describe('changeLog', () => {
-    it('should keep open rows and focuses the first new summary without mixing evidence across commits', () => {
+    it('should keep open rows and focus the first new summary without mixing evidence across commits', () => {
       const log = document.createElement('div')
       const more = document.createElement('button')
       document.body.replaceChildren(log, more)

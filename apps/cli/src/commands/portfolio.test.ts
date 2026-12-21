@@ -125,7 +125,7 @@ describe('portfolio.ts', async () => {
   afterEach(vi.restoreAllMocks)
 
   describe('registerPortfolio', () => {
-    it('should route OAuth and discovery, isolates same-name repositories and publishes a credential-free index', async () => {
+    it('should route OAuth and discovery, isolate same-name repositories and publish a credential-free index', async () => {
       const log = vi.spyOn(console, 'log').mockImplementation(() => {})
       for (const cmd of ['login', 'orgs', 'status', 'repos'])
         await run('github', cmd)

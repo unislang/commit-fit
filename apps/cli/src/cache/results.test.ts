@@ -36,7 +36,7 @@ describe('results.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('results', () => {
-    it('should validate every restore and drops invalid, expired and cross-policy records', async (t) => {
+    it('should validate every restore and drop invalid, expired and cross-policy records', async (t) => {
       const db = new DatabaseSync(':memory:')
       t.onTestFinished(() => {
         db.close()

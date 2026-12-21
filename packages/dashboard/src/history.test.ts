@@ -43,7 +43,7 @@ describe('history.ts', () => {
   })
 
   describe('readHistory', () => {
-    it('should load ordered batches of 100 commits, detects gaps and rejects truncated data', async () => {
+    it('should load ordered batches of 100 commits, detect gaps and reject truncated data', async () => {
       const report = {
         ...base,
         commits: Array.from({ length: 503 }, (_, i) => ({
@@ -71,7 +71,7 @@ describe('history.ts', () => {
   })
 
   describe('fileReader', () => {
-    it('should isolate giant revisions and defers decoding until a long hunk list is opened', async () => {
+    it('should isolate giant revisions and defer decoding until a long hunk list is opened', async () => {
       const file = row.files[0]
       assertFixture(file)
       const ranges = Array.from({ length: 1001 }, (_, i) => ({

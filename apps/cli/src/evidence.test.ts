@@ -14,7 +14,7 @@ describe('evidence.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('attachEvidence', () => {
-    it('should check provenance and excludes generated code from imported experiments', (t) => {
+    it('should check provenance and exclude generated code from imported experiments', (t) => {
       const directory = mkdtempSync(join(tmpdir(), 'cf-import-'))
       t.onTestFinished(() => {
         rmSync(directory, { recursive: true, force: true })

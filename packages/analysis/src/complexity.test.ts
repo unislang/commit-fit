@@ -36,7 +36,7 @@ describe('complexity.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('compareComplexity', () => {
-    it('should report offsetting changes, keeps nested functions independent and skips type declarations', () => {
+    it('should report offsetting changes, keep nested functions independent and skip type declarations', () => {
       const result = compareComplexity(
         {
           before: 'function a(){if(x)return 1} function b(){}',
@@ -141,7 +141,7 @@ describe('complexity.ts', () => {
       })
       expect(result.complexity).toBeUndefined()
     })
-    it('should override language paths and flags increases at threshold even if net complexity falls', () => {
+    it('should override language paths and flag increases at threshold even if net complexity falls', () => {
       let c = commit('job.custom', 'b.custom')
       const {
         analysis: { complexity: policy },

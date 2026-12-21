@@ -108,7 +108,7 @@ describe('patch-signals.ts', () => {
       ).toHaveLength(2)
       expect(check('eval?.(input)\nexecSync(command)')).toHaveLength(1)
     })
-    it('should mark pattern-only evidence, skips non-code paths and preserves source errors', () => {
+    it('should mark pattern-only evidence, skip non-code paths and preserve source errors', () => {
       expect(check('eval(input)', 'notes.md')).toEqual([])
       expect(check('eval(input)', 'app.py')).toMatchObject([
         { location: { basis: 'pattern' } },

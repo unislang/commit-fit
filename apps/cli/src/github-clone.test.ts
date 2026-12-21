@@ -44,7 +44,7 @@ describe('github-clone.ts', async () => {
   afterEach(vi.restoreAllMocks)
 
   describe('cloneTransport', () => {
-    it('should pace bare clones and retries a throttled transport without repeating review', async () => {
+    it('should pace bare clones and retry a throttled transport without repeating review', async () => {
       const wait = vi.fn().mockResolvedValue(undefined)
       const clone = cloneTransport(config, wait)
       const paths: string[] = []
@@ -79,7 +79,7 @@ describe('github-clone.ts', async () => {
       expect(paths.some((path) => existsSync(path))).toBe(false)
       expect(wait).toHaveBeenCalledTimes(2)
     })
-    it('should fail closed on exhausted clone budgets and avoids retrying ordinary errors', async () => {
+    it('should fail closed on exhausted clone budgets and avoid retrying ordinary errors', async () => {
       const scan = vi.fn()
       invoke.mockReturnValueOnce({ status: 1 }).mockReturnValue(limited)
       const initial = cloneTransport({

@@ -10,7 +10,7 @@ describe('activity-map.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('activityMap', () => {
-    it('should deduplicate within each group and respects measures and linked records', () => {
+    it('should deduplicate within each group and respect measures and linked records', () => {
       const base = analyze({
         id: 'one',
         subject: 'feat: work',
@@ -94,7 +94,7 @@ describe('activity-map.ts', () => {
         expect(map(g).ranked[0]?.total).toBe(1)
       expect(totals(rows)).toEqual([2, 1, 5, 1])
     })
-    it('should attribute churn only to the selected files and preserves that scope when drilling down', () => {
+    it('should attribute churn only to the selected files and preserve that scope when drilling down', () => {
       const commit = analyze({
         id: 'import',
         subject: 'feat: import',

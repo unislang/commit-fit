@@ -167,7 +167,7 @@ describe('index.ts', () => {
       assert.equal(requests.length, 1)
       assert.match(String(requests[0]), /parser\.ts/)
     })
-    it('should stream a real 2,506-path monorepo import beyond the Git patch buffer and retains trailing alerts', (t) => {
+    it('should stream a real 2,506-path monorepo import beyond the Git patch buffer and retain trailing alerts', (t) => {
       const cwd = mkdtempSync(join(tmpdir(), 'fit-many-'))
       t.onTestFinished(() => {
         rmSync(cwd, { recursive: true, force: true })
@@ -432,7 +432,7 @@ describe('index.ts', () => {
   })
 
   describe('license', () => {
-    it('should display the distributed license and offers help without a subcommand', async (t) => {
+    it('should display the distributed license and offer help without a subcommand', async (t) => {
       const original = process.argv
       const code = process.exitCode
       t.onTestFinished(() => {

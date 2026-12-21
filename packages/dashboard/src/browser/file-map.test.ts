@@ -50,7 +50,7 @@ describe('file-map.ts', async () => {
   afterEach(vi.restoreAllMocks)
 
   describe('fileMap', () => {
-    it('should keep a directory across dates and exposes all paths and counts across pages', (t) => {
+    it('should keep a directory across dates and expose all paths and counts across pages', (t) => {
       vi.stubGlobal(
         'ResizeObserver',
         class {
