@@ -47,6 +47,12 @@ Confirm the active branch rules include both the required check and the pull req
 
 [Architecture checks](../scripts/architecture.test.ts) parse source imports, literal dynamic imports, barrel exports and literal require calls. The package dependency table governs type-only imports too. Runtime cycles, private cross-package paths, reverse dependencies on the dashboard application and imports from shared UI into features fail the build. Add any new package explicitly and keep its public exports narrow. Computed module names and runtime plugin loading need separate review.
 
+### Source limits
+
+ESLint limits production files to 350 code lines and functions to 35. Blank lines and comments do not count. Test files have no file limit. The [test structure check](../scripts/test-structure.integration.test.ts) exempts only suite and case callbacks from the function limit.
+
+The [remaining oversized functions](../scripts/function-size-limits.json) have individual ceilings. Staged lint uses the largest outstanding ceiling for each affected file. The workspace check measures every function, including anonymous callbacks, and rejects new, larger, duplicate or obsolete exceptions. Remove a ceiling when its function reaches 35 lines. Run `pnpm exec vitest run scripts/complexity.test.ts` to inspect the readings.
+
 [Complexity checks](../scripts/complexity.test.ts) use ESLint cyclomatic complexity and SonarJS cognitive complexity on production TypeScript. Review cyclomatic scores above 10 in `test-results/complexity.json`. New scores over 15 in either measure fail. The [legacy limits](../scripts/complexity-limits.json) identify individual readings by path, declaration line and rule. An increased score, duplicate use of an allowance or a stale exception fails the gate. Lower the corresponding limit when simplifying a legacy function and delete it once the score reaches 15 or less. These source checks are independent of the configurable Git history thresholds.
 
 Production TypeScript under each app or package source tree is limited to five declared parameters by `@typescript-eslint/max-params`. The documentation suite also checks exported interfaces, getters and setters. These workspace rules complement the history scanner, which reports changes to measured JavaScript and TypeScript functions in other repositories.
