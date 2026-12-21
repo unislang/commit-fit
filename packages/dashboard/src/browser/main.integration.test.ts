@@ -61,8 +61,10 @@ describe('main.ts', () => {
         const format = options.xAxis?.axisLabel?.formatter
         if (format) expect(format('01234567')).toBe('0123456')
         for (const series of options.series)
-          if (series.label)
+          if (series.label) {
             chart.labels.push(series.label.formatter({ dataIndex: 2 }))
+            expect(series.label.formatter({ dataIndex: -1 })).toBe('')
+          }
       },
     }),
   }))

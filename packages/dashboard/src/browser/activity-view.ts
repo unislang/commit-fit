@@ -1,4 +1,6 @@
 /** @file Compose the activity controls, scale and inspector with escaped Lit templates. */
+import { text, number } from './locale.js'
+import type { MessageKey } from '@commit-fit/i18n'
 import { html, nothing, render } from 'lit-html'
 import { styleMap } from 'lit-html/directives/style-map.js'
 import { groups, measures, totals, type Selection } from './activity-map.js'
@@ -12,10 +14,10 @@ import { compact } from './hotspots.js'
  * @param values - Supported choices in display order.
  * @returns A labeled selector with safe option text.
  */
-function choice(label: string, key: string, values: readonly string[]) {
+function choice(label: string, key: string, values: readonly MessageKey[]) {
   return html`<label
     >${label}<select data-control=${key}>
-      ${values.map((value) => html`<option>${value}</option>`)}
+      ${values.map((value) => html`<option value=${value}>${text(value)}</option>`)}
     </select></label
   >`
 }
@@ -26,19 +28,19 @@ function choice(label: string, key: string, values: readonly string[]) {
  */
 function heading() {
   return html`<div class="row">
-    <h2>Activity map</h2>
+    <h2>${text('activity')}</h2>
     <button
       class="map-settings"
       aria-expanded="false"
       aria-controls="map-controls"
     >
-      Map settings
+      ${text('settings')}
     </button>
     <div class="map-controls" id="map-controls">
-      ${choice('Group by', 'group', groups)}
-      ${choice('Measure', 'metric', measures)}
-      ${choice('Color by', 'coloring', ['Normal range', 'Volume'])}
-      <button data-reset>Reset map</button>
+      ${choice(text('groupBy'), 'group', groups)}
+      ${choice(text('measure'), 'metric', measures)}
+      ${choice(text('colorBy'), 'coloring', ['Normal range', 'Volume'])}
+      <button data-reset>${text('reset')}</button>
     </div>
   </div>`
 }
@@ -71,11 +73,12 @@ function surface() {
     <div class="row map-tools">
       <input
         type="search"
-        aria-label="Find a group"
-        placeholder="Find a group"
+        aria-label=${text('findGroup')}
+        placeholder=${text('findGroup')}
       />
       <div class="inline">
-        <button data-earlier>Earlier</button><button data-later>Later</button>
+        <button data-earlier>${text('earlier')}</button
+        ><button data-later>${text('later')}</button>
       </div>
     </div>
     ${legend()}
@@ -86,8 +89,8 @@ function surface() {
     <div class="row map-footer">
       <small role="status"></small>
       <div class="inline">
-        <button data-prev>Previous groups</button
-        ><button data-next>Next groups</button>
+        <button data-prev>${text('previousGroups')}</button
+        ><button data-next>${text('nextGroups')}</button>
       </div>
     </div>
   </div>`
@@ -108,19 +111,16 @@ export function activityView() {
         <div class="inspector">
           <div role="status"></div>
           <div class="map-actions">
-            <button data-pin>Pin to compare</button>
-            <button data-zoom>Break down</button>
-            <button data-open>Open commits</button>
+            <button data-pin>${text('pin')}</button>
+            <button data-zoom>${text('breakdown')}</button>
+            <button data-open>${text('openCommits')}</button>
           </div>
         </div>
       </div>
       <details class="reading-guide">
-        <summary>How to read the map</summary>
+        <summary>${text('mapHelp')}</summary>
         <small class="map-note"></small>
-        <small class="map-intro" id="map-intro"
-          >Choose a row or month. Use arrow keys to move and Enter to
-          select.</small
-        >
+        <small class="map-intro" id="map-intro">${text('instructions')}</small>
       </details>`,
     panel,
   )
@@ -191,14 +191,14 @@ function figures(selection: Selection, baseline?: Selection) {
   const values = totals(selection.rows)
   const prior = totals(baseline?.rows ?? [])
   return html`<dl>
-    ${['Commits', 'Flagged', 'Lines changed', 'Contributors'].map(
+    ${(['Commits', 'Flagged', 'Lines changed', 'Contributors'] as const).map(
       (label, i) => {
         const value = Number(values[i])
         const diff = value - Number(prior[i])
         return html`<div>
-          <dt>${label}</dt>
+          <dt>${text(label)}</dt>
           <dd>
-            ${value.toLocaleString()}${baseline ? html`<span>${diff > 0 ? '+' : ''}${diff.toLocaleString()}</span>` : nothing}
+            ${number(value)}${baseline ? html`<span>${diff > 0 ? '+' : ''}${number(diff)}</span>` : nothing}
           </dd>
         </div>`
       },
@@ -221,18 +221,20 @@ export function inspection(
 ) {
   const long = selected.label.length > 90
   render(
-    html`<small>Selection${parent ? ` within ${parent}` : ''}</small>
+    html`<small
+        >${parent ? text('within', { parent }) : text('selection')}</small
+      >
       <h3>${long ? compact(selected.label) : selected.label}</h3>
       ${
         long
           ? html`<details class="map-full">
-              <summary>Show full name</summary>
+              <summary>${text('fullName')}</summary>
               <code>${selected.label}</code>
             </details>`
           : nothing
       }
       ${selected.context ? html`<p class="map-context">${selected.context}</p>` : nothing}
-      ${baseline ? html`<p>Change from ${baseline.label}</p>` : nothing}
+      ${baseline ? html`<p>${text('from', { label: baseline.label })}</p>` : nothing}
       ${figures(selected, baseline)}`,
     root,
   )

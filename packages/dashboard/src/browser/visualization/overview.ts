@@ -1,24 +1,23 @@
 /** @file Bind overview charts, their table counterparts and contributor drill-down to a selection. */
 import { selectionSummary } from '@commit-fit/reporting'
-import { flaggedLog, jump } from '../personas.js'
+import { drawMetrics } from './metrics.js'
 import { colors } from '../palette.js'
 import { contributionPanel } from '../contribution-panel.js'
 import { contributorHistory } from '../contributor-history.js'
 import { paginate } from '../pagination.js'
 import { diffSummary, plotted } from '../diff-summary.js'
 import { chronologicalOrder, diffTimeline } from '../diff-timeline.js'
-import { chartMotion } from '../chart-motion.js'
+import {
+  monthlyOptions,
+  complexityOptions,
+  rangeOptions,
+  rangeRows,
+} from './overview-options.js'
+import { number as fmt } from '../locale.js'
 import { chartTable } from '../chart-table.js'
 import { hotspotList } from '../hotspots.js'
 
-import {
-  el,
-  requiredElement,
-  clear,
-  button,
-  input,
-  controls,
-} from '../element.js'
+import { requiredElement, clear, button, input, controls } from '../element.js'
 import {
   keys as dimensionKeys,
   defaults,
@@ -47,13 +46,6 @@ use([
 ])
 
 /**
- * Format numeric labels using the active locale.
- * @param n - Numeric value.
- * @returns Localized display text.
- */
-const fmt = (n: number) => n.toLocaleString()
-
-/**
  * Show an explicit plus sign for increases.
  * @param n - Signed change.
  * @returns Localized signed display value.
@@ -76,6 +68,349 @@ function complexitySummary(measured: number, total: number) {
     : 'No complexity comparisons. Include changes to supported code with a prior version. View data to check each commit.'
 }
 
+type Filter = (dimension: string, label: string) => void
+type Table = ReturnType<typeof chartTable>
+type Summary = ReturnType<typeof selectionSummary>
+type Ranges = NonNullable<Report['ranges']>
+/**
+ * Create one scalable chart in a known container.
+ * @param selector - Target plot id.
+ * @returns Initialized ECharts instance.
+ * @throws If the plot host is missing.
+ */
+function plot(selector: string) {
+  return init(requiredElement(selector), undefined, { renderer: 'svg' })
+}
+/**
+ * Bind chart selections and resize handling once per dashboard.
+ * @param filter - Select one dimension label.
+ * @returns A chart handle per metric.
+ * @throws When a chart host is missing.
+ */
+function chartsFor(filter: Filter) {
+  const charts = {
+    filesChart: plot('#files'),
+    linesChart: plot('#lines'),
+    complexityChart: plot('#complexity'),
+    timeline: plot('#chart'),
+    diff: plot('#diff'),
+  }
+  const observer = new ResizeObserver(() => {
+    for (const chart of Object.values(charts)) chart.resize()
+  })
+  for (const id of ['#files', '#lines', '#chart', '#complexity', '#diff'])
+    observer.observe(requiredElement(id))
+  /**
+   * Bind chart clicks to the corresponding dimension filter.
+   * @param chart - ECharts instance.
+   * @param dimension - Dimension represented by the bars.
+   */
+  function selectBar(chart: Charts.ECharts, dimension: string) {
+    chart.on('click', (params) => {
+      if (params.componentType === 'series') filter(dimension, params.name)
+    })
+  }
+  selectBar(charts.filesChart, 'Files')
+  selectBar(charts.linesChart, 'Lines')
+  selectBar(charts.timeline, 'Month')
+  selectBar(charts.complexityChart, 'Commit')
+
+  return charts
+}
+/**
+ * Link accessible table selections to the same action as the chart.
+ * @param id - Chart host identifier.
+ * @param key - Dimension label.
+ * @param headings - Display columns.
+ * @param select - Select a specific label.
+ * @returns Table updater.
+ * @throws When an expected control is absent.
+ */
+function tableFor(
+  id: string,
+  key: string,
+  headings: string[],
+  select: (value: string) => void,
+) {
+  return chartTable(
+    {
+      toggle: button(`#${id}-toggle`),
+      tableArea: requiredElement(`#${id}-data`),
+      plot: requiredElement(`#${id}`),
+    },
+    key,
+    headings,
+    select,
+  )
+}
+/**
+ * Initialize accessible equivalents of each plot.
+ * @param filter - Change a filter.
+ * @param openDiff - Open a specific revision.
+ * @returns A table updater per metric.
+ * @throws For missing table controls.
+ */
+function tablesFor(filter: Filter, openDiff: (id: string) => void) {
+  return {
+    Diff: tableFor(
+      'diff',
+      'Line changes',
+      ['Commit', 'Date', 'Author', 'Summary', 'Files', 'Added', 'Deleted'],
+      openDiff,
+    ),
+    Files: tableFor(
+      'files',
+      'Files',
+      ['Files', 'Commits', 'Share'],
+      filter.bind(undefined, 'Files'),
+    ),
+    Lines: tableFor(
+      'lines',
+      'Lines',
+      ['Lines', 'Commits', 'Share'],
+      filter.bind(undefined, 'Lines'),
+    ),
+    Month: tableFor(
+      'chart',
+      'Month',
+      ['Month', 'All', 'Flagged'],
+      filter.bind(undefined, 'Month'),
+    ),
+    Commit: tableFor(
+      'complexity',
+      'Commit',
+      ['Commit', 'Date', 'Complexity change'],
+      filter.bind(undefined, 'Commit'),
+    ),
+  }
+}
+/**
+ * Keep zoomed diff totals synchronized with the active page only.
+ * @param diff - Line volume plot.
+ * @param update - Accessible data table.
+ * @param openDiff - Open a selected revision.
+ * @returns Diff chart renderer.
+ * @throws For missing chart controls.
+ */
+function diffRenderer(
+  diff: Charts.ECharts,
+  update: Table,
+  openDiff: (id: string) => void,
+) {
+  const diffCounts = requiredElement('#diff-summary')
+  let diffPage: Commit[] = []
+  diff.on('datazoom', () => {
+    diffSummary(diffCounts, plotted(diffPage, diff.getOption().dataZoom))
+  })
+  diff.on('click', (params) => {
+    if (params.componentType === 'series') openDiff(params.name)
+  })
+
+  return (diffs: Commit[]) => {
+    paginate(
+      requiredElement('#diff-pages'),
+      chronologicalOrder(diffs),
+      'diffs',
+      { size: 100, recent: true },
+      (commits) => {
+        const { table, delta } = diffTimeline(commits)
+        diffPage = commits
+        diffSummary(diffCounts, plotted(commits, undefined))
+        update(table)
+        diff.setOption(delta, true)
+      },
+    )
+  }
+}
+/**
+ * Synchronize the file or line distribution and accessible data.
+ * @param view - Chart and matching table.
+ * @param dimension - Measured file or line count.
+ * @param ranges - Configured thresholds.
+ * @param diffs - Eligible changes.
+ * @throws For missing plot hosts or unsupported dimensions.
+ */
+function distribution(
+  view: { chart: Charts.ECharts; table: Table },
+  dimension: 'Files' | 'Lines',
+  ranges: Ranges,
+  diffs: Commit[],
+) {
+  const files = dimension === 'Files'
+  const bounds = files ? ranges.files : ranges.lines
+  requiredElement('#' + dimension.toLowerCase()).style.minHeight =
+    String((bounds.length + 1) * 29) + 'px'
+  const labels = [...bounds, Infinity].map((n) => bucket(n, bounds))
+  const totals = new Map<string, number>()
+  for (const c of diffs)
+    for (const group of dimensionKeys(c, dimension, ranges))
+      totals.set(group, (totals.get(group) ?? 0) + 1)
+
+  const data = rangeRows(labels, totals, diffs.length)
+  view.table(data.rows)
+  view.chart.setOption(
+    rangeOptions(data, files ? colors.positive : colors.cobalt),
+  )
+}
+/**
+ * Bind month totals to a bounded chart and table.
+ * @param timeline - Monthly activity chart.
+ * @param table - Table updater.
+ * @param months - Selection totals keyed by author month.
+ * @throws For a missing chart page control.
+ */
+function monthly(
+  timeline: Charts.ECharts,
+  table: Table,
+  months: Summary['months'],
+) {
+  const ordered = [...months.entries()].sort(([a], [b]) => a.localeCompare(b))
+  paginate(
+    requiredElement('#chart-pages'),
+    ordered,
+    'months',
+    { size: 120, recent: true },
+    (monthsPage) => {
+      table(
+        monthsPage.map(([month, stats]) => [
+          month,
+          fmt(stats.total),
+          fmt(stats.flags),
+        ]),
+      )
+
+      timeline.setOption(monthlyOptions(monthsPage), true)
+    },
+  )
+}
+/**
+ * Bind the selected complexity page to its table and plot.
+ * @param chart - Complexity plot.
+ * @param table - Table updater.
+ * @param diffs - Eligible revisions.
+ * @throws For a missing complexity control.
+ */
+function complexity(chart: Charts.ECharts, table: Table, diffs: Commit[]) {
+  const measured = diffs.reduce(
+    (sum, c) => sum + Number(Boolean(c.complexity && !c.baseline)),
+    0,
+  )
+  complexitySummary(measured, diffs.length)
+  paginate(
+    requiredElement('#complexity-pages'),
+    diffs,
+    'commits',
+    { size: 100, recent: true },
+    (commits) => {
+      table(
+        commits.map((c) => [
+          c.id,
+          c.date.slice(0, 10),
+          c.baseline
+            ? 'Baseline'
+            : c.complexity
+              ? signed(c.complexity.delta)
+              : 'Unmeasured',
+        ]),
+      )
+
+      chart.setOption(complexityOptions(commits), true)
+    },
+  )
+}
+/**
+ * Coordinate the plots over a single eligible revision list.
+ * @param filter - Filter by a dimension.
+ * @param openDiff - Open a specific revision.
+ * @param ranges - Active bucket boundaries.
+ * @returns An updater for the current history selection.
+ * @throws For a missing chart control.
+ */
+function chartRenderer(
+  filter: Filter,
+  openDiff: (id: string) => void,
+  ranges: Ranges,
+) {
+  const charts = chartsFor(filter)
+  const tables = tablesFor(filter, openDiff)
+  const lines = diffRenderer(charts.diff, tables.Diff, openDiff)
+  return (rows: Commit[], summary: Summary) => {
+    const diffs = rows.filter((c) => !c.diffUnavailable)
+    distribution(
+      { chart: charts.filesChart, table: tables.Files },
+      'Files',
+      ranges,
+      diffs,
+    )
+    distribution(
+      { chart: charts.linesChart, table: tables.Lines },
+      'Lines',
+      ranges,
+      diffs,
+    )
+    monthly(charts.timeline, tables.Month, summary.months)
+    lines(diffs)
+    complexity(charts.complexityChart, tables.Commit, diffs)
+  }
+}
+/**
+ * Connect the active grouping to the hotspot list.
+ * @param filter - Filter on the selected group.
+ * @returns Hotspot renderer.
+ * @throws When list controls are missing.
+ */
+function hotspots(filter: Filter) {
+  const { dim } = controls()
+  const areaSearch = input('#findArea')
+  const groupRows = hotspotList(
+    {
+      container: requiredElement('#areas'),
+      status: requiredElement('#areaCount'),
+      prev: button('#prevAreas'),
+      next: button('#nextAreas'),
+      find: areaSearch,
+      expand: input('#expandPaths'),
+    },
+    (value) => {
+      filter(dim.value, value)
+    },
+  )
+
+  return groupRows
+}
+/**
+ * Reuse report indexes while refreshing selection-specific contributions.
+ * @param data - Repository snapshot.
+ * @param find - Open a revision.
+ * @param filter - Select an author.
+ * @returns A contribution renderer for the active selection.
+ * @throws If the contributor region is missing.
+ */
+function contributors(
+  data: Report,
+  find: (id: string) => void,
+  filter: Filter,
+) {
+  const compare = contributionPanel(
+    requiredElement('#contributions'),
+    data,
+    find,
+  )
+
+  return (rows: Commit[], authors: Set<string>) => {
+    compare(rows)
+    contributorHistory(
+      clear('#people'),
+      data.profiles,
+      authors,
+      (author) => {
+        filter('Author', author)
+      },
+
+      find,
+    )
+  }
+}
 /**
  * Connect the overview to the application without owning navigation or filter state.
  * @param data - Repository snapshot.
@@ -93,434 +428,27 @@ export function overview(
   browseFiles: () => void,
 ) {
   const ranges = data.ranges ?? defaults.ranges
-  const { files: fileBounds, lines: lineBounds } = ranges
-  /**
-   * Apply the report’s range settings to a dimension.
-   * @param c - Commit to group.
-   * @param key - Dimension label.
-   * @returns Labels used by both charts and filters.
-   * @throws For unsupported dimensions.
-   */
-  const keys = (c: Commit, key: string) => dimensionKeys(c, key, ranges)
-  const { dim } = controls()
-  const areaSearch = input('#findArea')
-  const groupRows = hotspotList(
-    {
-      container: requiredElement('#areas'),
-      status: requiredElement('#areaCount'),
-      prev: button('#prevAreas'),
-      next: button('#nextAreas'),
-      find: areaSearch,
-      expand: input('#expandPaths'),
-    },
-    (value) => {
-      filter(dim.value, value)
-    },
-  )
-  const compare = contributionPanel(
-    requiredElement('#contributions'),
-    data,
-    find,
-  )
-  const filesChart = init(requiredElement('#files'), undefined, {
-    renderer: 'svg',
-  })
-  const linesChart = init(requiredElement('#lines'), undefined, {
-    renderer: 'svg',
-  })
-  const complexityChart = init(requiredElement('#complexity'), undefined, {
-    renderer: 'svg',
-  })
-  const timeline = init(requiredElement('#chart'), undefined, {
-    renderer: 'svg',
-  })
-  const diff = init(requiredElement('#diff'), undefined, { renderer: 'svg' })
-  const observer = new ResizeObserver(() => {
-    for (const chart of [
-      filesChart,
-      linesChart,
-      timeline,
-      complexityChart,
-      diff,
-    ])
-      chart.resize()
-  })
-  for (const id of ['#files', '#lines', '#chart', '#complexity', '#diff'])
-    observer.observe(requiredElement(id))
-  /**
-   * Bind chart clicks to the corresponding dimension filter.
-   * @param chart - ECharts instance.
-   * @param dimension - Dimension represented by the bars.
-   */
-  function selectBar(chart: Charts.ECharts, dimension: string) {
-    chart.on('click', (params) => {
-      if (params.componentType === 'series') filter(dimension, params.name)
-    })
-  }
-  selectBar(filesChart, 'Files')
-  selectBar(linesChart, 'Lines')
-  selectBar(timeline, 'Month')
-  selectBar(complexityChart, 'Commit')
-  const diffCounts = requiredElement('#diff-summary')
-  let diffPage: Commit[] = []
-  diff.on('datazoom', () => {
-    diffSummary(diffCounts, plotted(diffPage, diff.getOption().dataZoom))
-  })
-  diff.on('click', (params) => {
-    if (params.componentType === 'series') openDiff(params.name)
-  })
-  const tables = {
-    Diff: chartTable(
-      {
-        toggle: button('#diff-toggle'),
-        tableArea: requiredElement('#diff-data'),
-        plot: requiredElement('#diff'),
-      },
-      'Line changes',
-      ['Commit', 'Date', 'Author', 'Summary', 'Files', 'Added', 'Deleted'],
-      openDiff,
-    ),
-    Files: tableFor('files', 'Files', ['Files', 'Commits', 'Share']),
-    Lines: tableFor('lines', 'Lines', ['Lines', 'Commits', 'Share']),
-    Month: tableFor('chart', 'Month', ['Month', 'All', 'Flagged']),
-    Commit: tableFor('complexity', 'Commit', [
-      'Commit',
-      'Date',
-      'Complexity change',
-    ]),
-  }
-  /**
-   * Wire a chart to its equivalent selectable data table.
-   * @param id - Chart element identifier.
-   * @param key - Filter dimension.
-   * @param headings - Table column labels.
-   * @returns A function updating the matching rows.
-   * @throws If a required table control is missing.
-   */
-  function tableFor(id: string, key: string, headings: string[]) {
-    return chartTable(
-      {
-        toggle: button('#' + id + '-toggle'),
-        tableArea: requiredElement('#' + id + '-data'),
-        plot: requiredElement('#' + id),
-      },
-      key,
-      headings,
-      (value) => {
-        filter(key, value)
-      },
-    )
-  }
 
-  /**
-   * Bind a nonzero count to its corresponding log or overview destination.
-   * @param box - Metric card.
-   * @param label - Accessible display label.
-   * @param n - Number of items.
-   */
-  function cardAction(box: HTMLElement, label: string, n: number) {
-    const heading = el(box, 'small')
-    if (!n) heading.textContent = label
-    else if (label === 'Commits' || label === 'Flagged commits') {
-      const link = el(heading, 'a', label)
-      link.href = label === 'Commits' ? '#changes' : flaggedLog
-      link.setAttribute(
-        'aria-label',
-        label + ' · ' + fmt(n) + ' · Open change log',
-      )
-    } else {
-      const action = el(heading, 'button', label)
-      const files = label === 'Unique files'
-      action.setAttribute(
-        'aria-label',
-        label + (files ? ' · Browse file hotspots' : ' · View timeline'),
-      )
-      action.onclick = () => {
-        if (files) browseFiles()
-        jump(requiredElement(files ? '#hotspots' : '#historyCard'))
-      }
-    }
-  }
-  /**
-   * Refresh the four selection totals and their destinations.
-   * @param summary - Counts for the active history.
-   * @param count - Selected revisions.
-   */
-  function drawMetrics(
-    summary: ReturnType<typeof selectionSummary>,
-    count: number,
-  ) {
-    const { authors, added, deleted, files, flagged } = summary
-    const metrics = clear('#metrics')
-    for (const [label, n, description] of [
-      [
-        'Commits',
-        count,
-        fmt(authors.size) +
-          (authors.size === 1 ? ' contributor' : ' contributors'),
-      ],
-      [
-        'Lines changed',
-        added + deleted,
-        '+' + fmt(added) + '  /  −' + fmt(deleted),
-      ],
-      ['Unique files', files, files ? 'File hotspots' : 'No changed files'],
-      ['Flagged commits', flagged, flagged ? 'With alerts' : 'No alerts'],
-    ] as const) {
-      const box = el(metrics, 'article')
-      cardAction(box, label, n)
-      el(box, 'strong', fmt(n))
-      el(box, 'small', description)
-    }
-  }
+  const { dim } = controls()
+  const groupRows = hotspots(filter)
+  const drawCharts = chartRenderer(filter, openDiff, ranges)
+  const people = contributors(data, find, filter)
   return (rows: Commit[]) => {
     const summary = selectionSummary(
       rows,
-      (c) => keys(c, dim.value),
+      (c) => dimensionKeys(c, dim.value, ranges),
       ['Folder', 'Area', 'File', 'Project', 'Language'].includes(dim.value),
     )
-    const { authors, months, groups } = summary
-    const diffs = rows.filter((c) => !c.diffUnavailable)
-    drawMetrics(summary, rows.length)
-    const axis = {
-      axisLine: { show: false },
-      axisTick: { show: false },
-      axisLabel: { color: colors.axis },
-    }
-    const tooltip = {
-      trigger: 'axis',
-      renderMode: 'richText',
-      confine: true,
-      axisPointer: { type: 'shadow' },
-    } as const
-    /**
-     * Populate a range chart and its corresponding table.
-     * @param chart - Chart instance.
-     * @param dimension - Grouping dimension.
-     * @param bounds - Inclusive bucket boundaries.
-     * @param color - Series color.
-     */
-    function distribution(
-      chart: Charts.ECharts,
-      dimension: 'Files' | 'Lines',
-      bounds: number[],
-      color: string,
-    ) {
-      requiredElement('#' + dimension.toLowerCase()).style.minHeight =
-        String((bounds.length + 1) * 29) + 'px'
-      const labels = [...bounds, Infinity].map((n) => bucket(n, bounds))
-      const totals = new Map<string, number>()
-      for (const c of diffs)
-        for (const group of keys(c, dimension))
-          totals.set(group, (totals.get(group) ?? 0) + 1)
-      const counts = labels.map((label) => totals.get(label) ?? 0)
-      /**
-       * Express a bucket count relative to the active selection.
-       * @param n - Bucket count.
-       * @returns Formatted percentage.
-       */
-      const percent = (n: number) =>
-        String(Math.round((100 * n) / Math.max(1, diffs.length))) + '%'
-      tables[dimension](
-        labels.map((label) => {
-          const n = totals.get(label) ?? 0
-          return [label, fmt(n), percent(n)]
-        }),
-      )
-      const bars: Charts.BarSeriesOption = {
-        name: 'Commits',
-        type: 'bar',
-        data: counts,
-        barMaxWidth: 17,
-        showBackground: true,
-        backgroundStyle: { color: colors.track },
-        itemStyle: { color, borderRadius: 4 },
-        label: {
-          show: true,
-          position: 'right',
-          color: colors.ink,
-          /**
-           * Include the count and share for the current range.
-           * @param options - ECharts label context.
-           * @returns Formatted bar label.
-           */
-          formatter: ({ dataIndex }) => {
-            const n = counts[dataIndex] ?? 0
-            return fmt(n) + ' · ' + percent(n)
-          },
-        },
-      }
-      const option: Charts.EChartsOption = {
-        aria: { enabled: true },
-        tooltip,
-        grid: { left: 98, right: 90, top: 10, bottom: 4 },
-        yAxis: { ...axis, type: 'category', inverse: true, data: labels },
-        xAxis: { type: 'value', show: false, minInterval: 1 },
-        series: [bars],
-        ...chartMotion(),
-      }
-      chart.setOption(option)
-    }
-    distribution(filesChart, 'Files', fileBounds, colors.positive)
-    distribution(linesChart, 'Lines', lineBounds, colors.cobalt)
-    const ordered = [...months.entries()].sort(([a], [b]) => a.localeCompare(b))
-    paginate(
-      requiredElement('#chart-pages'),
-      ordered,
-      'months',
-      { size: 120, recent: true },
-      (monthsPage) => {
-        tables.Month(
-          monthsPage.map(([month, stats]) => [
-            month,
-            fmt(stats.total),
-            fmt(stats.flags),
-          ]),
-        )
-        const activity: Charts.EChartsOption = {
-          tooltip,
-          aria: { enabled: true },
-          animation: false,
-          grid: { top: 22, left: 46, right: 24, bottom: 54 },
-          xAxis: {
-            ...axis,
-            type: 'category',
-            data: monthsPage.map(([month]) => month),
-          },
-          yAxis: { ...axis, type: 'value', minInterval: 1 },
-          dataZoom:
-            monthsPage.length > 12
-              ? [
-                  {
-                    type: 'slider',
-                    height: 16,
-                    bottom: 4,
-                    startValue: monthsPage.length - 12,
-                    endValue: monthsPage.length - 1,
-                  },
-                ]
-              : [],
-          series: [
-            {
-              name: 'Commits',
-              type: 'bar',
-              barMaxWidth: 38,
-              color: colors.positive,
-              data: monthsPage.map(([, stats]) => stats.total),
-            },
-            {
-              name: 'Flagged',
-              type: 'bar',
-              barMaxWidth: 38,
-              color: colors.warning,
-              data: monthsPage.map(([, stats]) => stats.flags),
-            },
-          ],
-        }
-        timeline.setOption(activity, true)
-      },
-    )
-    paginate(
-      requiredElement('#diff-pages'),
-      chronologicalOrder(diffs),
-      'diffs',
-      { size: 100, recent: true },
-      (commits) => {
-        const { table, delta } = diffTimeline(commits)
-        diffPage = commits
-        diffSummary(diffCounts, plotted(commits, undefined))
-        tables.Diff(table)
-        diff.setOption(delta, true)
-      },
-    )
+    const { authors, groups } = summary
+
+    drawMetrics(requiredElement('#metrics'), summary, rows.length, browseFiles)
+
+    drawCharts(rows, summary)
     requiredElement('#authorHeading').textContent =
       'Code changes over time' +
       (authors.size === 1 ? ' · ' + String(rows[0]?.name) : '')
-    const measured = diffs.reduce(
-      (sum, c) => sum + Number(Boolean(c.complexity && !c.baseline)),
-      0,
-    )
-    complexitySummary(measured, diffs.length)
-    paginate(
-      requiredElement('#complexity-pages'),
-      diffs,
-      'commits',
-      { size: 100, recent: true },
-      (commits) => {
-        tables.Commit(
-          commits.map((c) => [
-            c.id,
-            c.date.slice(0, 10),
-            c.baseline
-              ? 'Baseline'
-              : c.complexity
-                ? signed(c.complexity.delta)
-                : 'Unmeasured',
-          ]),
-        )
-        const trend: Charts.EChartsOption = {
-          tooltip,
-          aria: { enabled: true },
-          animation: false,
-          grid: { left: 55, right: 25, top: 24, bottom: 65 },
-          xAxis: {
-            ...axis,
-            type: 'category',
-            data: commits.map((c) => c.id),
-            axisLabel: {
-              /**
-               * Shorten revision IDs for the chart axis.
-               * @param id - Full revision ID.
-               * @returns Seven-character prefix.
-               */
-              formatter: (id: string) => id.slice(0, 7),
-              hideOverlap: true,
-            },
-          },
-          yAxis: { ...axis, type: 'value', minInterval: 1 },
-          dataZoom: [
-            {
-              type: 'slider',
-              height: 18,
-              startValue: Math.max(0, commits.length - 40),
-              bottom: 3,
-            },
-          ],
-          series: [
-            {
-              type: 'bar',
-              name: 'Complexity change',
-              barMaxWidth: 32,
-              data: commits.map((c) =>
-                c.complexity && !c.baseline
-                  ? {
-                      value: c.complexity.delta,
-                      itemStyle: {
-                        color:
-                          c.complexity.delta > 0
-                            ? colors.negative
-                            : colors.positive,
-                      },
-                    }
-                  : null,
-              ),
-            },
-          ],
-        }
-        complexityChart.setOption(trend, true)
-      },
-    )
-    groupRows([...groups])
-    compare(rows)
-    contributorHistory(
-      clear('#people'),
-      data.profiles,
-      authors,
-      (author) => {
-        filter('Author', author)
-      },
 
-      find,
-    )
+    groupRows([...groups])
+    people(rows, authors)
   }
 }

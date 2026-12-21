@@ -2,7 +2,8 @@
 import { html, render, nothing } from 'lit-html'
 import { styleMap } from 'lit-html/directives/style-map.js'
 import type { Commit } from '@commit-fit/domain'
-import type { Selection } from './activity-map.js'
+import { text, number } from './locale.js'
+import { Measure, type Selection } from './activity-map.js'
 import { monthlyContext, scale, type MonthContext } from './activity-context.js'
 import { palette, shade } from './canvas.js'
 import { compact } from './hotspots.js'
@@ -34,8 +35,9 @@ export function monthlyBuckets(
   for (const commit of item.rows) {
     const month = commit.date.slice(0, 7)
     buckets.get(month)?.push(commit)
-    const amount =
-      metric === 'Lines changed' ? commit.added + commit.deleted : 1
+    const amount = Object.is(metric, Measure.Lines)
+      ? commit.added + commit.deleted
+      : 1
     totals.set(month, (totals.get(month) ?? 0) + amount)
   }
   return {
@@ -95,12 +97,12 @@ function monthButton(
     title=${[label, details].join('')}
     tabindex="-1"
     style=${styleMap({ '--fill': fill })}
-    aria-label=${`${label} · ${count.toLocaleString()} ${layout.metric}${details}`}
+    aria-label=${`${label} · ${number(count)} ${layout.metric}${details}`}
     @click=${() => {
       layout.select(selection)
     }}
   >
-    ${count.toLocaleString()}
+    ${number(count)}
   </button>`
 }
 
@@ -112,7 +114,7 @@ function monthButton(
  */
 function gridRow(row: ReturnType<typeof monthlyBuckets>, layout: Layout) {
   const { item, series } = row
-  const quantity = layout.value(item.rows).toLocaleString()
+  const quantity = number(layout.value(item.rows))
   return html`<tr>
     <th scope="row">
       <button
@@ -202,7 +204,7 @@ export function drawGrid(
 ) {
   table.setAttribute(
     'aria-label',
-    `${layout.metric} by ${layout.group} and author month`,
+    text('tableLabel', { metric: layout.metric, group: layout.group }),
   )
   render(
     html`<thead>

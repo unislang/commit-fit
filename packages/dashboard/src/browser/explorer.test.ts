@@ -184,6 +184,25 @@ describe('explorer.ts', () => {
       expect(root.querySelector('.map-full code')?.textContent).toContain(
         'X'.repeat(480),
       )
+      const unlocated = rows.map((c) => ({
+        ...c,
+        findings: [
+          {
+            rule: 'Test gap',
+            detail: 'No new test',
+            severity: 'medium' as const,
+          },
+        ],
+      }))
+      render(root, unlocated, {
+        title: 'Security',
+        group: 'Finding',
+        metric: 'Flagged commits',
+      })
+      button('Break down').click()
+      expect(button('Back to all groups').closest('[hidden]')).toBeNull()
+      button('Back to all groups').click()
+      expect(group.value).toBe('Finding')
       render(root, [], { title: 'QA', group: 'Finding', metric: 'Commits' })
       expect(button('Open commits').disabled).toBe(true)
       vi.unstubAllGlobals()

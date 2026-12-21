@@ -2,13 +2,14 @@
 import { type Report } from '@commit-fit/domain'
 import { flaggedLog, rolePicker, jump } from '../personas.js'
 import { requiredElement, el } from '../element.js'
+import { text } from '../locale.js'
 const names = {
-  trends: 'Time explorer',
-  health: 'Repository health',
-  overview: 'Repository overview',
-  changes: 'Change log',
-  projects: 'Project inventory',
-  reports: 'Role reports',
+  trends: text('trends'),
+  health: text('repositoryHealth'),
+  overview: text('repositoryOverview'),
+  changes: text('changes'),
+  projects: text('projectInventory'),
+  reports: text('reports'),
 }
 
 /**
@@ -36,16 +37,12 @@ export function currentPage(
 }
 
 /**
- * Install the common route chrome and leave page content to the application.
+ * Bind role choices and the optional portfolio link.
  * @param data - Repository snapshot.
- * @param activate - Mount the destination after setting the current route.
- * @returns Stable route controls and the initial navigation callback.
- * @throws For an invalid persona selector.
+ * @returns Persona selector and role destinations.
+ * @throws If the role selector is malformed.
  */
-export function routing(
-  data: Report,
-  activate: (page: keyof typeof names) => void,
-) {
+function roleControls(data: Report) {
   const selector = requiredElement('#persona')
   if (!(selector instanceof HTMLSelectElement))
     throw Error('Missing role selector')
@@ -60,18 +57,34 @@ export function routing(
   persona.onchange = () => {
     location.hash = persona.value || '#overview'
   }
+
+  return { persona, roles }
+}
+/** Install keyboard-accessible overview shortcuts. */
+function installJumps() {
   for (const [name, id] of [
-    ['Activity map', 'exploreHome'],
-    ['Timeline', 'historyCard'],
-    ['Commit sizes', 'distributions'],
-    ['Complexity', 'complexity-summary'],
-    ['Hotspots', 'hotspots'],
-    ['Contributors', 'contributors'],
+    [text('activity'), 'exploreHome'],
+    [text('timelineJump'), 'historyCard'],
+    [text('sizesJump'), 'distributions'],
+    [text('complexityJump'), 'complexity-summary'],
+    [text('hotspotsJump'), 'hotspots'],
+    [text('Contributors'), 'contributors'],
   ] as const) {
     el(requiredElement('#jump'), 'button', name, 'link').onclick = () => {
       jump(requiredElement('#' + id))
     }
   }
+}
+/**
+ * Bind the scope toggle without resetting the shared selection.
+ * @param persona - Role selector.
+ * @param roles - Role destinations.
+ * @returns History controls and their route updater.
+ */
+function scopeControls(
+  persona: HTMLSelectElement,
+  roles: ReturnType<typeof rolePicker>,
+) {
   const reportScope = el(
     requiredElement('.heading'),
     'button',
@@ -102,26 +115,51 @@ export function routing(
       )
     if (page === 'overview') persona.selectedIndex = 0
   }
+
+  return { reportScope, routeControls }
+}
+/**
+ * Synchronize visible regions and current-page indicators.
+ * @param page - Destination route.
+ */
+function showPage(page: keyof typeof names) {
+  const changes = page === 'changes'
+  for (const id of Object.keys(names)) {
+    requiredElement('#' + id).hidden = page !== id
+    const link = requiredElement(
+      id === 'overview' ? '#homeLink' : '#' + id + 'Link',
+    )
+    link.removeAttribute('aria-current')
+    if (id === page) link.setAttribute('aria-current', 'page')
+  }
+  requiredElement('#recency').hidden = page !== 'overview'
+  requiredElement('#grade').hidden = page !== 'overview' && page !== 'health'
+  requiredElement('#metrics').hidden = page !== 'overview'
+  requiredElement('#viewLog').hidden = changes
+}
+/**
+ * Install the common route chrome and leave page content to the application.
+ * @param data - Repository snapshot.
+ * @param activate - Mount the destination after setting the current route.
+ * @returns Stable route controls and the initial navigation callback.
+ * @throws For an invalid persona selector.
+ */
+export function routing(
+  data: Report,
+  activate: (page: keyof typeof names) => void,
+) {
+  const { persona, roles } = roleControls(data)
+  installJumps()
+  const { reportScope, routeControls } = scopeControls(persona, roles)
   /**
    * Show the selected page and move keyboard focus to its title.
    */
   function route() {
     const page = currentPage(location.hash, roles)
-    const changes = page === 'changes'
-    for (const id of Object.keys(names)) {
-      requiredElement('#' + id).hidden = page !== id
-      const link = requiredElement(
-        id === 'overview' ? '#homeLink' : '#' + id + 'Link',
-      )
-      link.removeAttribute('aria-current')
-      if (id === page) link.setAttribute('aria-current', 'page')
-    }
-    requiredElement('#recency').hidden = page !== 'overview'
-    requiredElement('#grade').hidden = page !== 'overview' && page !== 'health'
-    requiredElement('#metrics').hidden = page !== 'overview'
-    requiredElement('#viewLog').hidden = changes
+    showPage(page)
     routeControls(page)
-    const name = location.hash === flaggedLog ? 'Flagged commits' : names[page]
+    const name =
+      location.hash === flaggedLog ? text('Flagged commits') : names[page]
     requiredElement('#title').textContent = name
     document.title = name + ' · Commit Fit'
     requiredElement('#title').focus({ preventScroll: true })
