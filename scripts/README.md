@@ -6,19 +6,21 @@ Maintain repeatable example data and checks that span package boundaries.
 
 ## Structure
 
-- [Distribution](distribution.test.ts) packs the release and checks an isolated offline npm installation.
-- [Notices](notices.ts) gathers copyright and license text from the dependencies used by each bundle.
-- [Architecture](architecture.test.ts) checks workspace dependencies and the runtime import graph.
-- [Complexity](complexity.test.ts) records scores and enforces [legacy ceilings](complexity-limits.json).
-- [Report benchmarks](report-performance.test.ts) compare cold, cached and filtered dashboard queries.
-- [Documentation checks](documentation.test.ts) cover module and function contracts and domain guides.
-- [Mastra conventions](mastra-conventions.test.ts) verify step and barrel structure.
-- [generate-demo.ts](generate-demo.ts) Generate a deterministic offline demonstration report with large changes and trial evidence.
+| Change                     | Start here                                                                                                                                                                         |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Format staged files        | [pre-commit checks](staged-files.integration.test.ts) · [hook](../.husky/pre-commit)                                                                                               |
+| Enforce contracts          | [architecture](architecture.test.ts) · [documentation](documentation.test.ts) · [Mastra layout](mastra-conventions.test.ts) · [test structure](test-structure.integration.test.ts) |
+| Review quality             | [complexity](complexity.test.ts) · [limits](complexity-limits.json) · [performance](report-performance.test.ts)                                                                    |
+| Build examples or releases | [demo](generate-demo.ts) · [credits](notices.ts) · [installation](distribution.test.ts)                                                                                            |
+
+The [test configuration](test-config.ts) validates [coverage inventory](coverage-inventory.ts). The [unit environment](unit-environment.ts) isolates filesystem calls and subprocesses.
 
 ## Expectations
 
-Run tools from the workspace root. Keep demo inputs synthetic. The documentation check inspects TypeScript syntax without importing application modules.
+Run from the workspace root. Use synthetic fixtures. Keep thresholds strict. Remove obsolete complexity exceptions when a function improves.
 
 ## Example
 
-Use `pnpm test:docs` for documentation checks, `pnpm demo` to rebuild the example and `pnpm check` for the workspace gate. Run `pnpm test:performance` and `pnpm test:mutation` separately. See [quality gates](../docs/quality-gates.md) for budgets and evidence.
+For a new domain, register the public dependency edges and add its README and sibling tests. Run [extra suites](../docs/quality-gates.md) when changing measured behavior.
+
+**Check from root** · `pnpm exec vitest run scripts/architecture.test.ts scripts/documentation.test.ts`

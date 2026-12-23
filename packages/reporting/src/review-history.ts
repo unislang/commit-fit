@@ -164,7 +164,7 @@ function walk(
  * @param symbol - Lexically qualified parser label.
  * @returns Whether a descriptive name is available for comparison.
  */
-function named(symbol: string) {
+export function named(symbol: string) {
   return !symbol.includes('(') && !symbol.includes(' #')
 }
 

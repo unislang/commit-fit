@@ -1,5 +1,6 @@
 /** @file Project commit selections and repository reports into privacy-limited dashboard summaries. */
 
+import { repositoryGrade } from './grade.js'
 import { locatedPaths } from './file-scope.js'
 import type {
   Commit,
@@ -86,7 +87,14 @@ export function portfolioEntry(
   key: string,
   entry?: GithubRepository,
 ): Portfolio['repositories'][number] {
+  const { current, policy } = repositoryGrade(report)
   return {
+    grade: {
+      letter: current.grade,
+      confidence: current.confidence,
+      windowDays: policy.windowDays,
+      version: policy.version,
+    },
     ...label,
     key,
     repositoryId: entry?.id,

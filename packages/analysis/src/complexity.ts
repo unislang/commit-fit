@@ -28,6 +28,24 @@ const decisions = new Set<string>([
 ])
 
 /**
+ * Parse one module using the repository's configured dialect.
+ * @param source - Committed source text.
+ * @param syntax - JS or TS dialect with optional JSX support.
+ * @returns Babel syntax tree for structural and import analysis.
+ * @throws If the source is invalid for this dialect.
+ */
+export function parseModule(source: string, syntax: Syntax) {
+  return parse(source, {
+    sourceType: 'unambiguous',
+    allowReturnOutsideFunction: true,
+    plugins: [
+      ...(syntax === 'ts' || syntax === 'tsx' ? ['typescript' as const] : []),
+      ...(syntax === 'jsx' || syntax === 'tsx' ? ['jsx' as const] : []),
+    ],
+  })
+}
+
+/**
  * Parse a single source version and measure functions in lexical scope.
  * @param source - File contents.
  * @param syntax - Selected parser dialect.
@@ -36,14 +54,7 @@ const decisions = new Set<string>([
  * @throws If parsing or tree traversal fails.
  */
 function snapshot(source: string, syntax: Syntax, policy: Policy) {
-  const tree = parse(source, {
-    sourceType: 'unambiguous',
-    allowReturnOutsideFunction: true,
-    plugins: [
-      ...(syntax === 'ts' || syntax === 'tsx' ? ['typescript' as const] : []),
-      ...(syntax === 'jsx' || syntax === 'tsx' ? ['jsx' as const] : []),
-    ],
-  })
+  const tree = parseModule(source, syntax)
   const shape = structure(policy.documentation)
   const scores = new Map<string, number>()
   const stack: string[] = []

@@ -1,456 +1,395 @@
-/** @file Connect the monthly activity map to selections, comparisons and revision drill-down. */
-
+/** @file Coordinate activity selections, real month windows and responsive map updates. */
 import type { Report, Commit } from '@commit-fit/domain'
+import { text } from './locale.js'
 import {
+  Group,
+  Measure,
   activityMap,
   associations,
-  groups,
-  measures,
-  totals,
   type Selection,
 } from './activity-map.js'
-import { paint, palette, shade } from './canvas.js'
-import { el } from './element.js'
-import { compact } from './hotspots.js'
+import { drawGrid, monthlyBuckets, syncSelection } from './activity-grid.js'
+import { activityView, inspection } from './activity-view.js'
+import { paint } from './canvas.js'
+
+type Preset = { title: string; group: string; metric: string }
+type Focus = {
+  selection: Selection
+  group: string
+  metric: string
+  page: number
+  end: number
+  search: string
+}
+type Open = (name: string, ids: string[]) => void
+const standard = {
+  title: 'All roles',
+  group: Group.Folder,
+  metric: Measure.Commits,
+}
+const size = 6
 
 /**
- * Format activity totals for display.
- * @param n - Count or volume.
- * @returns Localized number.
+ * Describe the visible group range or provide a recovery action.
+ * @param start - Zero-based first visible group.
+ * @param count - Groups shown on the page.
+ * @param total - Groups matching the current filter.
+ * @returns Human-readable pager status.
  */
-const format = (n: number) => n.toLocaleString()
-const size = 6
-type Preset = { title: string; group: string; metric: string }
-const standard = { title: 'All roles', group: 'Folder', metric: 'Commits' }
-/**
- * Append a labeled selector for explorer settings.
- * @param container - Control bar.
- * @param name - Accessible name.
- * @param values - Allowed labels.
- * @returns New select element.
- */
-function choice(container: HTMLElement, name: string, values: string[]) {
-  const input = el(el(container, 'label', name), 'select')
-  for (const value of values) input.add(new Option(value))
-  return input
+function groupRange(start: number, count: number, total: number) {
+  if (!count) return text('noGroups')
+  return text('groupRange', { first: start + 1, last: start + count, total })
 }
+
 /**
- * Compare the current selection against a pinned baseline.
- * @param root - Inspector region.
- * @param selection - Focused group or time interval.
- * @param baseline - Optional pinned selection.
+ * Read the localized caption independently of the stable option value.
+ * @param select - Active map control.
+ * @returns Visible group or measurement.
  */
-function inspection(
-  root: HTMLElement,
-  selection: Selection,
-  baseline: Selection | undefined,
-) {
-  root.replaceChildren()
-  el(root, 'small', 'Selection')
-  el(root, 'h3', selection.label)
-  if (baseline) el(root, 'p', 'Change from ' + baseline.label)
-  const values = totals(selection.rows)
-  const prior = totals(baseline?.rows ?? [])
-  const list = el(root, 'dl')
-  for (const [i, label] of [
-    'Commits',
-    'Flagged',
-    'Lines changed',
-    'Contributors',
-  ].entries()) {
-    const item = el(list, 'div')
-    el(item, 'dt', label)
-    const count = Number(values[i])
-    const cell = el(item, 'dd', format(count))
-    if (baseline) {
-      const diff = count - Number(prior[i])
-      el(cell, 'span', (diff > 0 ? '+' : '') + format(diff))
-    }
-  }
+function caption(select: HTMLSelectElement) {
+  return select.selectedOptions.item(0)?.text ?? select.value
 }
-/**
- * Create a responsive explorer bound to one report.
- * @param report - Complete report.
- * @param open - Handler opening the selected commits.
- * @returns A function mounting or updating the explorer for a filtered view.
- */
-export function explorer(
-  report: Report,
-  open: (name: string, ids: string[]) => void,
-) {
-  const panel = document.createElement('article')
-  panel.className = 'explorer'
-  const heading = el(panel, 'div', undefined, 'row')
-  el(heading, 'h2', 'Activity map')
-  const controls = el(heading, 'div', undefined, 'map-controls')
-  const group = choice(controls, 'Group by', groups)
-  const metric = choice(controls, 'Measure', measures)
-  const clear = el(controls, 'button', 'Reset map')
-  const intro = el(
-    panel,
-    'small',
-    'Choose a row or month cell to inspect its commits. Use arrow keys to move and Enter to select. Groups can overlap.',
-    'map-intro',
-  )
-  intro.id = 'map-intro'
-  const frame = el(panel, 'div', undefined, 'map-frame')
-  const surface = el(frame, 'div', undefined, 'map-surface')
-  const tools = el(surface, 'div', undefined, 'row map-tools')
-  const search = el(tools, 'input')
-  search.type = 'search'
-  search.setAttribute('aria-label', 'Find a group')
-  search.placeholder = 'Find a group'
-  const monthBar = el(tools, 'div', undefined, 'inline')
-  const earlier = el(monthBar, 'button', 'Earlier')
-  const later = el(monthBar, 'button', 'Later')
-  const stage = el(surface, 'div', undefined, 'map-stage')
-  const canvas = el(stage, 'canvas')
-  canvas.setAttribute('aria-hidden', 'true')
-  const table = el(stage, 'table')
-  table.setAttribute('role', 'grid')
-  table.setAttribute('aria-describedby', intro.id)
-  const footer = el(surface, 'div', undefined, 'row map-footer')
-  const status = el(footer, 'small')
-  status.setAttribute('role', 'status')
-  const navigation = el(footer, 'div', undefined, 'inline')
-  const prev = el(navigation, 'button', 'Previous groups')
-  const next = el(navigation, 'button', 'Next groups')
-  const aside = el(frame, 'div', undefined, 'inspector')
-  const info = el(aside, 'div')
-  info.setAttribute('role', 'status')
-  const actions = el(aside, 'div', undefined, 'map-actions')
-  const pin = el(actions, 'button', 'Pin to compare')
-  const zoom = el(actions, 'button', 'Break down')
-  const go = el(actions, 'button', 'Open commits')
-  const explain = el(panel, 'small', undefined, 'map-note')
-  const labels = associations(report)
-  let rows: Commit[] = []
-  let preset = standard
-  let model = activityMap([], standard.group, standard.metric, labels)
-  let page = 0,
-    end = 0
-  let active: Selection = { label: 'All matching changes', rows: [] }
-  let baseline: Selection | undefined
-  let focus:
-    | {
-        selection: Selection
-        group: string
-        metric: string
-        page: number
-        end: number
-        search: string
-      }
-    | undefined
-  let cells: HTMLElement[] = []
+/** Keep one report's selection and baseline independent of other explorers. */
+class ActivityExplorer {
+  private readonly ui = activityView()
+  private readonly labels: ReturnType<typeof associations>
+  private rows: Commit[] = []
+  private preset: Preset = standard
+  private model: ReturnType<typeof activityMap>
+  private page = 0
+  private end = 0
+  private active: Selection = { label: text('allMatching'), rows: [] }
+  private baseline: Selection | undefined
+  private focus: Focus | undefined
+  private cells: HTMLElement[] = []
+  private width = this.columns()
+
   /**
-   * Select a readable month count for the available width.
+   * Bind stable controls and observe only this explorer's canvas.
+   * @param report - Full history used to resolve associations.
+   * @param open - Commit list navigator.
+   */
+  constructor(report: Report, open: Open) {
+    this.labels = associations(report)
+    this.model = activityMap([], standard.group, standard.metric, this.labels)
+    this.bindSettings(open)
+    this.bindPaging()
+    new ResizeObserver(() => {
+      this.resize()
+    }).observe(this.ui.stage)
+  }
+
+  /** Select the month window for the current container.
    * @returns Number of visible month columns.
    */
-  const columns = () =>
-    surface.clientWidth < 500 ? 3 : surface.clientWidth < 720 ? 6 : 12
-  let width = columns()
-  /**
-   * Refresh comparison details for the current focus and baseline.
-   */
-  function updateInspector() {
-    inspection(info, active, baseline)
-    if (focus)
-      info.querySelector('small')?.append(' within ' + focus.selection.label)
-    pin.textContent = baseline ? 'Clear comparison' : 'Pin to compare'
-    pin.disabled = !baseline && !active.rows.length
-    zoom.textContent = focus ? 'Back to all groups' : 'Break down'
-    zoom.disabled = !focus && !active.rows.length
-    go.disabled = !active.rows.length
+  private columns() {
+    const width = this.ui.surface.clientWidth
+    return width < 500 ? 3 : width < 720 ? 6 : 12
   }
-  /**
-   * Rebuild visible month cells and their keyboard selection controls.
-   */
-  function draw() {
-    const term = search.value.trim().toLowerCase()
-    const matches = model.ranked.filter((item) =>
-      item.label.toLowerCase().includes(term),
-    )
-    const groups = matches.slice(page, page + size)
-    const months = model.months.slice(Math.max(0, end - width), end)
-    if (
-      !groups.some(
-        (item) =>
-          item.label === active.label ||
-          months.some((m) => active.label === item.label + ' · ' + m),
-      )
-    ) {
-      active = groups[0] ?? { label: 'No selection', rows: [] }
-      updateInspector()
-    }
-    prev.disabled = page === 0
-    next.disabled = page + size >= matches.length
-    earlier.disabled = end <= width
-    later.disabled = end === model.months.length
-    monthBar.hidden = width >= model.months.length
-    navigation.hidden = matches.length <= size
-    status.textContent = groups.length
-      ? format(page + 1) +
-        '–' +
-        format(page + groups.length) +
-        ' of ' +
-        format(matches.length) +
-        ' groups'
-      : 'No matching groups. Try a different group or measure.'
-    table.replaceChildren()
-    table.hidden = !groups.length
-    table.setAttribute(
-      'aria-label',
-      metric.value + ' by ' + group.value + ' and author month',
-    )
-    const header = table.createTHead().insertRow()
-    el(header, 'th', group.value).scope = 'col'
-    for (const month of months) {
-      const label = el(header, 'th', month.slice(5) + '/' + month.slice(2, 4))
-      label.scope = 'col'
-      label.title = month
-    }
-    const body = table.createTBody()
-    cells = []
-    const buckets = groups.map((item) => {
-      const byMonth = new Map(months.map((month) => [month, Array<Commit>()]))
-      for (const commit of item.rows)
-        byMonth.get(commit.date.slice(0, 7))?.push(commit)
-      return { item, series: [...byMonth.values()] }
-    })
-    const maximum = Math.max(
-      1,
-      ...buckets.flatMap((row) => row.series.map(model.value)),
-    )
-    explain.textContent =
-      'Darker cells mean more ' +
-      metric.value.toLowerCase() +
-      ' on this page. Peak ' +
-      format(maximum) +
-      '. Months use the author date (MM/YY). File, folder, language and project totals count only matching lines. Flags apply to commits.'
-    /**
-     * Attach a selection action to the grid.
-     * @param parent - Cell container.
-     * @param text - Visible label.
-     * @param selection - Selection represented by this cell.
-     * @returns Interactive cell button.
-     */
-    const select = (
-      parent: HTMLElement,
-      text: string,
-      selection: Selection,
-    ) => {
-      const button = el(parent, 'button', text)
-      button.setAttribute(
-        'aria-label',
-        selection.label +
-          ' · ' +
-          format(model.value(selection.rows)) +
-          ' ' +
-          metric.value,
-      )
-      button.title = selection.label
-      button.tabIndex = -1
-      button.setAttribute(
-        'aria-pressed',
-        String(selection.label === active.label),
-      )
-      button.onclick = () => {
-        active = selection
-        for (const other of table.querySelectorAll('button'))
-          other.setAttribute('aria-pressed', String(other === button))
-        updateInspector()
-      }
-      return button
-    }
-    for (const { item, series } of buckets) {
-      const row = body.insertRow()
-      const th = el(row, 'th')
-      th.scope = 'row'
-      select(th, compact(item.label), item)
-      for (const [i, items] of series.entries()) {
-        const td = row.insertCell()
-        if (!items.length) {
-          td.textContent = '–'
-          continue
-        }
-        const count = model.value(items)
-        const level = shade(count, maximum)
-        const cell = select(td, format(count), {
-          label: item.label + ' · ' + String(months[i]),
-          rows: items,
-        })
-        cell.style.setProperty('--fill', String(palette[level]))
-        cell.className = level >= 3 ? 'deep' : 'light'
-        cells.push(cell)
-      }
-    }
-    const buttons = [...table.querySelectorAll('button')]
-    const start =
-      buttons.find((b) => b.getAttribute('aria-pressed') === 'true') ??
-      buttons[0]
-    if (start) start.tabIndex = 0
-    for (const button of buttons) {
-      button.onfocus = () => {
-        for (const item of buttons) item.tabIndex = item === button ? 0 : -1
-      }
-      button.onkeydown = (event) => {
-        const row = button.closest('tr')
-        if (!row) return
-        const horizontal = [...row.querySelectorAll('button')]
-        const index = horizontal.indexOf(button)
-        let target: HTMLButtonElement | undefined | null
-        switch (event.key) {
-          case 'ArrowRight':
-            target = horizontal[index + 1]
-            break
-          case 'ArrowLeft':
-            target = horizontal[index - 1]
-            break
-          case 'Home':
-            target = horizontal[0]
-            break
-          case 'End':
-            target = horizontal.at(-1)
-            break
-          case 'ArrowDown':
-          case 'ArrowUp': {
-            const adjacent =
-              event.key === 'ArrowDown'
-                ? row.nextElementSibling
-                : row.previousElementSibling
-            const column = [...row.children].findIndex((cell) =>
-              cell.contains(button),
-            )
-            target =
-              adjacent?.children[column]?.querySelector('button') ??
-              adjacent?.querySelector('button')
-            break
-          }
-          default:
-            return
-        }
-        event.preventDefault()
-        target?.focus()
-      }
-    }
-    paint(canvas, cells)
-  }
-  /**
-   * Recompute ranked activity after settings change.
-   */
-  function refresh() {
-    page = 0
-    search.value = ''
-    model = activityMap(
-      focus?.selection.rows ?? rows,
-      group.value,
-      metric.value,
-      labels,
-    )
-    end = model.months.length
-    active = model.ranked[0] ?? { label: 'No selection', rows: [] }
-    updateInspector()
-    draw()
-  }
-  /**
-   * Clear the current comparison and restore the role’s explorer settings.
-   */
-  function reset() {
-    baseline = focus = undefined
-    group.value = preset.group
-    metric.value = preset.metric
-    refresh()
-  }
-  clear.onclick = reset
-  group.onchange = metric.onchange = refresh
-  search.oninput = () => {
-    page = 0
-    draw()
-  }
-  prev.onclick = () => {
-    page -= size
-    draw()
-    if (prev.disabled) next.focus()
-  }
-  next.onclick = () => {
-    page += size
-    draw()
-    if (next.disabled) prev.focus()
-  }
-  earlier.onclick = () => {
-    end = Math.max(width, end - width)
-    draw()
-    if (earlier.disabled) later.focus()
-  }
-  later.onclick = () => {
-    end = Math.min(model.months.length, end + width)
-    draw()
-    if (later.disabled) earlier.focus()
-  }
-  go.onclick = () => {
-    open(
-      active.label,
-      active.rows.map((c) => c.id),
-    )
-  }
-  pin.onclick = () => {
-    baseline = baseline ? undefined : active
-    updateInspector()
-  }
-  zoom.onclick = () => {
-    if (focus) {
-      const previous = focus
-      focus = undefined
-      group.value = previous.group
-      metric.value = previous.metric
-      model = activityMap(rows, group.value, metric.value, labels)
-      active = previous.selection
-      page = previous.page
-      end = Math.min(model.months.length, Math.max(width, previous.end))
-      search.value = previous.search
-      updateInspector()
-      draw()
+
+  /** Redraw the time window when changing breakpoints, otherwise repaint only the canvas. */
+  private resize() {
+    const count = this.columns()
+    if (this.width === count) {
+      paint(this.ui.canvas, this.cells)
       return
     }
-    focus = {
-      selection: active,
+    this.width = count
+    this.end = Math.min(this.model.months.length, Math.max(count, this.end))
+    this.draw()
+  }
+
+  /** Render the selected totals and enable only meaningful actions. */
+  private updateInspector() {
+    const { info, pin, zoom, go } = this.ui
+    inspection(info, this.active, this.baseline, this.focus?.selection.label)
+    pin.textContent = this.baseline ? text('clearPin') : text('pin')
+    pin.disabled = !this.baseline && !this.active.rows.length
+    zoom.textContent = this.focus ? text('back') : text('breakdown')
+    zoom.disabled = !this.focus && !this.active.rows.length
+    go.disabled = !this.active.rows.length
+  }
+
+  /**
+   * Update navigation and the empty state for the visible page.
+   * @param count - Groups shown.
+   * @param total - Matching groups.
+   */
+  private updatePage(count: number, total: number) {
+    const ui = this.ui
+    ui.prev.disabled = this.page === 0
+    ui.next.disabled = this.page + size >= total
+    ui.earlier.disabled = this.end <= this.width
+    ui.later.disabled = this.end === this.model.months.length
+    ui.monthBar.hidden = this.width >= this.model.months.length
+    ui.navigation.hidden = total <= size
+    ui.status.textContent = groupRange(this.page, count, total)
+    ui.aside.hidden = !count && !this.focus
+    ui.stage.hidden = ui.table.hidden = ui.help.hidden = !count
+    ui.footer.classList.toggle('empty-state', !count)
+    ui.legend.hidden = !count || ui.coloring.selectedIndex !== 0
+  }
+
+  /**
+   * Explain the selected comparison scale with its actual denominator.
+   * @param maximum - Highest measurement on the current page.
+   */
+  private describeScale(maximum: number) {
+    const { settings, metric, group, explain, legend } = this.ui
+    const label = caption(metric)
+    settings.textContent = text('by', {
+      metric: label,
+      group: caption(group).toLowerCase(),
+    })
+    settings.setAttribute(
+      'aria-label',
+      text('mapSettings', { label: settings.textContent }),
+    )
+    explain.textContent = legend.hidden
+      ? text('volumeHelp', { metric: label.toLowerCase(), maximum })
+      : text('normalHelp')
+  }
+
+  /**
+   * Keep a selected cell only while its group and month remain visible.
+   * @param groups - Current page of ranked groups.
+   * @param months - Visible month keys.
+   */
+  private retainSelection(groups: Selection[], months: string[]) {
+    if (
+      groups.some(
+        (item) =>
+          item.label === this.active.label ||
+          months.some(
+            (month) => this.active.label === `${item.label} · ${month}`,
+          ),
+      )
+    )
+      return
+    this.active = groups[0] ?? { label: text('noSelection'), rows: [] }
+    this.updateInspector()
+  }
+
+  /** Rebuild only the visible rows and synchronize the accessible grid with its canvas. */
+  private draw() {
+    const { search } = this.ui
+    const term = search.value.trim().toLowerCase()
+    const matches = this.model.ranked.filter((item) =>
+      item.label.toLowerCase().includes(term),
+    )
+    const groups = matches.slice(this.page, this.page + size)
+    const months = this.model.months.slice(
+      Math.max(0, this.end - this.width),
+      this.end,
+    )
+    this.retainSelection(groups, months)
+    this.updatePage(groups.length, matches.length)
+    this.renderGrid(groups, months)
+  }
+
+  /**
+   * Paint the visible month cells and update keyboard selection.
+   * @param groups - Visible groups on the current page.
+   * @param months - Columns in the current time window.
+   */
+  private renderGrid(groups: Selection[], months: string[]) {
+    const { table, metric, group, legend, canvas } = this.ui
+    const buckets = groups.map((item) =>
+      monthlyBuckets(item, months, metric.value),
+    )
+    const { value } = this.model
+    const maximum = Math.max(
+      1,
+      ...buckets.flatMap((row) => row.series.map(value)),
+    )
+    this.describeScale(maximum)
+    this.cells = drawGrid(table, buckets, {
+      metric: caption(metric),
+      group: caption(group),
+      relative: !legend.hidden,
+      months,
+      maximum,
+      value,
+      /**
+       * Synchronize a grid selection with the inspector.
+       * @param selected - Cell or group chosen by the reader.
+       */
+      select: (selected) => {
+        this.active = selected
+        syncSelection(table, selected.label)
+        this.updateInspector()
+      },
+    })
+    syncSelection(table, this.active.label)
+    paint(canvas, this.cells)
+  }
+
+  /** Recompute the ranked view after a grouping, role or scope change. */
+  private refresh() {
+    const { search, group, metric } = this.ui
+    this.page = 0
+    search.value = ''
+    this.model = activityMap(
+      this.focus?.selection.rows ?? this.rows,
+      group.value,
+      metric.value,
+      this.labels,
+    )
+    this.end = this.model.months.length
+    this.active = this.model.ranked[0] ?? {
+      label: text('noSelection'),
+      rows: [],
+    }
+    this.updateInspector()
+    this.draw()
+  }
+
+  /** Clear pins and restore this role's default map settings. */
+  private reset() {
+    this.baseline = this.focus = undefined
+    this.ui.coloring.selectedIndex = 0
+    this.ui.group.value = this.preset.group
+    this.ui.metric.value = this.preset.metric
+    this.refresh()
+  }
+
+  /** Toggle a breakdown while preserving the parent search, page and time window. */
+  private toggleFocus() {
+    const { group, metric, search } = this.ui
+    if (this.focus) {
+      const prior = this.focus
+      this.focus = undefined
+      group.value = prior.group
+      metric.value = prior.metric
+      this.model = activityMap(
+        this.rows,
+        group.value,
+        metric.value,
+        this.labels,
+      )
+      this.active = prior.selection
+      this.page = prior.page
+      this.end = Math.min(
+        this.model.months.length,
+        Math.max(this.width, prior.end),
+      )
+      search.value = prior.search
+      this.updateInspector()
+      this.draw()
+      return
+    }
+    this.focus = {
+      selection: this.active,
       group: group.value,
       metric: metric.value,
-      page,
-      end,
+      page: this.page,
+      end: this.end,
       search: search.value,
     }
-    group.value = group.value === 'File' ? 'Author' : 'File'
-    refresh()
+    group.value = Object.is(group.value, Group.File) ? Group.Author : Group.File
+    this.refresh()
   }
-  new ResizeObserver(() => {
-    const count = columns()
-    if (width !== count) {
-      width = count
-      end = Math.min(model.months.length, Math.max(width, end))
-      draw()
-    } else paint(canvas, cells)
-  }).observe(stage)
+
+  /**
+   * Connect grouping, search, comparison and navigation actions.
+   * @param open - Commit list navigator.
+   */
+  private bindSettings(open: Open) {
+    const { settings, controls, group, metric, search, coloring, clear } =
+      this.ui
+    settings.onclick = () => {
+      settings.setAttribute(
+        'aria-expanded',
+        String(controls.classList.toggle('expanded')),
+      )
+    }
+    coloring.onchange = () => {
+      this.draw()
+    }
+    clear.onclick = () => {
+      this.reset()
+    }
+    group.onchange = metric.onchange = () => {
+      this.refresh()
+    }
+    search.oninput = () => {
+      this.page = 0
+      this.draw()
+    }
+    this.bindInspector(open)
+  }
+  /**
+   * Connect the pinned baseline, breakdown and change log actions.
+   * @param open - Navigator for the selected history.
+   */
+  private bindInspector(open: Open) {
+    const { go, pin, zoom } = this.ui
+    go.onclick = () => {
+      open(
+        this.active.label,
+        this.active.rows.map((c) => c.id),
+      )
+    }
+    pin.onclick = () => {
+      this.baseline = this.baseline ? undefined : this.active
+      this.updateInspector()
+    }
+    zoom.onclick = () => {
+      this.toggleFocus()
+    }
+  }
+
+  /** Keep focus on an enabled control at the ends of either axis. */
+  private bindPaging() {
+    const { prev, next, earlier, later } = this.ui
+    prev.onclick = () => {
+      this.page -= size
+      this.draw()
+      if (prev.disabled) next.focus()
+    }
+    next.onclick = () => {
+      this.page += size
+      this.draw()
+      if (next.disabled) prev.focus()
+    }
+    earlier.onclick = () => {
+      this.end = Math.max(this.width, this.end - this.width)
+      this.draw()
+      if (earlier.disabled) later.focus()
+    }
+    later.onclick = () => {
+      this.end = Math.min(this.model.months.length, this.end + this.width)
+      this.draw()
+      if (later.disabled) earlier.focus()
+    }
+  }
+
   /**
    * Attach the explorer and reset its state when the role or history changes.
    * @param root - Destination element.
-   * @param items - Currently visible commits.
+   * @param items - Visible commits.
    * @param role - Active role preset.
    */
-  const mountExplorer = (
-    root: HTMLElement,
-    items: Commit[],
-    role: Preset = standard,
-  ) => {
-    root.append(panel)
+  mount(root: HTMLElement, items: Commit[], role: Preset = standard) {
+    root.append(this.ui.panel)
     const changed =
-      preset.title !== role.title ||
-      items.length !== rows.length ||
-      items.some((c, i) => rows[i] !== c)
-    rows = items
-    preset = role
-    if (changed || !table.tHead) reset()
-    else draw()
+      this.preset.title !== role.title ||
+      items.length !== this.rows.length ||
+      items.some((c, i) => this.rows[i] !== c)
+    this.rows = items
+    this.preset = role
+    if (changed || !this.ui.table.tHead) this.reset()
+    else this.draw()
   }
-  return mountExplorer
+}
+
+/**
+ * Create a responsive explorer bound to one report.
+ * @param report - Complete report.
+ * @param open - Handler opening selected commits.
+ * @returns A function mounting or updating the explorer for a filtered view.
+ */
+export function explorer(report: Report, open: Open) {
+  const view = new ActivityExplorer(report, open)
+  return view.mount.bind(view)
 }

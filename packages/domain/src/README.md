@@ -6,25 +6,19 @@ Centralize configuration, report shapes, grouping and search semantics.
 
 ## Structure
 
-- [paired.ts](paired.ts) Reconstruct adjacent baseline and candidate rounds with identical measured path sets. Missing observations never count as savings.
-
-- [activity.ts](activity.ts) Measure repository recency against a fixed report generation time.
-- [automation.ts](automation.ts) Describe tracked automation paths and optional secret freshness comparisons.
-- [discovery.ts](discovery.ts) Validate host-bound GitHub inventories and repository identity fields.
-- [health.ts](health.ts) Define diagnostic observations, policy rules and versioned health checkpoints.
-- [index.ts](index.ts) Expose common schemas, report types, defaults and metric helpers.
-- [inventory.schema.ts](inventory.schema.ts) Define project inventory records and configurable language and tooling discovery rules.
-- [metrics.ts](metrics.ts) Share search and grouping semantics between CLI queries and browser charts.
-- [portfolio.ts](portfolio.ts) Define versioned multi-repository coverage, failure and summary records.
-- [report.ts](report.ts) Describe commit evidence, measurements and persisted repository reports.
-- [reporting.schema.ts](reporting.schema.ts) Validate report views, panels and analysis settings used in the browser.
-- [sbom.ts](sbom.ts) Validate normalized software inventory and dependency relationship summaries.
-- [settings.ts](settings.ts) Validate configuration, apply workspace defaults and define model connection presets.
+| Change              | Start here                                                                                         |
+| ------------------- | -------------------------------------------------------------------------------------------------- |
+| Input and discovery | [settings](settings.ts) · [discovery](discovery.ts) · [inventory](inventory.schema.ts)             |
+| Published data      | [report](report.ts) · [role and grading policy](reporting.schema.ts) · [portfolio](portfolio.ts)   |
+| Controls            | [health](health.ts) · [automation](automation.ts) · [SBOM](sbom.ts)                                |
+| Shared calculations | [metrics](metrics.ts) · [activity](activity.ts) · [paired trials](paired.ts) · [exports](index.ts) |
 
 ## Expectations
 
-Use positive batch sizes and ordered range limits. Keep nullable or absent measurements distinct from zero. Update both schema tests and consumers when fields change.
+Keep defaults in schemas. Preserve ordered bucket boundaries, valid batch sizes and the distinction between absent and measured values.
 
 ## Example
 
-`bucket(6, [0, 1, 5, 10])` yields `6–10`. CLI and dashboard use the same interval semantics.
+For new line ranges, check each boundary, the next value and the open upper bucket. `bucket(6, [0, 1, 5, 10])` yields `6–10`.
+
+**Check from root** · `pnpm exec vitest run packages/domain/src/metrics.test.ts packages/domain/src/settings.test.ts`

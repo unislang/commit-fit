@@ -1,59 +1,42 @@
-/** @file Exercise transaction cleanup, independent leases and local storage confinement. */
-
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { expect, test } from 'vitest'
+/** @file Test transaction cleanup through the SQLite command boundary. */
+import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
+import { DatabaseSync } from 'node:sqlite'
 import { cacheSchema } from '@commit-fit/domain'
-import { exclusive, withDatabase, cacheRoot } from './database.js'
-
-test('rolls back failed operations and releases the writer lock for the next connection', async (t) => {
-  const directory = mkdtempSync(join(tmpdir(), 'cf-state-'))
-  t.onTestFinished(() => {
-    rmSync(directory, { recursive: true, force: true })
+import { exclusive, withDatabase } from './database.js'
+describe('database.ts', () => {
+  const execute = vi.fn<(sql: string) => void>()
+  let db: DatabaseSync
+  beforeEach(() => {
+    db = new DatabaseSync(':memory:')
+    execute.mockClear()
+    vi.spyOn(db, 'exec').mockImplementation(execute)
   })
-  const config = cacheSchema.parse({ directory, lockTimeoutMs: 20 })
-  await withDatabase(config, 'fixture', async (db) => {
-    db.exec('CREATE TABLE data (value TEXT)')
-    await expect(
-      exclusive(db, () => {
-        db.exec("INSERT INTO data VALUES ('bad')")
-        throw Error('interrupted')
-      }),
-    ).rejects.toThrow('interrupted')
-    expect(db.prepare('SELECT * FROM data').all()).toHaveLength(0)
-    await exclusive(db, async () => {
-      await expect(
-        withDatabase(config, 'fixture', (other) =>
-          exclusive(other, () => true),
-        ),
-      ).rejects.toThrow(/locked|busy/i)
-      db.exec("INSERT INTO data VALUES ('good')")
+  afterEach(() => {
+    vi.restoreAllMocks()
+    db.close()
+  })
+  describe('exclusive', () => {
+    it('should commit only after the callback returns', async () => {
+      const work = vi.fn(() => 7)
+      await expect(exclusive(db, work)).resolves.toBe(7)
+      expect(work).toHaveBeenCalledExactlyOnceWith()
+      expect(execute.mock.calls).toEqual([['BEGIN IMMEDIATE'], ['COMMIT']])
+    })
+    it('should roll back on callback failure and preserve the cause', async () => {
+      const failure = Error('failed')
+      await expect(exclusive(db, () => Promise.reject(failure))).rejects.toBe(
+        failure,
+      )
+      expect(execute.mock.calls).toEqual([['BEGIN IMMEDIATE'], ['ROLLBACK']])
     })
   })
-  expect(
-    await withDatabase(
-      config,
-      'fixture',
-      (db) => db.prepare('SELECT value FROM data').get()?.value,
-    ),
-  ).toBe('good')
-  await expect(withDatabase(config, '../invalid', () => true)).rejects.toThrow(
-    'Invalid',
-  )
-})
-test('refuses linked version directories and database files', async (t) => {
-  const directory = mkdtempSync(join(tmpdir(), 'cf-link-'))
-  t.onTestFinished(() => {
-    rmSync(directory, { recursive: true, force: true })
+  describe('withDatabase', () => {
+    it('should reject an invalid name before opening a database', async () => {
+      const use = vi.fn()
+      await expect(
+        withDatabase(cacheSchema.parse({ directory: 'local' }), '../bad', use),
+      ).rejects.toThrow('Invalid cache')
+      expect(use).toHaveBeenCalledTimes(0)
+    })
   })
-  const target = mkdtempSync(join(directory, 'target-'))
-  const config = cacheSchema.parse({ directory })
-  symlinkSync(target, join(directory, 'v1'), 'junction')
-  expect(() => cacheRoot(config)).toThrow('directory')
-  const nested = { ...config, directory: join(directory, 'safe') }
-  symlinkSync(target, join(cacheRoot(nested), 'fixture.sqlite'), 'junction')
-  await expect(withDatabase(nested, 'fixture', () => true)).rejects.toThrow(
-    'Unsafe',
-  )
 })

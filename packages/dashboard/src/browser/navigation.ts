@@ -50,7 +50,12 @@ export function pageNavigation(header: HTMLElement, main: HTMLElement) {
       'h2, #log details[open] > summary b, .diagnostics summary b',
     )
     for (const heading of headings) {
-      if (heading.closest('[hidden]')) continue
+      if (
+        heading.closest('[hidden]') ||
+        (typeof heading.checkVisibility === 'function' &&
+          !heading.checkVisibility())
+      )
+        continue
       const summary = heading.closest('summary')
       if (summary instanceof HTMLElement) item(heading.innerText, summary)
       else item(heading.innerText, heading)

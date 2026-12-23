@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@commit-fit/domain": "workspace:*"
+    "@commit-fit/domain": "workspace:*",
+    "@commit-fit/i18n": "workspace:*"
   }
 }

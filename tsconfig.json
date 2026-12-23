@@ -1,2 +1,5 @@
-{"extends":"./tsconfig.base.json","compilerOptions":{"noEmit":true},"include":["scripts/**/*.ts","*.ts"]}
-
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "noEmit": true },
+  "include": ["scripts/**/*.ts", "*.ts"]
+}

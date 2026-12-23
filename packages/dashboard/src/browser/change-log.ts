@@ -6,8 +6,6 @@ import { pageNumber, pages } from './pagination.js'
 import { commitWindow } from './shared/commit-window.js'
 import { el } from './element.js'
 
-const pageSize = 50
-
 /**
  * Bind an independent change log to its controls and pre-index external evidence by commit.
  * @param log - Container for collapsible summaries.
@@ -22,6 +20,11 @@ export function changeLog(
   evidence: readonly Evidence[],
   signed: (value: number) => string,
 ) {
+  // Freeze the window size for this log so rotation preserves open commit details.
+  const compact =
+    typeof globalThis.matchMedia === 'function' &&
+    globalThis.matchMedia('(max-width: 720px)').matches
+  const pageSize = compact ? 10 : 50
   const controls = document.createElement('div')
   controls.className = 'inline pager window-controls'
   controls.setAttribute('role', 'group')
@@ -29,11 +32,11 @@ export function changeLog(
   log.before(controls)
   const status = el(controls, 'small')
   status.setAttribute('role', 'status')
-  const newest = el(controls, 'button', 'Newest')
-  const newer = el(controls, 'button', 'Newer commits')
-  const older = el(controls, 'button', 'Older commits')
-  const oldest = el(controls, 'button', 'Oldest')
   const direct = el(controls, 'div')
+  const newest = el(controls, 'button', 'Newest')
+  const newer = el(controls, 'button', compact ? 'Newer' : 'Newer commits')
+  const older = el(controls, 'button', compact ? 'Older' : 'Older commits')
+  const oldest = el(controls, 'button', 'Oldest')
   const linked = new Map<string, Evidence[]>()
   for (const item of evidence) {
     const items = linked.get(item.commit) ?? []
@@ -183,6 +186,7 @@ export function changeLog(
   function render(rows: readonly Commit[], focused: boolean) {
     log.replaceChildren()
     controls.hidden = rows.length <= pageSize
+    newest.hidden = oldest.hidden = rows.length <= 2 * pageSize
     if (!rows.length) {
       more.hidden = true
       more.onclick = null

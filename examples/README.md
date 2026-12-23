@@ -6,16 +6,14 @@ Try the standalone dashboard or adapt sample configuration, dependency evidence 
 
 ## Structure
 
-- [Configuration](commit-fit.config.json) demonstrates discovery and inference profiles.
-- [Incremental configuration](incremental.config.json) opts into local checkpoints, model result reuse, shared scheduling and private GitHub clones. Review [retention guidance](../docs/cache.md) before using it.
-- [SPDX sample](dependencies.spdx.json) provides offline dependency metadata.
-- [Interactive demo](demo.html) and the dashboard PNG files illustrate the report.
-- [replay/](replay/README.md) Prepare controlled baseline and candidate instructions against one local PR fixture.
+[Scan configuration](commit-fit.config.json) · [cache settings](incremental.config.json) · [SPDX](dependencies.spdx.json) · [demo](demo.html) · [replay](replay/README.md).
 
 ## Expectations
 
-Replace example paths and model IDs locally. Keep tokens in the environment or a private `.env`. Demo values are synthetic and should stay reproducible.
+Use synthetic data only. Edit the [demo generator](../scripts/generate-demo.ts) or dashboard source and regenerate the HTML. Keep private reports and tokens out of examples.
 
 ## Example
 
-Run `pnpm demo` to refresh `demo.html`. Open it directly in a browser or use `pnpm test:playwright` to validate interactions.
+To change a sample chart, run `pnpm demo` and compare the plotted values with the table in `demo.html`.
+
+**Check from root** · `pnpm test:playwright:bindings`

@@ -4,7 +4,7 @@
 
 Use Git, Node.js 22.13+ and the pinned pnpm version. From a clean source checkout run `pnpm install --frozen-lockfile`, then `pnpm check`. To build only the CLI and run the installation checks, use `pnpm package:cli`. The package version, binary name and license reference come from [the CLI manifest](../apps/cli/package.json).
 
-The workspace is private. The build stages a separate npm manifest and an explicit file list in `dist/package`. Only generated chunks, the executable, dashboard, license, attribution text and consumer README ship. Mastra and model SDKs are optional external packages. External packages retain their own licenses. Keep the third-party notices with the archive. Review dependency changes and terms before distributing a new version.
+The workspace is private. The build stages a separate npm manifest and an explicit file list in `dist/package`. Only generated chunks, the executable, dashboard, license, attribution text and consumer README ship. Mastra and model SDKs are optional external packages. External packages retain their own licenses. Keep the third-party notices with the archive. The report footer provides offline downloads of the personal use license and the dashboard's third-party notices. Review dependency changes and terms before distributing a new version.
 
 ## Verify and share
 

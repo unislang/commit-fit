@@ -2,18 +2,14 @@
 
 import { types, type Commit, type Patch } from '@commit-fit/domain'
 import { defaults, inferenceDefaults, type Review } from '@commit-fit/domain'
-import {
-  collectSignal,
-  patchSignals,
-  type Candidates,
-  type ReadSources,
-} from './patch-signals.js'
+import { patchSignals, type ReadSources } from './patch-signals.js'
+import { patchReader } from './patch-reader.js'
 import { Minimatch } from 'minimatch'
 /**
  * Cache compiled globs for one commit.
  * @returns A predicate matching a Git path against any supplied pattern.
  */
-function matchRules() {
+export function matchRules() {
   const cache = new Map<string, Minimatch>()
   /**
    * Resolve cached globs and stop at the first match.
@@ -71,86 +67,48 @@ export const clean = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-/**
- * Track changed line ranges independently of the model context limit.
- * @param raw - File records in Git patch order.
- * @param limit - Maximum review characters before the truncation sentinel.
- * @returns A streaming line consumer and its result accessor.
- */
-export function patchReader(raw: Patch['files'], limit: number) {
-  const files: Pick<Commit['files'][number], 'path' | 'ranges'>[] = raw.map(
-    (f) => ({ path: f.path, ranges: [] }),
-  )
-  let diff = ''
-  const symbols: string[] = []
-  let file = -1
-  const candidates: Candidates = new Map()
-  let before = 0,
-    after = 0,
-    inHunk = false
-  let range: Commit['files'][number]['ranges'][number] | undefined
-  /**
-   * Update hunk offsets, symbol hints and rule evidence.
-   * @param row - One unified diff line without the line break.
-   * @throws When a changed line has no matching file.
-   */
-  function accept(row: string) {
-    if (diff.length <= limit)
-      diff += (row + '\n').slice(0, limit + 1 - diff.length)
-    if (row.startsWith('diff --git ')) {
-      file++
-      inHunk = false
-      range = undefined
-      return
-    }
-    const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(row)
-    if (hunk) {
-      before = Number(hunk[1])
-      after = Number(hunk[2])
-      inHunk = true
-      range = undefined
-      return
-    }
-    if (!inHunk) return
-    if (row.startsWith(' ')) {
-      before++
-      after++
-      range = undefined
-      return
-    }
-    if (!row.startsWith('+') && !row.startsWith('-')) return
-    const current = files[file]
-    if (!current) throw Error('Unmatched patch file')
-    if (!range) {
-      range = { oldStart: before, newStart: after, added: 0, deleted: 0 }
-      current.ranges.push(range)
-    }
-    if (row.startsWith('-')) {
-      before++
-      range.deleted++
-    } else {
-      range.added++
-      collectSignal(candidates, current.path, after++, row)
-      const symbol = row.match(
-        /\b(?:function|class|def|fn|func|interface|const)\s+(\w+)/,
-      )?.[1]
-      if (symbol && symbols.length < 5) symbols.push(symbol)
-    }
-  }
-  return {
-    accept,
-    /**
-     * Expose the accumulated patch once streaming completes.
-     * @returns Changed ranges, bounded review text and detected evidence.
-     */
-    result: () => ({ symbols, candidates, files, diff }),
-  }
-}
-
 type Policy = typeof defaults.analysis
 type Matches = ReturnType<typeof matchRules>
 type Scanned = ReturnType<ReturnType<typeof patchReader>['result']>
 
+/**
+ * Apply the configured role and component precedence to one path.
+ * @param f - File statistics.
+ * @param matches - Compiled path matcher.
+ * @param policy - Path and tagging conventions.
+ * @returns File with its classified role and area.
+ */
+function classifyPath(
+  f: Patch['files'][number],
+  matches: Matches,
+  policy: Policy,
+): Commit['files'][number] {
+  const directories = f.path.split('/').slice(0, -1)
+  const override = policy.components.find((rule) =>
+    matches(f.path, [rule.match]),
+  )
+  return {
+    ...f,
+    role: matches(f.path, policy.tests)
+      ? 'test'
+      : matches(f.path, policy.docs)
+        ? 'docs'
+        : matches(f.path, policy.code)
+          ? 'source'
+          : 'other',
+    ranges: [],
+    folder: directories.slice(0, policy.folderDepth).join('/') || '(root)',
+    area:
+      override?.area ??
+      (matches(f.path, policy.tooling)
+        ? 'Tooling'
+        : matches(f.path, policy.tests)
+          ? 'Tests'
+          : matches(f.path, policy.docs)
+            ? 'Docs'
+            : 'Product'),
+  }
+}
 /**
  * Classify every changed path using the configured patterns and derive commit tags.
  * @param raw - File records in Git order.
@@ -159,34 +117,15 @@ type Scanned = ReturnType<ReturnType<typeof patchReader>['result']>
  * @returns Classified files, their paths and distinct tags.
  */
 function classifyFiles(raw: Patch['files'], matches: Matches, policy: Policy) {
-  const files = raw.map((f): Commit['files'][number] => {
-    const directories = f.path.split('/').slice(0, -1)
-    const override = policy.components.find((rule) =>
-      matches(f.path, [rule.match]),
-    )
-    return {
-      ...f,
-      ranges: [],
-      folder: directories.slice(0, policy.folderDepth).join('/') || '(root)',
-      area:
-        override?.area ??
-        (matches(f.path, policy.tooling)
-          ? 'Tooling'
-          : matches(f.path, policy.tests)
-            ? 'Tests'
-            : matches(f.path, policy.docs)
-              ? 'Docs'
-              : 'Product'),
-    }
-  })
+  const files = raw.map((f) => classifyPath(f, matches, policy))
   const paths = files.map((f) => f.path)
   const tags = new Set<string>()
   for (const [label, patterns] of Object.entries(policy.tagRules))
     if (paths.some((path) => matches(path, patterns))) tags.add(label)
-  for (const { path } of files) {
-    if (matches(path, policy.tests)) tags.add('Tests')
-    else if (matches(path, policy.docs)) tags.add('Documentation')
-    else if (matches(path, policy.code)) tags.add('Code')
+  for (const { path, role } of files) {
+    if (role === 'test') tags.add('Tests')
+    else if (role === 'docs') tags.add('Documentation')
+    else if (role === 'source') tags.add('Code')
     if (matches(path, policy.tooling)) tags.add('Tooling')
   }
 
@@ -348,35 +287,18 @@ function summarize(c: Commit, symbols: string[]) {
     const largest = [...counts]
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .slice(0, 3)
-    return (
-      'Changed ' +
-      String(paths.length) +
-      ' files in ' +
-      String(counts.size) +
-      ' folder groups (+' +
-      String(c.added) +
-      ' / −' +
-      String(c.deleted) +
-      '). Most files in ' +
-      largest.map(([name, n]) => name + ' (' + String(n) + ')').join(', ') +
-      '.'
-    )
+    const folders = largest
+      .map(([name, n]) => `${name} (${String(n)})`)
+      .join(', ')
+    return `Changed ${String(paths.length)} files in ${String(counts.size)} folder groups (+${String(c.added)} / −${String(c.deleted)}). Most files in ${folders}.`
   }
-  return paths.length
-    ? 'Changed ' +
-        paths.slice(0, 3).join(', ') +
-        (paths.length > 3 ? ' and ' + String(paths.length - 3) + ' more' : '') +
-        ' (+' +
-        String(c.added) +
-        ' / −' +
-        String(c.deleted) +
-        ').' +
-        (symbols.length
-          ? ' Added or edited ' + symbols.slice(0, 5).join(', ') + '.'
-          : '')
-    : 'Empty change.'
+  if (!paths.length) return 'Empty change.'
+  const more = paths.length > 3 ? ` and ${String(paths.length - 3)} more` : ''
+  const detail = symbols.length
+    ? ` Added or edited ${symbols.slice(0, 5).join(', ')}.`
+    : ''
+  return `Changed ${paths.slice(0, 3).join(', ')}${more} (+${String(c.added)} / −${String(c.deleted)}).${detail}`
 }
-
 /**
  * Check for substantive production changes without a corresponding test path.
  * @param commit - Normalized change and volume measurements.
@@ -401,6 +323,44 @@ type PatchEvidence = {
 }
 
 /**
+ * Record ordered findings without mutating the analyzed change.
+ * @returns A fresh list and its append operation.
+ */
+function findingList() {
+  const findings: Commit['findings'] = []
+  /**
+   * Append a rule finding to the new commit.
+   * @param rule - Stable rule label.
+   * @param detail - Evidence and recommended action.
+   * @param severity - Priority assigned to the finding.
+   */
+  function flag(
+    rule: string,
+    detail: string,
+    severity: 'medium' | 'high' = 'medium',
+  ) {
+    findings.push({ rule, detail, severity })
+  }
+
+  return { findings, flag }
+}
+/**
+ * Normalize review text and its defect category.
+ * @param flag - Append a finding to the current analysis.
+ * @param ai - Optional model review.
+ */
+function appendReview(
+  flag: ReturnType<typeof findingList>['flag'],
+  ai?: Review | null,
+) {
+  for (const f of ai?.findings || [])
+    flag(
+      f.category === 'defect' ? 'DIFF defect signal' : 'AI review',
+      clean(f.detail),
+      f.severity,
+    )
+}
+/**
  * Collect change-level signals without mutating the source commit.
  * @param c - Normalized change and volume measurements.
  * @param matches - Compiled path matcher.
@@ -416,20 +376,7 @@ function changeFindings(
   evidence: PatchEvidence,
   ai?: Review | null,
 ) {
-  const findings: Commit['findings'] = []
-  /**
-   * Append a rule finding to the new commit.
-   * @param rule - Stable rule label.
-   * @param detail - Evidence and recommended action.
-   * @param severity - Priority assigned to the finding.
-   */
-  function flag(
-    rule: string,
-    detail: string,
-    severity: 'medium' | 'high' = 'medium',
-  ) {
-    findings.push({ rule, detail, severity })
-  }
+  const { findings, flag } = findingList()
   if (c.parents.length < 2) {
     if (c.added + c.deleted >= policy.largePatch)
       flag(
@@ -451,15 +398,51 @@ function changeFindings(
       findings.push(signal)
     if (['regression', 'defect'].includes(c.type))
       flag('Defect signal', 'Confirm reproduction and regression coverage.')
-    for (const f of ai?.findings || [])
-      flag(
-        f.category === 'defect' ? 'DIFF defect signal' : 'AI review',
-        clean(f.detail),
-        f.severity,
-      )
+    appendReview(flag, ai)
   }
 
   return findings
+}
+/**
+ * Attach independent ranges from an earlier scan or the original patch.
+ * @param c - Newly constructed change.
+ * @param input - Original patch.
+ * @param prior - Optional precomputed ranges.
+ * @returns Validated scan with matching paths.
+ * @throws For mismatched file counts or paths.
+ */
+function readRanges(c: Commit, input: Patch, prior?: Scanned) {
+  let scanned = prior
+  if (!scanned) {
+    const reader = patchReader(input.files, 0)
+    for (const line of input.diff.split('\n')) reader.accept(line)
+    scanned = reader.result()
+  }
+  if (scanned.files.length !== c.files.length)
+    throw Error('Patch file count mismatch')
+  for (const [index, file] of scanned.files.entries()) {
+    const target = c.files[index]
+    if (target?.path !== file.path) throw Error('Patch file order mismatch')
+    target.ranges = file.ranges.map((range) => ({ ...range }))
+  }
+
+  return scanned
+}
+/**
+ * Identify explicit references in Git trailers.
+ * @param message - Original commit message.
+ * @returns Fix and revert targets in message order.
+ */
+function linkedRevisions(message: string): Commit['links'] {
+  return Array.from(
+    message.matchAll(
+      /^(This reverts commit|Fixes:|Reverts:)\s+([a-f0-9]{7,64})\b/gim,
+    ),
+    (m) => ({
+      kind: /fix/i.test(m[1] ?? '') ? 'fix' : 'revert',
+      target: (m[2] ?? '').toLowerCase(),
+    }),
+  )
 }
 /**
  * Combine path rules, patch evidence and optional review into one commit.
@@ -491,23 +474,11 @@ export function analyze(
     deleted: files.reduce((n, f) => n + f.deleted, 0),
     author: input.email.toLowerCase() || input.name,
     summary: '',
-    links: [],
+    links: linkedRevisions(message),
     findings: [],
     reviewed: ai ? (diff.length > maxDiffChars ? 'partial' : 'full') : 'rules',
   }
-  let scanned = evidence.scanned
-  if (!scanned) {
-    const reader = patchReader(raw, 0)
-    for (const line of diff.split('\n')) reader.accept(line)
-    scanned = reader.result()
-  }
-  if (scanned.files.length !== c.files.length)
-    throw Error('Patch file count mismatch')
-  for (const [index, file] of scanned.files.entries()) {
-    const target = c.files[index]
-    if (target?.path !== file.path) throw Error('Patch file order mismatch')
-    target.ranges = file.ranges.map((range) => ({ ...range }))
-  }
+  const scanned = readRanges(c, input, evidence.scanned)
   c.summary = ai?.summary || summarize(c, scanned.symbols)
   c.findings = changeFindings(
     c,
@@ -515,15 +486,6 @@ export function analyze(
     policy,
     { scanned, load: evidence.load },
     ai,
-  )
-  c.links = Array.from(
-    message.matchAll(
-      /^(This reverts commit|Fixes:|Reverts:)\s+([a-f0-9]{7,64})\b/gim,
-    ),
-    (m) => ({
-      kind: /fix/i.test(m[1] ?? '') ? 'fix' : 'revert',
-      target: (m[2] ?? '').toLowerCase(),
-    }),
   )
   return c
 }

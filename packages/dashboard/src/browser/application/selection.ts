@@ -6,6 +6,7 @@ import {
   defaults,
   matchesSearch,
 } from '@commit-fit/domain'
+import { flaggedLog } from '../personas.js'
 import { scope } from '../scope.js'
 import { filterHistory } from '../history-filter.js'
 import {
@@ -16,6 +17,44 @@ import {
   input,
   clear,
 } from '../element.js'
+/**
+ * Move the same controls into the disclosure on narrow screens so their values survive rotation.
+ * @param extra - Group containing the additional filters.
+ * @param advanced - Disclosure button immediately after the desktop controls.
+ * @returns A route hook that keeps primary controls visible in the role filter panel.
+ * @throws If a required history control is missing.
+ */
+function arrangeFilters(extra: HTMLElement, advanced: HTMLButtonElement) {
+  const labels = ['#author', '#period', '#after']
+    .map((name) => requiredElement(name).closest('label'))
+    .filter((label) => label !== null)
+  const narrow =
+    typeof globalThis.matchMedia === 'function'
+      ? globalThis.matchMedia('(max-width: 720px)')
+      : undefined
+  let rolePanel = false
+  /** Preserve keyboard focus when the active control moves between containers. */
+  function layout() {
+    const active = document.activeElement
+    const restore =
+      active instanceof HTMLElement &&
+      labels.some((label) => label.contains(active))
+    if (narrow?.matches && !rolePanel) {
+      if (restore) extra.hidden = false
+      extra.prepend(...labels)
+    } else advanced.before(...labels)
+    advanced.setAttribute('aria-expanded', String(!extra.hidden))
+    if (restore) active.focus({ preventScroll: true })
+  }
+  layout()
+  narrow?.addEventListener('change', layout)
+  return (reporting: boolean) => {
+    if (reporting === rolePanel) return
+    rolePanel = reporting
+    layout()
+  }
+}
+
 /**
  * Bind a single history selection to search, scope and drill-down controls.
  * @param data - Repository snapshot.
@@ -39,6 +78,13 @@ export function selection(
   const keys = (c: Commit, key: string) => dimensionKeys(c, key, ranges)
   const { search, type, status, tag, dim } = controls()
   const areaSearch = input('#findArea')
+  let temporaryAlerts = false
+  /** Apply the linked review scope without widening a high-priority selection. */
+  function syncReviewScope() {
+    if (temporaryAlerts && status.selectedIndex === 1) status.selectedIndex = 0
+    temporaryAlerts = location.hash === flaggedLog && status.selectedIndex === 0
+    if (temporaryAlerts) status.selectedIndex = 1
+  }
   populateMenus(data.commits, type, tag)
   const filters = new Map<string, string>()
   let focus: { label: string; ids: Set<string> } | undefined
@@ -54,10 +100,7 @@ export function selection(
   const history = scope(requiredElement('#scope'), data, update)
   const extra = requiredElement('#scope')
   const advanced = button('#advanced')
-  for (const name of ['#author', '#period', '#after']) {
-    const label = requiredElement(name).closest('label')
-    if (label) advanced.before(label)
-  }
+  const showRoleFilters = arrangeFilters(extra, advanced)
   advanced.onclick = () => {
     extra.hidden = !extra.hidden
     advanced.setAttribute('aria-expanded', String(!extra.hidden))
@@ -106,7 +149,9 @@ export function selection(
   /** Rebuild removable filter tags without changing the active query. */
   function chipsForSelection() {
     const chips = clear('#chips')
-    for (const control of extra.querySelectorAll('select')) {
+    for (const control of document.querySelectorAll<HTMLSelectElement>(
+      '#filters select',
+    )) {
       if (control.selectedIndex <= 0) continue
       const chip = el(chips, 'button')
       const label =
@@ -179,6 +224,10 @@ export function selection(
     cancelFilter = undefined
     window.clearTimeout(pending)
 
+    if (location.hash === flaggedLog && status.selectedIndex === 0) {
+      location.hash = '#changes'
+      return
+    }
     chipsForSelection()
     const selected = history.rows()
     const tests = predicates(focus?.ids)
@@ -200,11 +249,17 @@ export function selection(
    */
   function find(id: string) {
     reset()
-    search.value = id
-    update()
-    location.hash = '#changes'
+    drill('Commit ' + id.slice(0, 9), [id])
   }
   return {
+    showRoleFilters,
+    syncReviewScope,
+    /** Show all file groups in the current selection, clearing only the hotspot search. */
+    browseFiles: () => {
+      dim.value = 'File'
+      areaSearch.value = ''
+      update()
+    },
     fileScope: history.fileScope,
     filter,
     find,

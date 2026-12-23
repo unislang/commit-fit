@@ -6,13 +6,14 @@ Turn Git records and optional review evidence into classified changes, historica
 
 ## Structure
 
-- [Package manifest](package.json) defines dependencies and build targets.
-- [src/](src/README.md) Compute per-change measurements and aggregate them using the scanned revision graph.
+[Source map](src/README.md) · [exports](src/index.ts) · [analysis policy](../domain/src/settings.ts) · [scan caller](../../apps/cli/src/scan-history.ts).
 
 ## Expectations
 
-Preserve caller-owned input. Return explicit missing observations when a source is unavailable. Keep process creation and credentials in adapters.
+Keep measurements deterministic and inputs immutable. Represent unavailable evidence explicitly. Git and credential handling belong to adapters.
 
 ## Example
 
-Call `analyze(patch)` for one change, then `compile(commits)` on parent-first history to resolve corrective links.
+Add a rule with a positive case, a look-alike and a skipped source. Trace the finding into the [review queue](../reporting/src/review-history.ts).
+
+**Check from root** · `pnpm exec vitest run packages/analysis`

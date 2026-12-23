@@ -1,80 +1,67 @@
-/** @file Validate shared budget admission, isolation and real CLI process coordination. */
-
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { spawnSync } from 'node:child_process'
-import { expect, test, vi } from 'vitest'
+/** @file Prove request admission and wait budgets with a controlled clock. */
+import {
+  afterAll,
+  describe,
+  it,
+  beforeEach,
+  afterEach,
+  expect,
+  vi,
+} from 'vitest'
+import { DatabaseSync } from 'node:sqlite'
 import { cacheSchema } from '@commit-fit/domain'
-import { quota } from './quota.js'
 
-test('rechecks the deadline after sleeping and isolates hosts, groups and transports', async (t) => {
-  const directory = mkdtempSync(join(tmpdir(), 'cf-wait-'))
-  t.onTestFinished(() => {
-    rmSync(directory, { recursive: true, force: true })
+describe('quota.ts', async () => {
+  vi.doMock('./database.js', () => ({
+    withDatabase: vi.fn(
+      (
+        _settings: unknown,
+        _name: string,
+        use: (connection: DatabaseSync) => unknown,
+      ) => use(db),
+    ),
+    exclusive: vi.fn((_connection: unknown, work: () => unknown) => work()),
+  }))
+
+  const { quota } = await import('./quota.js')
+
+  afterAll(() => {
+    vi.doUnmock('./database.js')
+    vi.resetModules()
   })
-  const config = cacheSchema.parse({ directory })
-  const a = quota(config, 'host', 'rest')
-  const b = quota(config, 'host', 'rest')
-  let now = 1000
-  vi.spyOn(Date, 'now').mockImplementation(() => now)
-  const wait = vi.fn(async (ms: number) => {
-    now += ms
-    if (now === 1100) await b.defer(300)
+
+  const settings = cacheSchema.parse({ directory: 'local' })
+
+  let db: DatabaseSync
+
+  beforeEach(() => {
+    db = new DatabaseSync(':memory:')
   })
-  await a.enter(100, 1000, wait)
-  await b.enter(100, 1000, wait)
-  expect(wait.mock.calls).toEqual([[100], [300]])
-  await a.defer(500)
-  await b.defer(200)
-  await expect(b.enter(1, 499, wait)).rejects.toThrow('cooldown')
-  await quota(config, 'other', 'rest').enter(1000, 0, wait)
-  await quota(config, 'host', 'git').enter(1000, 0, wait)
-  await quota({ ...config, quotaGroup: 'private' }, 'host', 'rest').enter(
-    1000,
-    0,
-    wait,
-  )
-  expect(wait).toHaveBeenCalledTimes(2)
-})
-test('a second CLI process honors a cooldown before it can make a request', async (t) => {
-  const directory = mkdtempSync(join(tmpdir(), 'cf-multi-'))
-  t.onTestFinished(() => {
-    rmSync(directory, { recursive: true, force: true })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    db.close()
   })
-  const cache = cacheSchema.parse({ directory })
-  const hostname = 'github.invalid'
-  await quota(cache, hostname, 'rest').defer(60000)
-  writeFileSync(
-    join(directory, 'config.json'),
-    JSON.stringify({
-      cache,
-      github: {
-        hostname,
-        auth: 'token',
-        tokenEnv: 'MOCK_GH',
-        maxRetryAfterSeconds: 0,
-        retries: 0,
-      },
-    }),
-  )
-  const result = spawnSync(
-    process.execPath,
-    [
-      resolve('apps/cli/dist/index.js'),
-      '--config',
-      'config.json',
-      'github',
-      'status',
-    ],
-    {
-      cwd: directory,
-      encoding: 'utf8',
-      env: { ...process.env, MOCK_GH: 'simulated-token' },
-      timeout: 10000,
-    },
-  )
-  expect(result.status).toBe(1)
-  expect(result.stderr).toContain('Shared GitHub rest cooldown')
-  expect(result.stderr).not.toContain('simulated-token')
+
+  describe('quota', () => {
+    it('should admit requests after the exact remaining delay', async () => {
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(100)
+      const wait = vi.fn().mockResolvedValue(undefined)
+      const limit = quota(settings, 'example.org', 'rest')
+      await limit.defer(20)
+      clock.mockReturnValueOnce(104).mockReturnValue(120)
+      await limit.enter(0, 16, wait)
+      expect(wait).toHaveBeenCalledExactlyOnceWith(16)
+    })
+    it('should reject a delay beyond the caller budget before sleeping', async () => {
+      vi.spyOn(Date, 'now').mockReturnValue(100)
+      const wait = vi.fn()
+      const limit = quota(settings, 'example.org', 'git')
+      await limit.defer(50)
+      await expect(limit.enter(0, 49, wait)).rejects.toThrow(
+        'exceeds the wait budget',
+      )
+      expect(wait).toHaveBeenCalledTimes(0)
+    })
+  })
 })

@@ -6,12 +6,14 @@ Organize replay processes by task and keep workflow-specific steps with their co
 
 ## Structure
 
-- [pr-replay/](pr-replay/README.md) Wire a guidance variant through implementation, comparison, verification, scoring and complexity measurement.
+[PR replay](pr-replay/README.md) defines the page. The [composition compiler](../../../../composition/src/README.md) resolves field bindings.
 
 ## Expectations
 
-Use the composition compiler for ordered data flow. Keep services in the trusted registration context and validate public inputs independently.
+Keep execution services in the trusted host. Define reusable paragraphs before the pages that refer to them. Validate external inputs at the boundary.
 
 ## Example
 
-The `pr-replay` page uses the `check-solution` paragraph to compare a result and verify the implementation.
+Trace `edits` into `check-solution` and verify both `passed` and `referenceMatch` reach the page.
+
+**Check from root** · `pnpm exec vitest run packages/replay/src/mastra/workflows/pr-replay/workflow.test.ts`

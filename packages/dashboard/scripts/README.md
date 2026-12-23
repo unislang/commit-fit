@@ -6,12 +6,14 @@ Combine compiled browser code, styles and the HTML template into the report asse
 
 ## Structure
 
-- [build.ts](build.ts) Bundle the browser entry and embed assets into the standalone report template.
+[build.ts](build.ts) bundles the [worker](../src/browser/role-entry.ts) and [app](../src/browser/main.ts), inserts CSS and credits, then emits the offline template.
 
 ## Expectations
 
-Keep resources local and leave the report placeholder for the final serialization step. Build the browser asset before packaging the CLI.
+Preserve the report placeholder, escape license text and reject script terminators. The CLI packager consumes both HTML and notices.
 
 ## Example
 
-From the workspace root run `pnpm --dir packages/dashboard build`. The template is written to `packages/dashboard/dist/dashboard.html`.
+When changing an asset, simulate a malformed template in [build tests](build.test.ts) and verify `pnpm package:cli` still installs offline.
+
+**Check from root** · `pnpm exec vitest run packages/dashboard/scripts/build.test.ts`

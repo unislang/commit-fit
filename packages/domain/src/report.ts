@@ -92,6 +92,7 @@ export type Complexity = z.infer<typeof complexity>
 export type SourcePair = { before: string; after: string }
 export type Finding = z.infer<typeof finding>
 const commit = metadata.extend({
+  coauthored: z.boolean().optional(),
   baseline: z.object({ findings: z.array(finding) }).optional(),
   complexity: change.extend({ measured: count }).optional(),
   files: z.array(
@@ -110,6 +111,7 @@ const commit = metadata.extend({
         .default([]),
       folder: text,
       area: text,
+      role: z.enum(['source', 'test', 'docs', 'other']).optional(),
       project: text.optional(),
       language: text.optional(),
     }),

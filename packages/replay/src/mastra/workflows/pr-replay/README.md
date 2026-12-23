@@ -6,15 +6,16 @@ Wire a guidance variant through implementation, comparison, verification, scorin
 
 ## Structure
 
-- [steps/](steps/README.md) Keep each reusable unit responsible for one action with explicit input and output contracts.
-- [changes.ts](changes.ts) Apply an agent edit set to a fresh copy of the task snapshot.
-- [trial.schema.ts](trial.schema.ts) Define the validated metrics passed from a replay workflow to paired evaluation.
-- [workflow.ts](workflow.ts) Compose single-purpose implementation, verification and measurement workflows.
+[workflow.ts](workflow.ts) binds the [steps](steps/README.md). [changes.ts](changes.ts) rebuilds candidate files. [trial.schema.ts](trial.schema.ts) defines the output.
+
+**Implement** → **Compare and verify** → **Score acceptance** → **Measure complexity**
 
 ## Expectations
 
-The agent receives the base snapshot and task. The evaluator holds the reference. Validate each edit before reconstructing a fresh candidate for a downstream operation.
+Keep the reference in the comparator. Reconstruct a fresh candidate from allowed edits for each evaluator. Register words before their dynamic graphs.
 
 ## Example
 
-Run the same registered workflow with `{ "variant": "baseline" }` and `{ "variant": "candidate" }` and compare the two validated results.
+When adding a returned field, trace it through the step output, page returns, trial schema and paired evaluator.
+
+**Check from root** · `pnpm exec vitest run packages/replay/src/mastra/workflows/pr-replay`

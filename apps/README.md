@@ -6,12 +6,14 @@ Locate the executable entry points that turn workspace libraries into user-facin
 
 ## Structure
 
-- [cli/](cli/README.md) Scan local Git history, inspect reports, compare repositories, preview rewrites and run replay experiments.
+[CLI](cli/README.md) → [Commander handlers](cli/src/commands/README.md) → [application services](cli/src/README.md) → [libraries](../packages/README.md).
 
 ## Expectations
 
-Keep orchestration in the application. Put reusable measurements, schemas and rendering in packages so other entry points can share them.
+Keep terminal output and process exit codes in the application. Move reusable parsing, calculations and schemas into the owning library.
 
 ## Example
 
-From the workspace root, run `pnpm build` and `node apps/cli/dist/index.js --help`.
+A new scan flag starts in the command handler. Trace its value through the application service and exercise the compiled CLI.
+
+**Check from root** · `pnpm exec vitest run apps/cli/src/index.test.ts`
