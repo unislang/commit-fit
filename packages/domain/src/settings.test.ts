@@ -1,42 +1,51 @@
 /** @file Test workspace defaults and invalid settings. */
 
-import { test, expect } from 'vitest'
+import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { settingsSchema, defaults } from './settings.js'
-test('partial configuration preserves defaults, empty arrays replace them', () => {
-  const conf = settingsSchema.parse({
-    analysis: { code: [], folderDepth: 3 },
-    ranges: { files: [0, 10, 20] },
+
+describe('settings.ts', () => {
+  beforeEach(vi.clearAllMocks)
+
+  afterEach(vi.restoreAllMocks)
+
+  describe('settingsSchema.parse', () => {
+    it('should preserve defaults and respect explicit empty arrays', () => {
+      const conf = settingsSchema.parse({
+        analysis: { code: [], folderDepth: 3 },
+        ranges: { files: [0, 10, 20] },
+      })
+      expect(conf.analysis.code).toEqual([])
+      expect(conf.analysis.pairing).toEqual(defaults.analysis.pairing)
+      expect(conf.ranges.lines).toEqual(defaults.ranges.lines)
+      expect(conf.provider).toBe('offline')
+      expect(conf.github).toMatchObject({
+        auth: 'auto',
+        cloneIntervalMs: 1000,
+        cloneTimeoutMs: 0,
+        hostname: 'github.com',
+        repositories: [],
+      })
+    })
+    it.each([
+      { unknown: true },
+      { cache: { directory: '' } },
+      { cache: { directory: '.store', ttlHours: 0 } },
+      { cache: { directory: '.store', lockTimeoutMs: 0 } },
+      { github: { apiIntervalMs: -1 } },
+      { github: { token: 'not-allowed' } },
+      { github: { cloneIntervalMs: -1 } },
+      { github: { cloneTimeoutMs: 2147483648 } },
+      { github: { retries: 6 } },
+      { github: { maxRetryAfterSeconds: -1 } },
+      { github: { tokenEnv: 'not valid' } },
+      { github: { repositories: ['one/two/three'] } },
+      { github: { hostname: 'token@domain/path' } },
+      { analysis: { testGap: 0 } },
+      { ranges: { lines: [5, 5] } },
+      { ranges: { files: [5, 1] } },
+      { providers: { local: { apiKey: 'secret' } } },
+    ])('should reject invalid settings', (data) => {
+      expect(settingsSchema.safeParse(data).success).toBe(false)
+    })
   })
-  expect(conf.analysis.code).toEqual([])
-  expect(conf.analysis.pairing).toEqual(defaults.analysis.pairing)
-  expect(conf.ranges.lines).toEqual(defaults.ranges.lines)
-  expect(conf.provider).toBe('offline')
-  expect(conf.github).toMatchObject({
-    auth: 'auto',
-    cloneIntervalMs: 1000,
-    cloneTimeoutMs: 0,
-    hostname: 'github.com',
-    repositories: [],
-  })
-})
-test.each([
-  { unknown: true },
-  { cache: { directory: '' } },
-  { cache: { directory: '.store', ttlHours: 0 } },
-  { cache: { directory: '.store', lockTimeoutMs: 0 } },
-  { github: { apiIntervalMs: -1 } },
-  { github: { token: 'not-allowed' } },
-  { github: { cloneIntervalMs: -1 } },
-  { github: { cloneTimeoutMs: 2147483648 } },
-  { github: { retries: 6 } },
-  { github: { maxRetryAfterSeconds: -1 } },
-  { github: { tokenEnv: 'not valid' } },
-  { github: { repositories: ['one/two/three'] } },
-  { github: { hostname: 'token@domain/path' } },
-  { analysis: { testGap: 0 } },
-  { ranges: { lines: [5, 5] } },
-  { ranges: { files: [5, 1] } },
-  { providers: { local: { apiKey: 'secret' } } },
-])('rejects invalid settings', (data) => {
-  expect(settingsSchema.safeParse(data).success).toBe(false)
 })

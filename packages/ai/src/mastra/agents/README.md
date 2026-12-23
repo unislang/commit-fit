@@ -6,12 +6,14 @@ Generate structured change summaries and evidence-based findings for one patch.
 
 ## Structure
 
-- [patch-reviewer.ts](patch-reviewer.ts) Constrain Mastra patch review to one structured generation.
+[patch-reviewer.ts](patch-reviewer.ts) binds the prompt, model and structured response. [Tests](patch-reviewer.test.ts) use local endpoints.
 
 ## Expectations
 
-Treat the subject and diff as untrusted text. Maintain the character limit, timeout and strict response schema. A model response is evidence for human review.
+Treat diff and subject as untrusted input. Preserve timeout, truncation and schema checks. Keep repository writes and tool execution out of review.
 
 ## Example
 
-`await reviewer(options)({ subject, diff })` submits one bounded patch. The loopback test covers LM Studio, Ollama and a custom compatible endpoint.
+Change the prompt, then exercise a bounded diff, invalid JSON and a valid response. Check that incomplete evidence stays visible.
+
+**Check from root** · `pnpm exec vitest run packages/ai/src/mastra/agents/patch-reviewer.test.ts`

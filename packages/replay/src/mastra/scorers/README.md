@@ -6,12 +6,14 @@ Measure acceptance and reference agreement as separate Mastra evaluation scores.
 
 ## Structure
 
-- [replay.ts](replay.ts) Define Mastra scorers for task acceptance and the fraction of exact reference matches.
+[replay.ts](replay.ts) defines the scorers used by [reference comparison](../workflows/pr-replay/steps/compare-reference/README.md) and [acceptance](../workflows/pr-replay/steps/score-acceptance/README.md).
 
 ## Expectations
 
-Acceptance requires completion, a real change and successful verification. Exact reference agreement is the fraction of editable files matching the historical solution.
+Keep exact file agreement separate from binary acceptance. Passing requires completion, an actual edit and successful verification.
 
 ## Example
 
-Two matching files out of three yield a reference score of 2/3. A separate approved acceptance command may still pass the proposed solution.
+Two matches among three editable files score 2/3. A different implementation may still pass a behavior check.
+
+**Check from root** · `pnpm exec vitest run packages/replay/src/mastra/scorers/replay.test.ts`

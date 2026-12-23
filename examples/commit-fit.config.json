@@ -1,5 +1,16 @@
 {
   "provider": "offline",
+  "reporting": {
+    "grading": {
+      "version": 1,
+      "windowDays": 90,
+      "minimumChanges": 5,
+      "minimumShare": 0.5,
+      "maximumRates": [5, 15, 30],
+      "documentationTags": ["API contract"],
+      "criticalStatuses": ["confirmed-critical"]
+    }
+  },
   "github": {
     "hostname": "github.com",
     "executable": "gh",
@@ -36,17 +47,9 @@
         "area": "Backend"
       }
     ],
-    "tests": [
-      "**/checks/**",
-      "**/*.test.*"
-    ],
-    "code": [
-      "**/*.{ts,go,rs}"
-    ],
-    "tooling": [
-      "ops/**",
-      "**/Makefile"
-    ],
+    "tests": ["**/checks/**", "**/*.test.*"],
+    "code": ["**/*.{ts,go,rs}"],
+    "tooling": ["ops/**", "**/Makefile"],
     "largePatch": 250,
     "testGap": 60,
     "pairing": {
@@ -56,26 +59,7 @@
     }
   },
   "ranges": {
-    "files": [
-      0,
-      1,
-      5,
-      10,
-      25,
-      100,
-      500,
-      1000,
-      5000
-    ],
-    "lines": [
-      0,
-      20,
-      100,
-      500,
-      1000,
-      5000,
-      10000,
-      100000
-    ]
+    "files": [0, 1, 5, 10, 25, 100, 500, 1000, 5000],
+    "lines": [0, 20, 100, 500, 1000, 5000, 10000, 100000]
   }
 }

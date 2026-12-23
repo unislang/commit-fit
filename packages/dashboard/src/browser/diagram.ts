@@ -224,7 +224,10 @@ function mapPages(
   const status = document.createElement('small')
   status.setAttribute('role', 'status')
   const pane = document.createElement('div')
+  pane.className = 'diagram-viewport'
   pane.tabIndex = 0
+  pane.setAttribute('role', 'group')
+  pane.setAttribute('aria-label', 'Change map')
   pane.append(image)
   box.append(bar, pane, pre)
   parent.append(box)
@@ -255,6 +258,14 @@ function mapPages(
     toggle.setAttribute('aria-expanded', String(!pre.hidden))
   })
   toggle.setAttribute('aria-expanded', 'false')
+  const zoom = button('Enlarge', () => {
+    const expanded = image.classList.toggle('enlarged')
+    zoom.textContent = expanded ? 'Fit width' : 'Enlarge'
+    pane.setAttribute(
+      'aria-label',
+      expanded ? 'Enlarged change map. Scroll with arrow keys.' : 'Change map',
+    )
+  })
   if (total <= size) prev.hidden = next.hidden = true
   pre.hidden = true
   bar.append(status)
@@ -270,7 +281,7 @@ function mapPages(
     next.disabled = start + size >= total
     const source = build(start)
     pre.textContent = source
-    image.hidden = true
+    zoom.hidden = image.hidden = true
     status.textContent = 'Drawing change map…'
     try {
       api ??= import('mermaid')
@@ -291,7 +302,7 @@ function mapPages(
       const { svg } = await mermaid.render('changeMap' + String(id), source)
       if (id !== current) return
       image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
-      image.hidden = false
+      zoom.hidden = image.hidden = false
       status.textContent = total
         ? (unit === 'files' ? 'Files ' : 'Hub ') +
           n(start + 1) +

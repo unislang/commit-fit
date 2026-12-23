@@ -6,14 +6,14 @@ Resolve the chat transport independently of the agent that consumes it.
 
 ## Structure
 
-- [mastra/](mastra/README.md) Host the repository review agent used during history scanning.
-- [index.ts](index.ts) Expose the patch reviewer and injectable model factory.
-- [model-provider.ts](model-provider.ts) Adapt OpenAI-compatible local inference services to the AI SDK.
+[model-provider.ts](model-provider.ts) resolves the transport. [mastra](mastra/README.md) consumes it. [index.ts](index.ts) defines the public API.
 
 ## Expectations
 
-Preserve URL validation and reject redirects before any patch reaches an unintended endpoint. Exercise new providers with deterministic fixtures and check missing credentials.
+Permit HTTP only on loopback. Require explicit permission for remote HTTPS, reject redirects and read credentials from the selected environment variable.
 
 ## Example
 
-Inject a test factory into `reviewer(options, factory)` or run `pnpm exec vitest run packages/ai` from the root.
+When adding an endpoint option, cover missing credentials, redirects and successful local requests with [provider tests](model-provider.test.ts).
+
+**Check from root** · `pnpm exec vitest run packages/ai/src/model-provider.test.ts`

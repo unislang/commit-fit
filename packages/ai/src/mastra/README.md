@@ -6,12 +6,14 @@ Host the repository review agent used during history scanning.
 
 ## Structure
 
-- [agents/](agents/README.md) Generate structured change summaries and evidence-based findings for one patch.
+[Agents](agents/README.md) use the [model factory](../model-provider.ts). The separate [replay runtime](../../../replay/src/mastra/README.md) owns implementation tools.
 
 ## Expectations
 
-Keep the scan reviewer limited to diff analysis. PR implementation, file editing and scoring belong to the separate replay runtime.
+Keep scan prompts and the structured output contract together. Preserve the tool-free reviewer.
 
 ## Example
 
-Follow the `reviewer` export through `agents/patch-reviewer.ts` to the AI SDK model factory.
+Trace a new review field from the [response contract](../../../domain/src/report.ts) through `reviewer` to the analysis stage.
+
+**Check from root** · `pnpm exec vitest run packages/ai/src/mastra`

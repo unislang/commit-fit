@@ -6,14 +6,14 @@ Build a self-contained repository or portfolio report that can open from a local
 
 ## Structure
 
-- [Package manifest](package.json) defines dependencies and build targets.
-- [scripts/](scripts/README.md) Combine compiled browser code, styles and the HTML template into the report asset.
-- [src/](src/README.md) Serialize validated report data into the built browser template.
+[Browser](src/browser/README.md) → [asset build](scripts/README.md) → [HTML embedding](src/README.md). Check [reporting](../reporting/README.md) first for incorrect numbers.
 
 ## Expectations
 
-Render recorded observations without contacting a repository or model. Keep keyboard controls and table alternatives aligned with graphical selections.
+Support local files without network access. Preserve keyboard access, reduced motion and matching chart/table values. Never edit generated HTML by hand.
 
 ## Example
 
-Run `pnpm demo` from the root, open `examples/demo.html` and use `pnpm test:playwright` to exercise the generated report.
+For a filter change, compare a chart value, its data row and the linked commits. Run [browser checks](../../docs/development.md#playwright-dashboard-checks).
+
+**Check from root** · `pnpm test:playwright`

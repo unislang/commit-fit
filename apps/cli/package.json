@@ -41,6 +41,7 @@
     "ai": "^6.0.350",
     "commander": "^14.0.3",
     "json-rules-engine": "7.3.1",
+    "pino": "10.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -48,6 +49,7 @@
     "@commit-fit/analysis": "workspace:*",
     "@commit-fit/dashboard": "workspace:*",
     "@commit-fit/domain": "workspace:*",
+    "@commit-fit/i18n": "workspace:*",
     "@commit-fit/git": "workspace:*",
     "@commit-fit/replay": "workspace:*",
     "@commit-fit/reporting": "workspace:*",

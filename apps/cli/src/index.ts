@@ -6,9 +6,11 @@ import { z } from 'zod'
 import { paths } from './options.js'
 import { presets, inferenceDefaults } from '@commit-fit/domain'
 import { Command } from 'commander'
-import { clean } from '@commit-fit/analysis'
+import { logger, LogLevel } from './logger.js'
+import { output } from './output.js'
 import { registerScan } from './commands/scan.js'
 import { registerPortfolio } from './commands/portfolio.js'
+import { registerImpact } from './commands/impact.js'
 import { registerQuery } from './commands/query.js'
 import { registerRewrite } from './commands/rewrite.js'
 import { registerReplay } from './commands/replay.js'
@@ -24,6 +26,15 @@ const cli = new Command()
   .version(metadata.version)
   .description(metadata.description)
   .showSuggestionAfterError()
+  .configureOutput({
+    /**
+     * Keep Commander validation errors on the configured diagnostic channel.
+     * @param message - Commander error with optional usage guidance.
+     */
+    outputError(message) {
+      logger.log(LogLevel.Error, message, { component: 'commander' })
+    },
+  })
   .addHelpText(
     'after',
     `
@@ -63,13 +74,13 @@ cli
         ],
       ),
     )
-    console.log(JSON.stringify({ ...settings, providers }, null, 2))
+    output.json({ ...settings, providers })
   })
 cli
   .command('license')
   .description('Print personal use and commercial licensing terms')
   .action(() => {
-    console.log(
+    output.write(
       readFileSync(
         new URL('../dist/LICENSE', import.meta.url),
         'utf8',
@@ -80,6 +91,7 @@ registerScan(cli)
 registerPortfolio(cli)
 registerReplay(cli)
 registerQuery(cli)
+registerImpact(cli)
 registerRewrite(cli)
 await cli
   .parseAsync(
@@ -87,14 +99,14 @@ await cli
   )
   .catch((e: unknown) => {
     const message = e instanceof Error ? e.message : 'Unexpected failure'
-    console.error(
-      clean(
-        /^Cannot find package '(?:@mastra\/core|@ai-sdk\/openai-compatible|ai)'/.test(
-          message,
-        )
-          ? 'AI support is unavailable. Reinstall Commit Fit with npm --include=optional or use scan --provider offline.'
-          : message,
-      ),
+    logger.log(
+      LogLevel.Error,
+      /^Cannot find package '(?:@mastra\/core|@ai-sdk\/openai-compatible|ai)'/.test(
+        message,
+      )
+        ? 'AI support is unavailable. Reinstall Commit Fit with npm --include=optional or use scan --provider offline.'
+        : message,
+      { component: 'cli' },
     )
     process.exitCode = 1
   })

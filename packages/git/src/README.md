@@ -6,15 +6,14 @@ Read patch metadata, streamed diffs and source pairs while keeping rewrite plann
 
 ## Structure
 
-- [git-output.ts](git-output.ts) Decode Git counters and length-prefixed object batches without losing literal path characters.
-- [index.ts](index.ts) Expose local repository access and title rewrite planning.
-- [repository.ts](repository.ts) Read a pinned local Git history and optionally write a new branch.
-- [rewrite.ts](rewrite.ts) Plan and verify title-only commit replacements while preserving parent topology.
+[repository.ts](repository.ts) runs Git. [git-output.ts](git-output.ts) parses bytes. [rewrite.ts](rewrite.ts) plans title replacements. [index.ts](index.ts) exports the adapter.
 
 ## Expectations
 
-Keep path delimiters and bytes intact. Reject truncated batches and invalid counts. Preserve parent ordering and avoid touching the working tree or moving the original ref.
+Preserve NUL-delimited paths, object lengths and first-parent semantics. Reject truncated batches. Keep replacement objects disabled and report shallow boundaries.
 
 ## Example
 
-`const repo = repository(path)` resolves HEAD. `repo.inspect(repo.head, false)` reads metadata without retaining the patch. Pass it to `repo.streamDiff` for incremental processing.
+When modifying `sources`, test a missing side, a large blob and a path containing a tab. Verify that adjacent blobs remain aligned.
+
+**Check from root** · `pnpm exec vitest run packages/git/src/git-output.test.ts packages/git/src/repository.test.ts`

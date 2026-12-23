@@ -6,29 +6,23 @@ Coordinate local and remote input, optional inference, report generation and che
 
 ## Structure
 
-- [cache/](cache/README.md) Manage optional local measurements, reviews, clone leases and shared retry deadlines.
-- [commands/](commands/README.md) Bind user arguments to typed services using Commander.
-- [config.ts](config.ts) Resolve validated settings and model profiles at the CLI boundary.
-- [evidence.ts](evidence.ts) Validate links between external evidence and scanned commits.
-- [fingerprint.ts](fingerprint.ts) Derive opaque keys for local repository, analysis and transport state.
-- [github-clone.ts](github-clone.ts) Pace Git transfers and manage the lifetime of temporary and reusable bare clones.
-- [github-environment.ts](github-environment.ts) Keep host-specific GitHub credentials out of unrelated child processes.
-- [github-metadata.ts](github-metadata.ts) Collect optional dependency and automation evidence over the shared REST session.
-- [github-rest.ts](github-rest.ts) Apply a shared REST quota and retry policy to sequential GitHub reads.
-- [github.ts](github.ts) Keep GitHub identity, discovery and optional evidence in one command session.
-- [health-snapshot.ts](health-snapshot.ts) Compare health results only across compatible repository and policy identities.
-- [index.ts](index.ts) Start the command-line application and route errors to the process exit status.
-- [options.ts](options.ts) Resolve shared command paths independently of individual subcommands.
-- [portfolio-runner.ts](portfolio-runner.ts) Scan repositories sequentially while retaining per-repository failures and prior reports.
-- [report-store.ts](report-store.ts) Stage and install report bundles, roll back failed replacements and derive the alert stream.
-- [repository-health.ts](repository-health.ts) Combine local analysis and optional GitHub evidence before evaluating health.
-- [repository-scan.ts](repository-scan.ts) Run the shared single-repository and portfolio analysis and publication pipeline.
-- [scan-history.ts](scan-history.ts) Stream local Git history through analysis, optional model review and aggregation.
+| Change                    | Start here                                                                                                                                                                 |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Register a command        | [index](index.ts) · [handlers](commands/README.md) · [paths](options.ts) · [profiles](config.ts)                                                                           |
+| Display results           | [Presentation](presentation.ts) · [stdout](output.ts) · [diagnostics](logger.ts)                                                                                           |
+| Read history              | [scan](repository-scan.ts) · [per revision](scan-history.ts) · [cache](cache/README.md) · [keys](fingerprint.ts)                                                           |
+| Enrich and publish        | [evidence](evidence.ts) · [health](repository-health.ts) · [snapshots](health-snapshot.ts) · [store](report-store.ts) · [grade exports](../../../docs/repository-grade.md) |
+| Scan several repositories | [runner](portfolio-runner.ts) · [GitHub](github.ts) · [metadata](github-metadata.ts)                                                                                       |
+| Fix transport             | [credential scope](github-environment.ts) · [REST quotas](github-rest.ts) · [clone pacing](github-clone.ts)                                                                |
 
 ## Expectations
 
-One remote command owns one REST session and one sequential clone transport. A local manifest needs neither. Read the [transport guide](../../../docs/github-and-local-review.md) before changing credential selection or retry behavior.
+Local scans must work offline. Share one REST session for a GitHub command. Publish the complete report before advancing the health baseline.
 
 ## Example
 
-Trace a scan from `commands/scan.ts` through `repository-scan.ts` into `scan-history.ts`, `evidence.ts` and `repository-health.ts`. Measurements can be reused after interruption. The health baseline advances only once the report files have been saved.
+A gate may return exit code 2 after publication. Test both the exit code and the files left on disk.
+
+Compose terminal values with `row(count(1, 'commit'), rate(2, 3))`. Send results through `output` and diagnostics through `ILogger`. Keep credentials and source contents out of log context.
+
+**Check from root** · `pnpm exec vitest run apps/cli/src/repository-scan.test.ts apps/cli/src/report-store.test.ts`

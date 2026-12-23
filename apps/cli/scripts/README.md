@@ -6,12 +6,14 @@ Assemble an executable ESM entry point and copy the standalone dashboard templat
 
 ## Structure
 
-- [build.ts](build.ts) Bundle the CLI entry point and make the output executable.
+[build.ts](build.ts) → `apps/cli/dist` → `dist/package` → [installation test](../../../scripts/distribution.test.ts).
 
 ## Expectations
 
-Build workspace dependencies before the CLI. The offline commands and dashboard include their dependencies. Bundle only the named entry points and keep AI providers and Mastra external. A release manifest in `dist/package` at the workspace root lists the emitted files. Check the actual archive using the [isolated install test](../../../scripts/distribution.test.ts).
+Keep the release file list explicit. Preserve executable permissions, LICENSE, vendor notices and the dashboard. Keep Mastra and model SDKs external and optional.
 
 ## Example
 
-Run `pnpm package:cli` at the workspace root and inspect the versioned archive and SHA-256 file in `dist/`.
+After updating a dependency, inspect the packed archive and verify a fresh offline scan in the [distribution test](../../../scripts/distribution.test.ts).
+
+**Check from root** · `pnpm package:cli`

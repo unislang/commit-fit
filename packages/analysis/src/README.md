@@ -6,23 +6,25 @@ Compute per-change measurements and aggregate them using the scanned revision gr
 
 ## Structure
 
-- [analyze-commit.ts](analyze-commit.ts) Convert raw Git patches and optional model reviews into normalized commit records.
-- [automation.ts](automation.ts) Identify repository automation and compare secret metadata without reading values.
-- [complexity.ts](complexity.ts) Compare cyclomatic complexity and structural observations across source revisions.
-- [function-contract.ts](function-contract.ts) checks declared parameter positions and JSDoc on configured implementations. Each nested function has independent return and throw evidence.
-- [contributor-profiles.ts](contributor-profiles.ts) Link explicit corrective references to unambiguous ancestors and aggregate review signals.
-- [dependencies.ts](dependencies.ts) Extract declared dependencies from supported manifest formats without executing tooling.
-- [health.ts](health.ts) Measure repository diagnostics and apply configured JSON rules.
-- [index.ts](index.ts) Export the repository analysis pipeline and diagnostic extension types.
-- [inventory.ts](inventory.ts) Discover project roots and associate changes with historical tooling and language metadata.
-- [patch-signals.ts](patch-signals.ts) Verify added operations against bounded post-images and retain evidence locations.
-- [sbom.ts](sbom.ts) Normalize SPDX package relationships and inventory quality indicators.
-- [structure.ts](structure.ts) Track structural risk indicators inside individual function scopes.
+| Change                                          | Start here                                                                                                |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Patch and classification                        | [patch reader](patch-reader.ts) · [analyze-commit](analyze-commit.ts) · [patch-signals](patch-signals.ts) |
+| [Change impact](../../../docs/change-impact.md) | [imports](import-graph.ts) · [traversal](impact.ts) · [line evidence](line-coverage.ts)                   |
+| Function changes                                | [complexity](complexity.ts) · [structure](structure.ts) · [contracts](function-contract.ts)               |
+| Historical projects                             | [inventory](inventory.ts) · [dependencies](dependencies.ts)                                               |
+| Health and metadata                             | [health](health.ts) · [automation](automation.ts) · [SBOM](sbom.ts)                                       |
+| Corrective links                                | [contributor profiles](contributor-profiles.ts) · [public API](index.ts)                                  |
 
 ## Expectations
 
-Consume `inventory(reader, policy)(commit, message).commit` and the return value of `measureComplexity`. Their inputs are left unchanged. A missing or excluded source has no measured score. Extension facts must have unique IDs.
+Use `CoverageStatus` from `@commit-fit/analysis` when consuming line evidence. Narrow `LineEvidence` before reading counters. Unknown coverage has no counters.
+
+Preserve parent-first order and the distinction between baseline and new findings. Use the returned `commit` from inventory and the returned value of `measureComplexity`.
 
 ## Example
 
-Use `const enriched = inventory(reader, policy)` once per scan. For each revision call `const { commit, projects } = enriched(change, message)`. Read `projects()` only when a detached snapshot is needed.
+For a new structural warning, compare a growing function with an unchanged one. Assert the path, symbol, source line and before/after measurements.
+
+**Check from root** · `pnpm exec vitest run packages/analysis/src/complexity.test.ts packages/analysis/src/structure.test.ts`
+
+[Module structure](module-structure.ts) groups import cycles and reports file fan-in, fan-out and folder locality. [Interpret the evidence](../../../docs/change-impact.md#module-boundaries) before treating a dependency as a design issue.

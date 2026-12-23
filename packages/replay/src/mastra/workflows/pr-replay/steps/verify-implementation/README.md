@@ -6,15 +6,14 @@ Check proposed edits against the approved acceptance command or the exact-match 
 
 ## Structure
 
-- [index.ts](index.ts) Export the implementation verification factory and its contracts.
-- [inputs.schema.ts](inputs.schema.ts) Validate inputs for implementation verification.
-- [outputs.schema.ts](outputs.schema.ts) Validate outputs from implementation verification.
-- [step.ts](step.ts) Define the Mastra step to verify a proposed implementation.
+[Input](inputs.schema.ts) → [step](step.ts) → [output](outputs.schema.ts) · [barrel](index.ts) · [page](../../workflow.ts)
 
 ## Expectations
 
-Return a boolean outcome. A container failure is an execution error and should propagate to the caller.
+Use the supplied check when available. Let infrastructure errors propagate so they remain distinct from failed checks.
 
 ## Example
 
-Without an acceptance command, a reference score of 1 yields `{ "passed": true }`.
+Without a check, `referenceMatch = 1` passes and a partial match fails.
+
+**Check from root** · `pnpm exec vitest run steps/verify-implementation`

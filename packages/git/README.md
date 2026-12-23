@@ -6,13 +6,14 @@ Expose local Git history reads and controlled title-only rewriting to applicatio
 
 ## Structure
 
-- [Package manifest](package.json) defines dependencies and build targets.
-- [src/](src/README.md) Read patch metadata, streamed diffs and source pairs while keeping rewrite planning separate from process execution.
+[Source guide](src/README.md) · [public adapter](src/index.ts) · [title preview](../../docs/cli.md#preview-and-rewrite).
 
 ## Expectations
 
-Read pinned Git objects with replacement objects disabled. Preview by default. Branch creation requires complete matching history and a new branch name.
+Use pinned Git objects and preserve the original branch. A title rewrite requires a complete matching history. Branch creation is opt-in.
 
 ## Example
 
-Run `node apps/cli/dist/index.js --repo ../service rewrite` after a full scan of the same HEAD to preview proposed titles.
+Use a temporary repository with a merge. Confirm preview leaves refs unchanged and the rewritten tree IDs and parent order match the originals.
+
+**Check from root** · `pnpm exec vitest run packages/git`

@@ -186,6 +186,26 @@ function healthSummary(
   card: HTMLElement,
   row: Portfolio['repositories'][number],
 ) {
+  if (row.grade) {
+    const { letter, confidence, windowDays } = row.grade
+    const grade = el(
+      card,
+      'a',
+      'Grade · ' +
+        letter +
+        ' · ' +
+        confidence +
+        ' confidence · ' +
+        String(windowDays) +
+        ' days',
+      'portfolio-health',
+    )
+    grade.href = 'repositories/' + row.key + '/index.html#health'
+    grade.setAttribute(
+      'aria-label',
+      grade.textContent + ' for ' + row.owner + '/' + row.name,
+    )
+  }
   if (row.checks) {
     const review = row.checks.filter((c) => c.status === 'review')
     const unknown = row.checks.filter((c) => c.status === 'unknown')

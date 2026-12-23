@@ -6,16 +6,16 @@ Bind user arguments to typed services using Commander.
 
 ## Structure
 
-- [portfolio.ts](portfolio.ts) Wire Commander to local manifests, GitHub discovery and portfolio publication.
-- [query.ts](query.ts) Query reports saved by a previous scan.
-- [replay.ts](replay.ts) Translate PR replay arguments into a controlled experiment.
-- [rewrite.ts](rewrite.ts) Preview title changes and optionally create a separate local branch.
-- [scan.ts](scan.ts) Validate CLI arguments and pass them to the shared [repository scan](../repository-scan.ts).
+[Scan](scan.ts) · [portfolio and GitHub](portfolio.ts) · [query](query.ts) · [change impact](impact.ts) · [rewrite](rewrite.ts) · [replay](replay.ts). Register handlers in [index.ts](../index.ts).
 
 ## Expectations
 
-Register options without performing network or repository work. Validate input before calling the application service. Use `parseAsync` in tests and surface errors through the root command.
+Parse options with Commander. Resolve settings through [paths](../options.ts). Delegate execution to the service and leave JSON output free of progress messages.
+
+Keep impact functions and their tests within 35 lines, excluding comments. Use `CoverageStatus` from `@commit-fit/analysis` for coverage decisions. Use the [presenter](../presentation.ts) for counts, rates, transitions and rows. Keep graph syntax in [impact-view.ts](../impact-view.ts). Write results through [output](../output.ts) and send diagnostics to [ILogger](../logger.ts) on stderr.
 
 ## Example
 
-Run `node apps/cli/dist/index.js query --alerts --json` from the workspace root after a scan. Query reads the saved report.
+For a new count flag, test a valid count and a rejected zero using `parseAsync`. Check the resulting service arguments.
+
+**Check from root** · `pnpm exec vitest run apps/cli/src/commands`

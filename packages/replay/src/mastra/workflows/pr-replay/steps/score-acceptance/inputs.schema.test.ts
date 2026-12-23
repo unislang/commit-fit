@@ -1,12 +1,23 @@
 /** @file Test score-acceptance input validation. */
 
-import { expect, test } from 'vitest'
+import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { scoreAcceptanceInputsSchema } from './inputs.schema.js'
-test('score-acceptance accepts only its declared inputs', () => {
-  const input = { changed: false, completed: true, passed: true }
-  expect(scoreAcceptanceInputsSchema.parse(input)).toEqual(input)
-  expect(
-    scoreAcceptanceInputsSchema.safeParse({ ...input, reference: 'private' })
-      .success,
-  ).toBe(false)
+
+describe('inputs.schema.ts', () => {
+  beforeEach(vi.clearAllMocks)
+
+  afterEach(vi.restoreAllMocks)
+
+  describe('scoreAcceptanceInputsSchema.parse', () => {
+    it('should accept only its declared inputs', () => {
+      const input = { changed: false, completed: true, passed: true }
+      expect(scoreAcceptanceInputsSchema.parse(input)).toEqual(input)
+      expect(
+        scoreAcceptanceInputsSchema.safeParse({
+          ...input,
+          reference: 'private',
+        }).success,
+      ).toBe(false)
+    })
+  })
 })

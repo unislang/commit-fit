@@ -6,12 +6,14 @@ Keep routes and the current history selection consistent across dashboard featur
 
 ## Structure
 
-`routing.ts` owns URL fragments, headings and persona controls. `selection.ts` owns cancellable searches, dimensions and drill-down.
+[routing.ts](routing.ts) maps URL fragments to pages and personas. [selection.ts](selection.ts) coordinates searches, filters and drill-down. [main](../main.ts) wires both.
 
 ## Expectations
 
-Capture control values before filtering. Invalidate pending analytics on input and only publish a complete selection.
+Capture inputs before asynchronous filtering. Invalidate stale queries on the next change. Preserve the same controls, selected values and focus as the filter layout changes. Keep application state out of lower UI layers.
 
 ## Example
 
-A role change preserves the search. Leaving the change log clears the targeted revision.
+Change roles during a search. Confirm the search survives and a late result cannot replace the current view.
+
+**Check from root** · `pnpm exec vitest run packages/dashboard/src/browser/application`

@@ -1,6 +1,6 @@
 /** @file Validate report views, panels and analysis settings used in the browser. */
 
-import { matchedRounds } from './paired.js'
+import { matchedRounds } from './matched-rounds.js'
 import { z } from 'zod'
 const name = z.string().trim().min(1)
 const count = z.int().nonnegative()
@@ -45,7 +45,33 @@ export const outcomePolicySchema = z
     'History minimum exceeds the comparison window',
   )
 export type OutcomePolicy = z.infer<typeof outcomePolicySchema>
+const contributorPolicy = z.strictObject({
+  minimumChanges: minimum.min(2).default(5),
+  followupDays: minimum.max(3650).default(30),
+  excludeAuthors: z.array(name).default([]),
+})
+export const contributorDefaults = contributorPolicy.parse({})
+const rate = z.number().min(0).lt(100)
+const gradingSchema = z.strictObject({
+  version: z.literal(1).default(1),
+  windowDays: minimum.max(3650).default(90),
+  minimumChanges: minimum.min(2).default(5),
+  minimumShare: z.number().positive().max(1).default(0.5),
+  maximumRates: z
+    .tuple([rate, rate, rate])
+    .refine(
+      ([a, b, c]) => a < b && b < c,
+      'Expected increasing A, B and C percentage limits',
+    )
+    .default([5, 15, 30]),
+  documentationTags: z.array(name).default(['API contract']),
+  criticalStatuses: z.array(name).min(1).default(['confirmed-critical']),
+})
+export const gradingDefaults = gradingSchema.parse({})
+export type GradingPolicy = z.infer<typeof gradingSchema>
 export const reportingSchema = z.strictObject({
+  grading: gradingSchema.optional(),
+  contributors: contributorPolicy.optional(),
   outcomes: outcomePolicySchema.optional(),
   frequentChanges: minimum.default(5),
   functionComplexity: minimum.default(10),

@@ -1,13 +1,22 @@
 /** @file Test discovery configuration. */
 
-import { expect, test } from 'vitest'
+import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { discoverySchema } from './inventory.schema.js'
-test('ecosystems can be independently extended or replaced', () => {
-  const config = discoverySchema.parse({
-    languages: { Custom: ['*.xt'] },
-    managers: [],
+
+describe('inventory.schema.ts', () => {
+  beforeEach(vi.clearAllMocks)
+
+  afterEach(vi.restoreAllMocks)
+
+  describe('discoverySchema.parse', () => {
+    it('should validate ecosystem discovery settings', () => {
+      const config = discoverySchema.parse({
+        languages: { Custom: ['*.xt'] },
+        managers: [],
+      })
+      expect(config.languages).toEqual({ Custom: ['*.xt'] })
+      expect(config.managers).toEqual([])
+      expect(config.manifests.JVM).toContain('pom.xml')
+    })
   })
-  expect(config.languages).toEqual({ Custom: ['*.xt'] })
-  expect(config.managers).toEqual([])
-  expect(config.manifests.JVM).toContain('pom.xml')
 })

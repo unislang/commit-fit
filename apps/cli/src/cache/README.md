@@ -6,15 +6,14 @@ Keep repeatable measurements, model results, Git objects and request deadlines s
 
 ## Structure
 
-- [database.ts](database.ts) owns directory creation, SQLite lifetimes and transactions.
-- [clone.ts](clone.ts) leases an account-scoped bare repository for a verified refresh and scan.
-- [quota.ts](quota.ts) coordinates independent REST and Git deadlines across processes.
-- [results.ts](results.ts) stores pre-aggregation commit records and validated review responses with independent keys.
+[SQLite transactions](database.ts) · [results and keys](results.ts) · [clone leases](clone.ts) · [shared deadlines](quota.ts).
 
 ## Expectations
 
-Use a private local directory outside the report tree. SQLite must support local file locking. Only trusted operators should be able to modify the cache. Never store authentication tokens or raw prompts. Rebuild history-wide findings from the current reachable commits. Refresh the remote before using a managed bare clone. Version the model and analysis keys when their semantics change.
+Keep state outside reports. Exclude tokens and raw prompts. Invalidate analysis and review keys independently. Rebuild history-wide findings only from reachable commits.
 
 ## Example
 
-`{"cache":{"directory":"../private-state","reviews":true}}` enables incremental analysis and review reuse without retaining Git repositories. See the [operations guide](../../../../docs/cache.md) for scope, retention and recovery.
+Change one commit in a cached scan. Compare the resulting report with a fresh scan and check the reuse counters. [Recovery procedures](../../../../docs/cache.md).
+
+**Check from root** · `pnpm exec vitest run apps/cli/src/cache apps/cli/src/scan-history.integration.test.ts`

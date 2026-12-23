@@ -6,13 +6,24 @@ Compare baseline and candidate instruction sets on the same historical task usin
 
 ## Structure
 
-- [Package manifest](package.json) defines dependencies and build targets.
-- [src/](src/README.md) Reconstruct local PR snapshots, execute paired trials, enforce acceptance and summarize comparable outcomes.
+[Fixture](../../examples/replay/README.md) → [orchestration](src/README.md) → [runtime](src/mastra/README.md) → [outcomes](../reporting/src/replay-outcomes.ts).
+
+```mermaid
+flowchart LR
+  T[Same task and base] --> B[Baseline]
+  T --> C[Candidate]
+  B --> A{Both accepted?}
+  C --> A
+  A -->|Yes| P[Compare paired costs]
+  A -->|No| F[Keep failure evidence]
+```
 
 ## Expectations
 
-Use trusted manifest files. Check acceptance before comparing cost and retain unknown usage as unavailable. Explicit Docker authorization is required for configured execution checks.
+Keep the reference hidden. Require explicit permission for Docker checks. Include failed attempts in totals. Missing usage stays unknown.
 
 ## Example
 
-Start with the [experiment template](../../examples/replay/README.md). Use one task and fixed model settings while adjusting the guidance.
+Hold model, task and acceptance fixed when comparing guidance. Check [paired results](../../docs/replay.md#reading-the-evidence) before interpreting savings.
+
+**Check from root** · `pnpm exec vitest run packages/replay`

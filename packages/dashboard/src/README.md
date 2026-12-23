@@ -6,14 +6,14 @@ Serialize validated report data into the built browser template.
 
 ## Structure
 
-- [browser/](browser/README.md) Explore repository history and portfolio evidence using linked filters, ECharts, canvas, Mermaid and accessible HTML.
-- [history.ts](history.ts) Encode and validate ordered history blocks for large offline reports. The header carries a version and commit count. Each block carries its absolute offset and up to 100 commits. Large hunk lists are decoded when opened.
-- [index.ts](index.ts) Embed repository or portfolio data in a self-contained dashboard.
+[history.ts](history.ts) encodes revision blocks. [index.ts](index.ts) embeds a snapshot. The [browser](browser/README.md) restores it.
 
 ## Expectations
 
-Escape untrusted markup before inserting JSON. Keep browser-only dependencies in the browser subtree. Compatibility changes need fixtures for both repository and portfolio reports.
+Preserve block offsets, counts and lazy range decoding. Escape untrusted data. Test both repository and portfolio payloads.
 
 ## Example
 
-`dashboard(report)` returns the full HTML string used by the CLI report store.
+Try a title containing `</script>` and a history spanning multiple blocks. Verify the same IDs and order after decoding.
+
+**Check from root** · `pnpm exec vitest run packages/dashboard/src/history.test.ts packages/dashboard/src/index.test.ts`

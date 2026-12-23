@@ -6,19 +6,21 @@ Find the domain contracts and focused implementations shared by the CLI, replay 
 
 ## Structure
 
-- [ai/](ai/README.md) Connect the patch reviewer and replay harness to AI SDK chat models.
-- [analysis/](analysis/README.md) Turn Git records and optional review evidence into classified changes, historical inventory, contributor signals and health checks.
-- [composition/](composition/README.md) Describe validated sequences of native steps and earlier workflows.
-- [dashboard/](dashboard/README.md) Build a self-contained repository or portfolio report that can open from a local file.
-- [domain/](domain/README.md) Define the data exchanged by analysis, replay, CLI reports and browser views.
-- [git/](git/README.md) Expose local Git history reads and controlled title-only rewriting to application code.
-- [replay/](replay/README.md) Compare baseline and candidate instruction sets on the same historical task using controlled agent trials.
-- [reporting/](reporting/README.md) Produce shared insight rows, grouped signals and time series for HTML and machine-readable reports.
+| Change                        | Start here                                                          |
+| ----------------------------- | ------------------------------------------------------------------- |
+| Data contracts                | [domain](domain/README.md)                                          |
+| Read commits and measure them | [git](git/README.md) → [analysis](analysis/README.md)               |
+| Turn results into views       | [reporting](reporting/README.md) → [dashboard](dashboard/README.md) |
+| Format translated messages    | [i18n](i18n/README.md)                                              |
+| Review a patch                | [ai](ai/README.md)                                                  |
+| Run an experiment             | [composition](composition/README.md) · [replay](replay/README.md)   |
 
 ## Expectations
 
-Use package entry points for cross-domain imports. Keep Git, remote transport, model and browser effects outside the domain contracts. Change the contract and its consumers together.
+Use public `@commit-fit/*` exports. Keep each package within the [dependency graph](../scripts/architecture.test.ts). Link new package guides here.
 
 ## Example
 
-To add a health measurement, define its observation in `analysis`, validate the policy in `domain`, and test the displayed evidence in `dashboard`.
+For a health check, define the validated observation in domain, measure in analysis and verify the displayed evidence in dashboard.
+
+**Check from root** · `pnpm exec vitest run scripts/architecture.test.ts`

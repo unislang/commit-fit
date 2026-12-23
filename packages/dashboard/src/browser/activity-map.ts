@@ -3,26 +3,32 @@
 import { locatedPaths } from '@commit-fit/reporting'
 import { keys, type Report, type Commit } from '@commit-fit/domain'
 
-export const groups = [
-  'Folder',
-  'Feature',
-  'Project',
-  'Language',
-  'Author',
-  'File',
-  'Tag',
-  'Type',
-  'Finding',
-  'Evidence',
-  'Replay task',
-]
-export const measures = [
-  'Commits',
-  'Flagged commits',
-  'Corrective commits',
-  'Lines changed',
-]
-export type Selection = { label: string; rows: Commit[] }
+export enum Group {
+  Folder = 'Folder',
+  Feature = 'Feature',
+  Project = 'Project',
+  Language = 'Language',
+  Author = 'Author',
+  File = 'File',
+  Tag = 'Tag',
+  Type = 'Type',
+  Finding = 'Finding',
+  Evidence = 'Evidence',
+  Task = 'Replay task',
+}
+export enum Measure {
+  Commits = 'Commits',
+  Flagged = 'Flagged commits',
+  Corrective = 'Corrective commits',
+  Lines = 'Lines changed',
+}
+export const groups = Object.values(Group)
+export const measures = Object.values(Measure)
+export type Selection = {
+  label: string
+  rows: Commit[]
+  context?: string | undefined
+}
 /**
  * Index evidence and replay tasks alongside standard commit dimensions.
  * @param report - Repository report containing linked records.
@@ -45,10 +51,10 @@ export function associations(report: Report) {
    * @throws If the dimension is unsupported.
    */
   const groupsFor = (c: Commit, group: string) => {
-    if (group === 'Finding') return c.findings.map((f) => f.rule)
-    if (group === 'Evidence') return events.get(c.id) ?? []
-    if (group === 'Replay task') return tasks.get(c.id) ?? []
-    if (group === 'Author') return [c.name + ' · ' + c.author]
+    if (Object.is(group, Group.Finding)) return c.findings.map((f) => f.rule)
+    if (Object.is(group, Group.Evidence)) return events.get(c.id) ?? []
+    if (Object.is(group, Group.Task)) return tasks.get(c.id) ?? []
+    if (Object.is(group, Group.Author)) return [c.name + ' · ' + c.author]
     return keys(c, group)
   }
   return groupsFor
@@ -68,10 +74,10 @@ export function totals(rows: Commit[]) {
 }
 type ChangedFile = Commit['files'][number]
 const fileGroups = new Map<string, (file: ChangedFile) => string | undefined>([
-  ['Folder', (file) => file.folder],
-  ['File', (file) => file.path],
-  ['Project', (file) => file.project ?? '.'],
-  ['Language', (file) => file.language],
+  [Group.Folder, (file) => file.folder],
+  [Group.File, (file) => file.path],
+  [Group.Project, (file) => file.project ?? '.'],
+  [Group.Language, (file) => file.language],
 ])
 
 /**
@@ -119,6 +125,17 @@ function selections(
 }
 
 /**
+ * Sum the selected unit across a group.
+ * @param items - Group members.
+ * @param measure - Selected measurement.
+ * @returns Line count or commit count.
+ */
+function volume(items: Commit[], measure: string) {
+  return Object.is(measure, Measure.Lines)
+    ? items.reduce((total, c) => total + c.added + c.deleted, 0)
+    : items.length
+}
+/**
  * Filter by measure and rank deduplicated groups for the heatmap.
  * @param rows - Visible commits.
  * @param group - Grouping dimension.
@@ -139,14 +156,11 @@ export function activityMap(
    * @param items - Already filtered commits.
    * @returns Line volume or commit count.
    */
-  const value = (items: Commit[]) =>
-    measure === 'Lines changed'
-      ? items.reduce((sum, c) => sum + c.added + c.deleted, 0)
-      : items.length
+  const value = (items: Commit[]) => volume(items, measure)
   for (const c of rows) {
-    if (measure === 'Flagged commits' && !c.findings.length) continue
+    if (Object.is(measure, Measure.Flagged) && !c.findings.length) continue
     if (
-      measure === 'Corrective commits' &&
+      Object.is(measure, Measure.Corrective) &&
       !['fix', 'defect', 'regression', 'revert'].includes(c.type)
     )
       continue
@@ -154,7 +168,7 @@ export function activityMap(
       c,
       group,
       groupsFor,
-      measure === 'Flagged commits',
+      Object.is(measure, Measure.Flagged),
     )) {
       months.add(c.date.slice(0, 7))
       const list = labels.get(label) ?? []

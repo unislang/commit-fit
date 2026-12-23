@@ -5,6 +5,8 @@ import { retry } from '@octokit/plugin-retry'
 import { throttling } from '@octokit/plugin-throttling'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { Settings, CacheSettings } from '@commit-fit/domain'
+import { logger, LogLevel } from './logger.js'
+import { count } from './presentation.js'
 import { quota } from './cache/quota.js'
 import { z } from 'zod'
 
@@ -45,7 +47,7 @@ function retryDelay(error: unknown, attempt: number) {
     status !== 429 &&
     !(status === 403 && (reset || after || /rate limit/i.test(message)))
   )
-    throw Error('GitHub request failed (HTTP ' + String(status) + ')')
+    throw Error(`GitHub request failed (HTTP ${String(status)})`)
 
   return Math.max(reset, after) || 60 * 2 ** attempt
 }
@@ -69,8 +71,8 @@ export function githubRest(
     hostname === 'github.com'
       ? 'https://api.github.com'
       : hostname.endsWith('.ghe.com')
-        ? 'https://api.' + hostname
-        : 'https://' + hostname + '/api/v3'
+        ? `https://api.${hostname}`
+        : `https://${hostname}/api/v3`
   // Keep the transport queue, but own the rate-limit retry loop so that
   // every attempt receives a fresh timeout and both reset headers apply.
   const client = new Client({
@@ -102,17 +104,19 @@ export function githubRest(
   async function pause(seconds: number, exhausted = false) {
     if (exhausted || seconds > maxRetryAfterSeconds) {
       blocked = true
-      console.warn(
+      logger.log(
+        LogLevel.Warn,
         'GitHub REST rate limit reached. Suspending REST reads for this command.',
+        { component: 'github-rest' },
       )
       throw Error(
         'GitHub API rate limit reached. Retry this run after the limit resets.',
       )
     }
-    console.warn(
-      'GitHub REST rate limit reached. Waiting ' +
-        String(seconds) +
-        ' seconds.',
+    logger.log(
+      LogLevel.Warn,
+      `GitHub REST rate limit reached. Waiting ${count(seconds, 'second')}.`,
+      { component: 'github-rest', waitSeconds: seconds },
     )
     await wait(seconds * 1000)
   }
@@ -139,7 +143,7 @@ export function githubRest(
       )
       let response
       try {
-        response = await client.request('GET /' + path, {
+        response = await client.request(`GET /${path}`, {
           ...query,
           request: {
             signal: AbortSignal.timeout(timeoutMs),

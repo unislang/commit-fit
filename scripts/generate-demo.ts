@@ -261,6 +261,20 @@ const report: Report = {
   projects,
   revisions: [{ name: 'v1.0', commit: required(commits[40]).id }],
   evidence: [
+    ...commits
+      .slice(1)
+      .filter((c) => c.files.some((f) => f.role === 'source' && f.added > 0))
+      .map((c, index) => ({
+        commit: c.id,
+        source: 'Demo CI',
+        kind: 'quality' as const,
+        label: 'Mutation analysis',
+        date: c.date,
+        status: 'verified',
+        measurements: {
+          mutationScore: { before: 82, after: 82 + (index % 7 === 0 ? -1 : 1) },
+        },
+      })),
     {
       commit: target.id,
       source: 'Demo CI',
@@ -335,4 +349,12 @@ const report: Report = {
   ...compile(commits),
 }
 report.health = await evaluateHealth(report)
-writeFileSync('examples/demo.html', dashboard(report))
+/**
+ * Keep the checked-in demo portable without altering whitespace inside bundled template literals.
+ * @param html - Standalone browser report with inline JavaScript.
+ * @returns Report with LF line endings and all meaningful spaces and tabs intact.
+ */
+export function normalizeLineEndings(html: string) {
+  return html.replaceAll('\r\n', '\n')
+}
+writeFileSync('examples/demo.html', normalizeLineEndings(dashboard(report)))

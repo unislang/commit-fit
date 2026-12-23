@@ -77,6 +77,35 @@ export interface Diagnostic {
 }
 
 /**
+ * Translate explicit verification findings into follow-up actions.
+ * @param c - One non-merge change.
+ * @returns Rule-backed review signals.
+ */
+function ruleChecks(c: Commit) {
+  const results: Diagnostic[] = []
+  const rules = new Set(c.findings.map((f) => f.rule))
+  if (rules.has('Test gap'))
+    results.push(
+      item(
+        'Verification debt',
+        [c.id],
+        c.title + ' · production change with no corresponding test path',
+        'Review signal',
+      ),
+    )
+  if (rules.has('Disabled checks'))
+    results.push(
+      item(
+        'Test dilution',
+        [c.id],
+        c.title + ' · disabled check detected',
+        'Review signal',
+      ),
+    )
+
+  return results
+}
+/**
  * Keep behavior gaps and complexity changes tied to direct source evidence.
  * @param commits - Selected non-merge revisions.
  * @param policy - Analysis thresholds and generated path exclusions.
@@ -87,25 +116,7 @@ function sourceChecks(commits: Commit[], policy: Reporting) {
   const excluded = new Set(policy.outcomes?.artifactPaths)
   for (const c of commits) {
     if (c.parents.length !== 1) continue
-    const rules = new Set(c.findings.map((f) => f.rule))
-    if (rules.has('Test gap'))
-      results.push(
-        item(
-          'Verification debt',
-          [c.id],
-          c.title + ' · production change with no corresponding test path',
-          'Review signal',
-        ),
-      )
-    if (rules.has('Disabled checks'))
-      results.push(
-        item(
-          'Test dilution',
-          [c.id],
-          c.title + ' · disabled check detected',
-          'Review signal',
-        ),
-      )
+    results.push(...ruleChecks(c))
     const shifted = c.files.filter(
       (file) =>
         !excluded.has(file.path) &&
@@ -123,13 +134,12 @@ function sourceChecks(commits: Commit[], policy: Reporting) {
         item(
           'Complexity displacement',
           [c.id],
-          shifted
-            .map((f) => f.path)
+          `${shifted
             .slice(0, 3)
-            .join(', ') +
-            ' · ' +
-            String(shifted.length) +
-            ' files with a simpler function and no net complexity reduction',
+            .map((f) => f.path)
+            .join(
+              ', ',
+            )} · ${String(shifted.length)} files with a simpler function and no net complexity reduction`,
           'Review signal',
         ),
       )
@@ -160,43 +170,45 @@ function testChecks(
   prefix: string,
   ids: string[],
 ) {
-  const results: Diagnostic[] = []
-  const weaker =
-    m.mutationScore && m.mutationScore.after < m.mutationScore.before
-      ? m.mutationScore
-      : null
-  const coverage = m.coverage
-  if (coverage && coverage.after > coverage.before) {
-    const assertions = m.assertions
-    if (weaker)
-      results.push(
-        item(
-          'Test dilution',
-          ids,
-          prefix +
-            transition('coverage %', coverage) +
-            ' · ' +
-            transition('mutation %', weaker),
-          'Measured',
-        ),
-      )
-    else if (assertions && assertions.after < assertions.before)
-      results.push(
-        item(
-          'Test dilution',
-          ids,
-          prefix +
-            transition('coverage %', coverage) +
-            ' · ' +
-            transition('assertions', assertions),
-          'Review signal',
-        ),
-      )
-  }
-
-  return results
+  const { coverage, mutationScore, assertions } = m
+  if (!coverage || coverage.after <= coverage.before) return []
+  const lead = `${prefix}${transition('coverage %', coverage)} · `
+  if (mutationScore && mutationScore.after < mutationScore.before)
+    return [
+      item(
+        'Test dilution',
+        ids,
+        `${lead}${transition('mutation %', mutationScore)}`,
+        'Measured',
+      ),
+    ]
+  if (assertions && assertions.after < assertions.before)
+    return [
+      item(
+        'Test dilution',
+        ids,
+        `${lead}${transition('assertions', assertions)}`,
+        'Review signal',
+      ),
+    ]
+  return []
 }
-
+const counters = [
+  [
+    'singleUseAbstractions',
+    'single-use abstractions',
+    'Abstraction growth',
+    'Review signal',
+  ],
+  ['dependencyCycles', 'cycles', 'Architectural erosion', 'Measured'],
+  [
+    'boundaryViolations',
+    'boundary violations',
+    'Architectural erosion',
+    'Measured',
+  ],
+  ['verifiedBehaviors', 'verified behaviors', 'Verification debt', 'Measured'],
+] as const
 /**
  * Inspect architectural counters and verification coverage from a single provider.
  * @param m - Comparable before and after counters.
@@ -210,44 +222,28 @@ function structureChecks(
   ids: string[],
 ) {
   const results: Diagnostic[] = []
-  const layers = m.singleUseAbstractions
-  if (layers && layers.after > layers.before)
-    results.push(
-      item(
-        'Abstraction growth',
-        ids,
-        prefix + transition('single-use abstractions', layers),
-        'Review signal',
-      ),
-    )
-  for (const key of ['dependencyCycles', 'boundaryViolations'] as const) {
+  for (const [key, label, family, confidence] of counters) {
     const value = m[key]
-    if (value && value.after > value.before)
+    if (!value) continue
+    const declined =
+      key === 'verifiedBehaviors'
+        ? value.after < value.before
+        : value.after > value.before
+    if (declined)
       results.push(
-        item(
-          'Architectural erosion',
-          ids,
-          prefix +
-            transition(
-              key === 'dependencyCycles' ? 'cycles' : 'boundary violations',
-              value,
-            ),
-          'Measured',
-        ),
+        item(family, ids, `${prefix}${transition(label, value)}`, confidence),
       )
   }
-  const verified = m.verifiedBehaviors
-  if (verified && verified.after < verified.before)
-    results.push(
-      item(
-        'Verification debt',
-        ids,
-        prefix + transition('verified behaviors', verified),
-        'Measured',
-      ),
-    )
   return results
 }
+export const acceptedQualityStatuses = [
+  'verified',
+  'completed',
+  'passed',
+  'ok',
+  'success',
+  'succeeded',
+] as const
 /**
  * Interpret independent CI and review measurements only when both readings exist.
  * @param events - Linked measurements from the selected scope.
@@ -256,14 +252,7 @@ function structureChecks(
  */
 function externalChecks(
   events: Evidence[],
-  statuses: readonly string[] = [
-    'verified',
-    'completed',
-    'passed',
-    'ok',
-    'success',
-    'succeeded',
-  ],
+  statuses: readonly string[] = acceptedQualityStatuses,
 ) {
   const accepted = new Set(statuses.map((s) => s.toLowerCase()))
   const results: Diagnostic[] = []
@@ -406,9 +395,7 @@ function agentChecks(runs: TrialResult[], minimumWrites: number) {
         item(
           'Repeated failed attempts',
           ids,
-          label +
-            String(failed) +
-            ' failed runs share a failure or a rejected check within one variant',
+          `${label}${String(failed)} failed runs share a failure or a rejected check within one variant`,
           'Review signal',
         ),
       )

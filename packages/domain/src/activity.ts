@@ -2,7 +2,7 @@
 
 import { z } from 'zod'
 import { defaults } from './settings.js'
-import type { Commit } from './report.js'
+type RevisionTime = Readonly<{ date: string; committedAt?: string | undefined }>
 
 const count = z.int().nonnegative()
 export const activitySchema = z.strictObject({
@@ -25,7 +25,7 @@ export const activitySchema = z.strictObject({
  * @returns Recency, window counts and excluded timestamp totals.
  */
 export function summarizeActivity(
-  commits: readonly Pick<Commit, 'date' | 'committedAt'>[],
+  commits: readonly RevisionTime[],
   generated: string,
   windowDays = defaults.analysis.activityDays,
   limited = false,
