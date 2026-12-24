@@ -5,6 +5,260 @@ import { changeFiles } from './change-files.js'
 import { pageNumber, pages } from './pagination.js'
 import { commitWindow } from './shared/commit-window.js'
 import { el } from './element.js'
+import { text } from './locale.js'
+import {
+  contextLines,
+  detailLines,
+  summaryStats,
+  transition,
+  windowStatus,
+  type Line,
+} from './change-log-text.js'
+
+type Signed = (delta: number) => string
+type Navigation = ReturnType<typeof navigation>
+type Bounds = ReturnType<typeof commitWindow>
+
+/** State shared by every render of one change log. */
+type Log = {
+  log: HTMLElement
+  more: HTMLButtonElement
+  nav: Navigation
+  pageSize: number
+  linked: ReadonlyMap<string, readonly Evidence[]>
+  signed: Signed
+}
+
+/**
+ * Insert the commit window controls before the log.
+ * @param log - Container for collapsible summaries.
+ * @param compact - Whether narrow screens need short button labels.
+ * @returns The control group, its status line, page field and buttons.
+ */
+function navigation(log: HTMLElement, compact: boolean) {
+  const box = document.createElement('div')
+  box.className = 'inline pager window-controls'
+  box.setAttribute('role', 'group')
+  box.setAttribute('aria-label', text('logNavigation'))
+  log.before(box)
+  const status = el(box, 'small')
+  status.setAttribute('role', 'status')
+  const direct = el(box, 'div')
+  const newest = el(box, 'button', text('logNewest'))
+  const newer = el(
+    box,
+    'button',
+    text(compact ? 'logNewer' : 'logNewerCommits'),
+  )
+  const older = el(
+    box,
+    'button',
+    text(compact ? 'logOlder' : 'logOlderCommits'),
+  )
+  const oldest = el(box, 'button', text('logOldest'))
+  return { box, status, direct, newest, newer, older, oldest }
+}
+
+/**
+ * Group external evidence by the commit it cites.
+ * @param evidence - Validated events from the complete report.
+ * @returns Evidence for each commit ID, in report order.
+ */
+function byCommit(evidence: readonly Evidence[]) {
+  const linked = new Map<string, Evidence[]>()
+  for (const item of evidence) {
+    const items = linked.get(item.commit) ?? []
+    items.push(item)
+    linked.set(item.commit, items)
+  }
+  return linked
+}
+
+/**
+ * Append each line as a text element with its style class.
+ * @param parent - Element that receives the lines.
+ * @param tag - Element to create for each line.
+ * @param lines - Text and optional class for each line.
+ */
+function appendLines(parent: HTMLElement, tag: 'span' | 'p', lines: Line[]) {
+  for (const line of lines) el(parent, tag, line.text, line.cls)
+}
+
+/**
+ * Fill an opened commit row with its details, evidence and changed files.
+ * @param d - Commit details element.
+ * @param c - Commit to describe.
+ * @param state - Shared log state.
+ */
+function fillDetails(d: HTMLElement, c: Commit, state: Log) {
+  appendLines(d, 'p', detailLines(c, state.signed))
+  for (const line of contextLines(c)) el(d, 'small', line, 'contextLine')
+  pages(d, c.trailers ?? [], text('logUnitTrailers'), (row, line) => {
+    el(row, 'small', line, 'contextLine')
+  })
+  const linked = state.linked.get(c.id) ?? []
+  pages(d, linked, text('logUnitLinked'), (row, item) => {
+    const fields = [item.kind, item.label, item.source, item.status, item.date]
+    el(row, 'p', fields.join(' · '))
+  })
+  if (!c.diffUnavailable)
+    changeFiles(d, c, (value) => transition(value, state.signed))
+}
+
+/**
+ * Append a summary and defer expensive file views until the row is opened.
+ * @param state - Shared log state.
+ * @param c - Commit to display.
+ * @param expand - Whether a direct link targets this single commit.
+ * @returns Focus target for keyboard navigation after paging.
+ */
+function append(state: Log, c: Commit, expand: boolean) {
+  const d = el(state.log, 'details')
+  const s = el(d, 'summary')
+  const info = el(s, 'b', c.title)
+  const meta = el(info, 'span', undefined, 'meta')
+  el(meta, 'small', c.date.slice(0, 10))
+  el(meta, 'span', c.name)
+  el(meta, 'span', c.id.slice(0, 9), 'mono')
+  const tags = el(info, 'span', undefined, 'tags')
+  for (const label of keys(c, 'Tag')) el(tags, 'span', label, 'tag')
+  appendLines(
+    el(s, 'span', undefined, 'meta'),
+    'span',
+    summaryStats(c, state.signed),
+  )
+  d.ontoggle = () => {
+    if (d.open && d.children.length === 1) fillDetails(d, c, state)
+  }
+  if (expand) d.open = true
+  return s
+}
+
+/**
+ * Release stale detail trees while preserving an adjacent page.
+ * @param log - Container for collapsible summaries.
+ * @param mode - Relationship between previous and target page.
+ * @param pageSize - Commits per page.
+ */
+function evict(log: HTMLElement, mode: Bounds['mode'], pageSize: number) {
+  if (mode === 'replace') log.replaceChildren()
+  else
+    while (log.childElementCount > pageSize) {
+      const stale =
+        mode === 'prepend' ? log.lastElementChild : log.firstElementChild
+      stale?.remove()
+    }
+}
+
+/**
+ * Mount the commits of a new window, newest first, beside the retained page.
+ * @param state - Shared log state.
+ * @param rows - Filtered commits in parent-first order.
+ * @param window - Target window and its offset from the newest commit.
+ * @param expand - Whether a direct link targets a single commit.
+ * @returns The first newly mounted summary, for focus.
+ */
+function mount(
+  state: Log,
+  rows: readonly Commit[],
+  window: Bounds & { offset: number },
+  expand: boolean,
+) {
+  const { log } = state
+  const { mode, limit, offset } = window
+  evict(log, mode, state.pageSize)
+  const first = log.firstChild
+  let target: HTMLElement | undefined
+  const shown = rows.slice(rows.length - limit, rows.length - offset).reverse()
+  for (const c of shown) {
+    const summary = append(state, c, expand)
+    if (mode === 'prepend' && summary.parentElement)
+      log.insertBefore(summary.parentElement, first)
+    target ??= summary
+  }
+  return target
+}
+
+/**
+ * Create the windowed pager for one selection. The adjacent page stays mounted
+ * for comparison and everything outside the window is evicted.
+ * @param state - Shared log state.
+ * @param rows - Filtered commits in parent-first order.
+ * @param focused - Whether the user drilled into a specific selection.
+ * @returns Function that shows the page at an offset from the newest commit.
+ */
+function pager(state: Log, rows: readonly Commit[], focused: boolean) {
+  const { more, nav, pageSize } = state
+  let bounds = { start: 0, end: 0 }
+  nav.direct.replaceChildren()
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize))
+  const setPage = pageNumber(
+    nav.direct,
+    text('logUnitHistory'),
+    pageCount,
+    (page) => {
+      show((page - 1) * pageSize)
+    },
+  )
+  /**
+   * Show the window that starts at an offset from the newest commit.
+   * @param offset - Index counted from the newest commit.
+   * @param moveFocus - Focus the first newly revealed summary on navigation.
+   */
+  function show(offset: number, moveFocus = true) {
+    const next = commitWindow(bounds, offset, rows.length, pageSize)
+    bounds = next
+    const { start, end } = next
+    const expand = focused && rows.length === 1
+    const target = mount(state, rows, { ...next, offset }, expand)
+    nav.newest.disabled = nav.newer.disabled = start === 0
+    nav.oldest.disabled = nav.older.disabled = more.hidden = end === rows.length
+    nav.status.textContent = windowStatus(start, end, rows.length)
+    setPage(1 + offset / pageSize)
+    if (moveFocus) target?.focus()
+  }
+  return {
+    show,
+    /**
+     * Read the window that is currently shown.
+     * @returns Start and end indexes from the newest commit.
+     */
+    bounds: () => bounds,
+  }
+}
+
+/**
+ * Start a new selection in newest-first order without changing the report.
+ * @param state - Shared log state.
+ * @param rows - Filtered commits in parent-first order.
+ * @param focused - Whether the user drilled into a specific selection.
+ */
+function render(state: Log, rows: readonly Commit[], focused: boolean) {
+  const { log, more, nav, pageSize } = state
+  log.replaceChildren()
+  nav.box.hidden = rows.length <= pageSize
+  nav.newest.hidden = nav.oldest.hidden = rows.length <= 2 * pageSize
+  if (!rows.length) {
+    more.hidden = true
+    more.onclick = null
+    el(log, 'p', text('logEmpty'))
+    return
+  }
+  const { show, bounds } = pager(state, rows, focused)
+  nav.newest.onclick = () => {
+    show(0)
+  }
+  nav.newer.onclick = () => {
+    show(bounds().start - pageSize)
+  }
+  more.onclick = nav.older.onclick = () => {
+    show(bounds().end)
+  }
+  nav.oldest.onclick = () => {
+    show(Math.floor((rows.length - 1) / pageSize) * pageSize)
+  }
+  show(0, false)
+}
 
 /**
  * Bind an independent change log to its controls and pre-index external evidence by commit.
@@ -18,252 +272,31 @@ export function changeLog(
   log: HTMLElement,
   more: HTMLButtonElement,
   evidence: readonly Evidence[],
-  signed: (value: number) => string,
+  signed: Signed,
 ) {
   // Freeze the window size for this log so rotation preserves open commit details.
   const compact =
     typeof globalThis.matchMedia === 'function' &&
     globalThis.matchMedia('(max-width: 720px)').matches
-  const pageSize = compact ? 10 : 50
-  const controls = document.createElement('div')
-  controls.className = 'inline pager window-controls'
-  controls.setAttribute('role', 'group')
-  controls.setAttribute('aria-label', 'Commit navigation')
-  log.before(controls)
-  const status = el(controls, 'small')
-  status.setAttribute('role', 'status')
-  const direct = el(controls, 'div')
-  const newest = el(controls, 'button', 'Newest')
-  const newer = el(controls, 'button', compact ? 'Newer' : 'Newer commits')
-  const older = el(controls, 'button', compact ? 'Older' : 'Older commits')
-  const oldest = el(controls, 'button', 'Oldest')
-  const linked = new Map<string, Evidence[]>()
-  for (const item of evidence) {
-    const items = linked.get(item.commit) ?? []
-    items.push(item)
-    linked.set(item.commit, items)
+  const state: Log = {
+    log,
+    more,
+    nav: navigation(log, compact),
+    pageSize: compact ? 10 : 50,
+    linked: byCommit(evidence),
+    signed,
   }
-  /**
-   * Localize counts for summary and detail rows.
-   * @param n - Count of changes, files or lines.
-   * @returns Localized label.
-   */
-  const fmt = (n: number) => n.toLocaleString()
-  /**
-   * Format a complexity transition and its delta.
-   * @param value - Before, after and change values.
-   * @returns Human-readable transition.
-   */
-  const change = (value: { before: number; after: number; delta: number }) =>
-    fmt(value.before) +
-    ' → ' +
-    fmt(value.after) +
-    ' (' +
-    signed(value.delta) +
-    ')'
-
-  /**
-   * Summarize project metadata without expanding every dependency or tool.
-   * @param d - Active commit detail.
-   * @param c - Revision with inferred project data.
-   */
-  function projectContext(d: HTMLElement, c: Commit) {
-    for (const field of ['Project', 'Language', 'Manager', 'Tool', 'Library']) {
-      const values = keys(c, field)
-      if (values.length)
-        el(
-          d,
-          'small',
-          field +
-            ' · ' +
-            values.slice(0, 12).join(', ') +
-            (values.length > 12
-              ? ' and ' + fmt(values.length - 12) + ' more'
-              : ''),
-          'contextLine',
-        )
-    }
-  }
-  /**
-   * Append a summary and defer expensive file views until the row is opened.
-   * @param c - Commit to display.
-   * @param expand - Whether a direct link targets this single commit.
-   * @returns Focus target for keyboard navigation after paging.
-   */
-  function append(c: Commit, expand: boolean) {
-    const d = el(log, 'details'),
-      s = el(d, 'summary')
-    const info = el(s, 'b', c.title)
-    const meta = el(info, 'span', undefined, 'meta')
-    el(meta, 'small', c.date.slice(0, 10))
-    el(meta, 'span', c.name)
-    el(meta, 'span', c.id.slice(0, 9), 'mono')
-    const tags = el(info, 'span', undefined, 'tags')
-    for (const label of keys(c, 'Tag')) el(tags, 'span', label, 'tag')
-    const stats = el(s, 'span', undefined, 'meta')
-    if (c.diffUnavailable)
-      el(stats, 'span', 'Diff unavailable · shallow history', 'warn')
-    else
-      el(
-        stats,
-        'span',
-        fmt(c.files.length) +
-          (c.files.length === 1 ? ' file · ' : ' files · ') +
-          fmt(c.added + c.deleted) +
-          ' lines  (+' +
-          fmt(c.added) +
-          ' / −' +
-          fmt(c.deleted) +
-          ')',
-        'mono',
-      )
-    if (c.complexity)
-      el(
-        stats,
-        'span',
-        c.baseline
-          ? 'Baseline CC ' + fmt(c.complexity.after)
-          : 'ΔCC ' + signed(c.complexity.delta),
-        'mono',
-      )
-    if (c.findings.length)
-      el(
-        stats,
-        'span',
-        fmt(c.findings.length) +
-          (c.findings.length === 1 ? ' alert' : ' alerts'),
-        'warn',
-      )
-    d.ontoggle = () => {
-      if (!d.open || d.children.length > 1) return
-      if (c.complexity)
-        el(
-          d,
-          'p',
-          'Cyclomatic complexity ' +
-            (c.baseline
-              ? 'baseline ' + fmt(c.complexity.after)
-              : change(c.complexity)) +
-            ' · ' +
-            fmt(c.complexity.measured) +
-            ' of ' +
-            fmt(c.files.length) +
-            ' files measured',
-        )
-      el(d, 'p', c.id + ' · ' + c.subject)
-      el(d, 'p', c.feature + ' · ' + c.reviewed + ' · ' + c.summary)
-      if (c.reviewed === 'partial')
-        el(
-          d,
-          'p',
-          'Partial model review. Only the beginning of the patch fit the model budget. File totals and rule checks cover the full change.',
-          'warn',
-        )
-      projectContext(d, c)
-      pages(d, c.trailers ?? [], 'trailers', (row, line) => {
-        el(row, 'small', line, 'contextLine')
-      })
-      pages(d, linked.get(c.id) ?? [], 'linked records', (row, item) => {
-        el(
-          row,
-          'p',
-          [item.kind, item.label, item.source, item.status, item.date].join(
-            ' · ',
-          ),
-        )
-      })
-      if (!c.diffUnavailable) changeFiles(d, c, change)
-    }
-
-    if (expand) d.open = true
-    return s
-  }
-  /**
-   * Start a new selection in newest-first order without changing the report.
-   * @param rows - Filtered commits in parent-first order.
-   * @param focused - Whether the user drilled into a specific selection.
-   */
-  function render(rows: readonly Commit[], focused: boolean) {
-    log.replaceChildren()
-    controls.hidden = rows.length <= pageSize
-    newest.hidden = oldest.hidden = rows.length <= 2 * pageSize
-    if (!rows.length) {
-      more.hidden = true
-      more.onclick = null
-      el(log, 'p', 'No changes match these filters.')
-      return
-    }
-    let bounds = { start: 0, end: 0 }
-    direct.replaceChildren()
-    const setPage = pageNumber(
-      direct,
-      'commit history',
-      Math.max(1, Math.ceil(rows.length / pageSize)),
-      (page) => {
-        show((page - 1) * pageSize)
-      },
-    )
-    /**
-     * Release stale detail trees while preserving an adjacent page.
-     * @param mode - Relationship between previous and target page.
-     */
-    function evict(mode: ReturnType<typeof commitWindow>['mode']) {
-      if (mode === 'replace') log.replaceChildren()
-      else
-        while (log.childElementCount > pageSize) {
-          const stale =
-            mode === 'prepend' ? log.lastElementChild : log.firstElementChild
-          stale?.remove()
-        }
-    }
-    /**
-     * Keep the adjacent page mounted for comparison. Evict everything outside
-     * the new window, including any nested diagrams and open file browsers.
-     * @param offset - Index counted from the newest commit.
-     * @param moveFocus - Focus the first newly revealed summary on navigation.
-     */
-    function show(offset: number, moveFocus = true) {
-      const next = commitWindow(bounds, offset, rows.length, pageSize)
-      bounds = next
-      const { start, end, mode, limit } = next
-      evict(mode)
-      const first = log.firstChild
-      let target: HTMLElement | undefined
-      for (const c of rows
-        .slice(rows.length - limit, rows.length - offset)
-        .reverse()) {
-        const summary = append(c, focused && rows.length === 1)
-        if (mode === 'prepend' && summary.parentElement)
-          log.insertBefore(summary.parentElement, first)
-        target ??= summary
-      }
-      newest.disabled = newer.disabled = start === 0
-      oldest.disabled = older.disabled = more.hidden = end === rows.length
-      status.textContent =
-        fmt(start + 1) + '–' + fmt(end) + ' of ' + fmt(rows.length) + ' commits'
-      setPage(1 + offset / pageSize)
-      if (moveFocus) target?.focus()
-    }
-    newest.onclick = () => {
-      show(0)
-    }
-    newer.onclick = () => {
-      show(bounds.start - pageSize)
-    }
-    more.onclick = older.onclick = () => {
-      show(bounds.end)
-    }
-    oldest.onclick = () => {
-      show(Math.floor((rows.length - 1) / pageSize) * pageSize)
-    }
-    show(0, false)
-  }
-  return Object.assign(render, {
-    /** Release paged details and navigation callbacks when leaving this view. */
-    dispose() {
-      log.replaceChildren()
-      more.onclick = null
-      controls.remove()
+  return Object.assign(
+    (rows: readonly Commit[], focused: boolean) => {
+      render(state, rows, focused)
     },
-  })
+    {
+      /** Release paged details and navigation callbacks when leaving this view. */
+      dispose() {
+        log.replaceChildren()
+        more.onclick = null
+        state.nav.box.remove()
+      },
+    },
+  )
 }
