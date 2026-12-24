@@ -160,22 +160,6 @@
     "score": 46
   },
   {
-    "key": "packages/dashboard/src/browser/change-log.ts · d.ontoggle = () => { · max-lines-per-function",
-    "score": 40
-  },
-  {
-    "key": "packages/dashboard/src/browser/change-log.ts · export function changeLog( · max-lines-per-function",
-    "score": 213
-  },
-  {
-    "key": "packages/dashboard/src/browser/change-log.ts · function append(c: Commit, expand: boolean) { · max-lines-per-function",
-    "score": 87
-  },
-  {
-    "key": "packages/dashboard/src/browser/change-log.ts · function render(rows: readonly Commit[], focused: boolean) { · max-lines-per-function",
-    "score": 65
-  },
-  {
     "key": "packages/dashboard/src/browser/diagram.ts · async function render() { · max-lines-per-function",
     "score": 43
   },
