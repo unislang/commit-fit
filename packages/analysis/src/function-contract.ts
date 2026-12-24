@@ -62,6 +62,15 @@ function bindingName(param: ast.Function['params'][number]) {
 }
 
 /**
+ * List the parameters a caller passes, excluding a TypeScript `this` annotation.
+ * @param fn - Function node.
+ * @returns Runtime parameter nodes in declaration order.
+ */
+export function runtimeParameters(fn: ast.Function) {
+  return fn.params.filter((p) => !ast.isIdentifier(p, { name: 'this' }))
+}
+
+/**
  * Count runtime parameter positions and follow direct return and throw statements.
  * @param fn - Current implementation.
  * @param parents - Parser ancestry for finding JSDoc on the surrounding declaration.
@@ -73,7 +82,7 @@ export function functionContract(
   parents: Parents,
   mode: Mode,
 ) {
-  const params = fn.params.filter((p) => !ast.isIdentifier(p, { name: 'this' }))
+  const params = runtimeParameters(fn)
   const target = owner(fn, parents, mode)
   const missing = new Set<string>()
   const text = target ? description(target) || description(fn) : ''

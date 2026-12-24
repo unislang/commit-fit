@@ -2,7 +2,9 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as ast from '@babel/types'
+import { parse } from '@babel/parser'
 import {
+  babelAdapter,
   babelBinding,
   childrenOf,
   functionOf,
@@ -74,6 +76,50 @@ describe('babel-binding.ts', () => {
 
     it('should return undefined for other nodes', () => {
       expect(functionOf(choice)).toBeUndefined()
+    })
+  })
+
+  describe('childrenOf parameters', () => {
+    it('should count runtime parameters and skip a this annotation', () => {
+      const [statement] = parse('function f(this: T, a, b) {}', {
+        plugins: ['typescript'],
+      }).program.body
+      expect(statement && childrenOf(statement, 'parameter')).toBe(2)
+    })
+
+    it('should count no parameters on other nodes', () => {
+      expect(childrenOf(choice, 'parameter')).toBe(0)
+    })
+  })
+
+  describe('babelAdapter', () => {
+    const adapter = babelAdapter('named')
+    const [declaration] = parse('/** Run. */\nfunction f() { return 1 }')
+      .program.body
+
+    it('should report Babel source locations as line spans', () => {
+      expect(declaration && adapter.lines(declaration)).toBe(declaration?.loc)
+      expect(adapter.lines(block)).toBeUndefined()
+    })
+
+    it('should read no contract from nodes that are not functions', () => {
+      expect(adapter.contract(choice, [])).toBeUndefined()
+    })
+
+    it('should collect missing documentation as the function is observed', () => {
+      const contract = declaration && adapter.contract(declaration, [])
+      const [ret] = parse('return 1', { allowReturnOutsideFunction: true })
+        .program.body
+      expect(contract?.missing('documentation')).toEqual(new Set())
+      expect(ret && contract?.observe(ret)).toBeUndefined()
+      expect(contract?.missing('documentation')).toEqual(new Set(['@returns']))
+    })
+
+    it('should reject missing elements for roles other than documentation', () => {
+      const contract = declaration && adapter.contract(declaration, [])
+      expect(() => contract?.missing('case')).toThrow(
+        'The Babel binding measures missing documentation only',
+      )
     })
   })
 })
