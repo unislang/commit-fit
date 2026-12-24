@@ -1,70 +1,9 @@
-/** @file Describe structural code patterns as serializable, language-neutral signatures with remediation metadata. */
+/** @file Define each structural code pattern once as a language-neutral signature with remediation metadata. */
 
+import type { Pattern } from './pattern-schema.js'
 import type { Settings } from './settings.js'
 
 type Policy = Settings['analysis']['complexity']
-
-/**
- * Syntax roles shared by every language. A binding maps each role to the node
- * types of one parser, such as Babel `ForStatement` or tree-sitter `for_statement`.
- */
-export const syntaxRoles = [
-  'function',
-  'parameter',
-  'loop',
-  'conditional',
-  'switch',
-  'case',
-  'documentation',
-] as const
-export type SyntaxRole = (typeof syntaxRoles)[number]
-
-/** Parser node type names for each role that the parser represents as a node. */
-export type SyntaxBinding = Partial<Record<SyntaxRole, readonly string[]>>
-
-/**
- * Reduce matched syntax to one number per scope.
- * - `span`: source lines covered by the anchor node.
- * - `depth`: nesting level of the role inside the enclosing scope.
- * - `count`: direct children of the role on the anchor node.
- * - `missing`: contract elements of the role that the anchor lacks.
- */
-export type Measure =
-  | { kind: 'span'; unit: 'lines' }
-  | { kind: 'depth'; role: SyntaxRole }
-  | { kind: 'count'; role: SyntaxRole }
-  | { kind: 'missing'; role: SyntaxRole }
-
-/**
- * Locate a pattern without naming a language. The measurement starts at each
- * anchor node and is attributed to the nearest enclosing function, or to the
- * module when no function encloses it.
- */
-export type Signature = {
-  anchor: SyntaxRole
-  scope: 'function'
-  measure: Measure
-}
-
-type NumericSetting = {
-  [K in keyof Policy]-?: Policy[K] extends number ? K : never
-}[keyof Policy]
-
-/** Fixed value, or a configured setting plus an optional offset. */
-export type Threshold =
-  { value: number } | { setting: NumericSetting; offset?: number }
-
-/** One structural pattern: what it matches, when it reports and how to address it. */
-export type Pattern = {
-  summary: string
-  signature: Signature
-  threshold: Threshold
-  remediation: { hint: string; advice: string }
-  /** Label for a before and after chart of the measurement. */
-  metric?: string
-  /** Reviewer guidance that replaces the default priority rationale. */
-  review?: string
-}
 
 /**
  * Persisted pattern identifiers, stored in reports as observation kinds and
@@ -84,9 +23,14 @@ const definitions = {
   'Long Parameter List': {
     summary: 'A function declares more parameters than the configured limit.',
     signature: {
-      anchor: 'function',
-      scope: 'function',
-      measure: { kind: 'count', role: 'parameter' },
+      query: {
+        role: 'function',
+        capture: 'function',
+        children: [
+          { role: 'parameter', capture: 'parameter', quantifier: '*' },
+        ],
+      },
+      measure: { kind: 'count', capture: 'parameter' },
     },
     threshold: { setting: 'maxParameters', offset: 1 },
     remediation: {
@@ -98,9 +42,14 @@ const definitions = {
   'Missing function documentation': {
     summary: 'A function lacks required documentation elements.',
     signature: {
-      anchor: 'function',
-      scope: 'function',
-      measure: { kind: 'missing', role: 'documentation' },
+      query: {
+        role: 'function',
+        capture: 'function',
+        children: [
+          { role: 'documentation', capture: 'documentation', quantifier: '?' },
+        ],
+      },
+      measure: { kind: 'missing', capture: 'documentation' },
     },
     threshold: { value: 1 },
     remediation: {
@@ -112,9 +61,8 @@ const definitions = {
   'Long Method': {
     summary: 'A function spans more source lines than the configured limit.',
     signature: {
-      anchor: 'function',
-      scope: 'function',
-      measure: { kind: 'span', unit: 'lines' },
+      query: { role: 'function', capture: 'function' },
+      measure: { kind: 'span', capture: 'function', unit: 'lines' },
     },
     threshold: { setting: 'longMethodLines' },
     remediation: {
@@ -128,9 +76,8 @@ const definitions = {
   'Loop nesting': {
     summary: 'Loops nest inside other loops within one function.',
     signature: {
-      anchor: 'loop',
-      scope: 'function',
-      measure: { kind: 'depth', role: 'loop' },
+      query: { role: 'loop', capture: 'loop' },
+      measure: { kind: 'depth', capture: 'loop' },
     },
     threshold: { value: 2 },
     remediation: {
@@ -143,9 +90,8 @@ const definitions = {
   'Nested conditionals': {
     summary: 'Conditionals nest deeper than the configured limit.',
     signature: {
-      anchor: 'conditional',
-      scope: 'function',
-      measure: { kind: 'depth', role: 'conditional' },
+      query: { role: 'conditional', capture: 'conditional' },
+      measure: { kind: 'depth', capture: 'conditional' },
     },
     threshold: { setting: 'nestedConditions' },
     remediation: {
@@ -158,9 +104,12 @@ const definitions = {
   'Switch Statements': {
     summary: 'A switch statement has more cases than the configured limit.',
     signature: {
-      anchor: 'switch',
-      scope: 'function',
-      measure: { kind: 'count', role: 'case' },
+      query: {
+        role: 'switch',
+        capture: 'switch',
+        children: [{ role: 'case', capture: 'case', quantifier: '*' }],
+      },
+      measure: { kind: 'count', capture: 'case' },
     },
     threshold: { setting: 'switchCases' },
     remediation: {
@@ -174,6 +123,11 @@ const definitions = {
 
 /** Structural patterns by persisted identifier. */
 export const patterns: Readonly<Record<PatternId, Pattern>> = definitions
+
+/** Patterns as ordered entries, the form a traversal evaluates. */
+export const patternEntries = patternIds.map(
+  (id) => [id, definitions[id]] as const,
+)
 
 const lookup = new Map<string, Pattern>(Object.entries(definitions))
 

@@ -6,6 +6,7 @@ import * as ast from '@babel/types'
 import { Minimatch } from 'minimatch'
 import {
   defaults,
+  patternEntries,
   patternIds,
   type SourcePair,
   type Complexity,
@@ -56,7 +57,7 @@ export function parseModule(source: string, syntax: Syntax) {
  */
 function snapshot(source: string, syntax: Syntax, policy: Policy) {
   const tree = parseModule(source, syntax)
-  const shape = structure(policy.documentation)
+  const shape = structure(policy.documentation, patternEntries)
   const scores = new Map<string, number>()
   const stack: string[] = []
   const occurrences = new Map<string, number>()
