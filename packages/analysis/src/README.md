@@ -24,7 +24,7 @@ Preserve parent-first order and the distinction between baseline and new finding
 
 ## Example
 
-Structure compiles any ordered catalog of `[id, pattern]` entries, rejects misplaced captures, then evaluates each query on its anchor nodes. The [Babel binding](babel-binding.ts) maps syntax roles to Babel node types. The evaluator reads Babel nodes, and parameter counts and missing documentation come from the [function contract](function-contract.ts). The catalog is parser-neutral. A tree-sitter evaluator would need its own binding and contract reader. For a new structural warning, compare a growing function with an unchanged one. Assert the path, symbol, source line and before/after measurements.
+Structure compiles any ordered catalog of `[id, pattern]` entries, rejects misplaced captures, then evaluates each query through a `SyntaxAdapter`. The adapter supplies four readers: roles, child counts, line spans and the function contract. Structure imports no parser. `babelAdapter(mode)` in the [Babel binding](babel-binding.ts) maps roles to Babel node types, counts runtime parameters and reads missing JSDoc through the [function contract](function-contract.ts). Supporting another parser, such as tree-sitter, means writing an adapter. Structure and the catalog stay unchanged. For a new structural warning, compare a growing function with an unchanged one. Assert the path, symbol, source line and before/after measurements.
 
 **Check from root** · `pnpm exec vitest run packages/analysis/src/complexity.test.ts packages/analysis/src/structure.test.ts`
 

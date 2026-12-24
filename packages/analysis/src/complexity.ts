@@ -1,6 +1,7 @@
 /** @file Compare cyclomatic complexity and structural observations across source revisions. */
 
 import { structure, growth } from './structure.js'
+import { babelAdapter } from './babel-binding.js'
 import { parse } from '@babel/parser'
 import * as ast from '@babel/types'
 import { Minimatch } from 'minimatch'
@@ -57,7 +58,7 @@ export function parseModule(source: string, syntax: Syntax) {
  */
 function snapshot(source: string, syntax: Syntax, policy: Policy) {
   const tree = parseModule(source, syntax)
-  const shape = structure(policy.documentation, patternEntries)
+  const shape = structure(babelAdapter(policy.documentation), patternEntries)
   const scores = new Map<string, number>()
   const stack: string[] = []
   const occurrences = new Map<string, number>()
