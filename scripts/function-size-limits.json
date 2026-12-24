@@ -124,10 +124,6 @@
     "score": 74
   },
   {
-    "key": "packages/analysis/src/structure.ts · export function structure(mode: Policy['documentation'] = 'off') { · max-lines-per-function",
-    "score": 58
-  },
-  {
     "key": "packages/composition/src/compile.ts · function compileOne(def: Definition, catalog: Map<string, Block>) { · max-lines-per-function",
     "score": 97
   },

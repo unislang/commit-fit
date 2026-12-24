@@ -4,6 +4,7 @@ import { automationSchema } from './automation.js'
 import { checkSchema, healthChangeSchema } from './health.js'
 import { z } from 'zod'
 import { projectSchema } from './inventory.schema.js'
+import { patternIds } from './patterns.js'
 export const types = [
   'feat',
   'fix',
@@ -71,14 +72,7 @@ const change = z.object({ before: count, after: count, delta: z.int() })
 const observation = z.object({
   name: text,
   line: count,
-  kind: z.enum([
-    'Loop nesting',
-    'Long Method',
-    'Long Parameter List',
-    'Missing function documentation',
-    'Switch Statements',
-    'Nested conditionals',
-  ]),
+  kind: z.enum(patternIds),
   before: count,
   after: count,
   advice: text,
