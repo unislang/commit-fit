@@ -80,10 +80,6 @@
     "score": 133
   },
   {
-    "key": "packages/analysis/src/complexity.ts · function snapshot(source: string, syntax: Syntax, policy: Policy) { · max-lines-per-function",
-    "score": 47
-  },
-  {
     "key": "packages/analysis/src/contributor-profiles.ts · export function compile( · max-lines-per-function",
     "score": 80
   },

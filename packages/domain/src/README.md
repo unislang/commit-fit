@@ -20,7 +20,7 @@ Keep defaults in schemas. Preserve ordered bucket boundaries, valid batch sizes 
 
 Define each structural pattern once in the [catalog](patterns.ts). A signature is a nested node query plus a measure of one capture. The query names syntax roles such as `loop` or `case`, never parser node types. The [schema](pattern-schema.ts) checks where each capture sits: `span` and `depth` measure the root, `count` measures a direct child, and `missing` needs an optional `?` child. Children without a quantifier, or with `+`, must be present for a match.
 
-`printQuery` renders a query in tree-sitter syntax for any binding. For example, `Switch Statements` becomes `(switch_statement (switch_case)* @case) @switch`. Only the Babel evaluator exists today. Pattern identifiers are persisted as observation kinds and finding rules. Add new ones without renaming existing ones.
+`printQuery` renders a query in tree-sitter syntax for any binding. An optional `SyntaxLayout` places a child role the way a real grammar does: inside a wrapper node (`via`) or as the preceding sibling. With the tree-sitter TypeScript layout, `Switch Statements` becomes `(switch_statement (switch_body (switch_case)* @case)?) @switch`, and missing documentation becomes `((comment)? @documentation . (function_declaration) @function)`. The Babel and tree-sitter evaluators produce the same measurements. Pattern identifiers are persisted as observation kinds and finding rules. Add new ones without renaming existing ones.
 
 ## Example
 
