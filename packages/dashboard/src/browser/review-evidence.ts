@@ -1,6 +1,6 @@
 /** @file Present a single historical observation with a local comparison scale and an explicit review action. */
 
-import type { Commit } from '@commit-fit/domain'
+import { findPattern, type Commit } from '@commit-fit/domain'
 import type { reviewHistory, ReviewItem } from '@commit-fit/reporting'
 import { el } from './element.js'
 
@@ -13,12 +13,6 @@ type Comparison = {
   later?: number
   threshold?: number
 }
-const measures = new Map([
-  ['Long Method', 'Method length in lines'],
-  ['Loop nesting', 'Nested loop levels'],
-  ['Nested conditionals', 'Conditional levels'],
-  ['Switch Statements', 'Switch cases'],
-])
 
 /**
  * Derive the metric only when both numeric observations are available.
@@ -43,7 +37,7 @@ function comparison(
       after,
       ...(entry.later ? { later: entry.later.after } : {}),
     }
-  const metric = measures.get(entry.rule)
+  const metric = findPattern(entry.rule)?.metric
   if (metric) return { label: metric, before, after }
   return undefined
 }

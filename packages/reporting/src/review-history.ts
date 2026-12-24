@@ -1,6 +1,11 @@
 /** @file Prioritize review evidence along first-parent histories and track measured simplifications. */
 
-import { defaults, type Commit, type Finding } from '@commit-fit/domain'
+import {
+  defaults,
+  findPattern,
+  type Commit,
+  type Finding,
+} from '@commit-fit/domain'
 
 export const priorities = ['High', 'Elevated', 'Review', 'Context'] as const
 type Priority = (typeof priorities)[number]
@@ -65,11 +70,8 @@ function classify(
   const { location, rule } = finding
   if (location?.test)
     return ['Context', 'Review the test setup and its effect on coverage.']
-  if (rule === 'Long Method')
-    return [
-      'Review',
-      'Check whether the added lines also introduced more decisions.',
-    ]
+  const guidance = findPattern(rule)?.review
+  if (guidance) return ['Review', guidance]
   const reason = elevatedReason(finding, prior, threshold)
   if (reason) return ['Elevated', reason]
   if (location?.basis === 'pattern')
