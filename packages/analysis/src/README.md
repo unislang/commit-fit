@@ -24,7 +24,7 @@ Preserve parent-first order and the distinction between baseline and new finding
 
 ## Example
 
-Structure evaluates the signatures in the domain pattern catalog. The [Babel binding](babel-binding.ts) maps each syntax role to Babel node types. A binding for another parser supplies the same role lookup. For a new structural warning, compare a growing function with an unchanged one. Assert the path, symbol, source line and before/after measurements.
+Structure evaluates the signatures in the domain pattern catalog. The [Babel binding](babel-binding.ts) maps syntax roles to Babel node types. The evaluator reads Babel nodes, and parameter counts and missing documentation come from the [function contract](function-contract.ts). The catalog is parser-neutral. A tree-sitter evaluator would need its own binding and contract reader. For a new structural warning, compare a growing function with an unchanged one. Assert the path, symbol, source line and before/after measurements.
 
 **Check from root** · `pnpm exec vitest run packages/analysis/src/complexity.test.ts packages/analysis/src/structure.test.ts`
 

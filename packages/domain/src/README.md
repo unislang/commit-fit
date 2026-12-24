@@ -18,7 +18,7 @@ Centralize configuration, report shapes, grouping and search semantics.
 
 Keep defaults in schemas. Preserve ordered bucket boundaries, valid batch sizes and the distinction between absent and measured values.
 
-Define each structural pattern once in [patterns](patterns.ts). A signature names syntax roles such as `loop` or `switch`, never parser node types, so a Babel or tree-sitter binding can evaluate it. Pattern identifiers are persisted as observation kinds and finding rules. Add new ones without renaming existing ones.
+Define each structural pattern once in [patterns](patterns.ts). A signature names syntax roles such as `loop` or `switch`, never parser node types, so any parser binding can evaluate it. Only the Babel binding exists today. Pattern identifiers are persisted as observation kinds and finding rules. Add new ones without renaming existing ones.
 
 ## Example
 
