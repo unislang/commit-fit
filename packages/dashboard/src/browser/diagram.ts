@@ -1,7 +1,7 @@
 /** @file Render bounded Mermaid diagrams with a text alternative and paging. */
 
 import type * as Mermaid from 'mermaid'
-import type { Commit } from '@commit-fit/domain'
+import { patterns, type Commit } from '@commit-fit/domain'
 // Treat every label as untrusted data. No directives, markup, interpolation or links.
 /**
  * Normalize untrusted display text for a Mermaid node.
@@ -91,14 +91,7 @@ export function diagram(c: Commit, start: number) {
           '"]',
       )
       for (const [j, o] of (score.observations ?? []).slice(0, 2).entries()) {
-        const hint = {
-          'Loop nesting': 'Check O(n × m) · index lookup',
-          'Long Method': 'Extract Function',
-          'Long Parameter List': 'Introduce Parameter Object',
-          'Missing function documentation': 'Document the contract',
-          'Switch Statements': 'Consider Strategy',
-          'Nested conditionals': 'Guard clauses',
-        }[o.kind]
+        const { hint } = patterns[o.kind].remediation
         lines.push(
           id +
             ' --> ' +
