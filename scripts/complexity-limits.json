@@ -12,10 +12,6 @@
     "score": 16
   },
   {
-    "key": "packages/analysis/src/complexity.ts · enter(node, ancestors) { · complexity",
-    "score": 22
-  },
-  {
     "key": "packages/analysis/src/complexity.ts · export function measureComplexity( · complexity",
     "score": 27
   },

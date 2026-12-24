@@ -87,6 +87,21 @@ export function functionOf(node: ast.Node) {
 }
 
 /**
+ * Name a function from its own identifier, its method key or the variable it
+ * initializes.
+ * @param fn - Function node.
+ * @param parent - Direct parent node, if any.
+ * @returns The function's label, or `(anonymous)`.
+ */
+export function functionLabel(fn: ast.Function, parent?: ast.Node) {
+  if ('id' in fn && fn.id) return fn.id.name
+  if ('key' in fn && ast.isIdentifier(fn.key)) return fn.key.name
+  if (ast.isVariableDeclarator(parent) && ast.isIdentifier(parent.id))
+    return parent.id.name
+  return '(anonymous)'
+}
+
+/**
  * Read a function's JSDoc contract as the evaluator expects it.
  * @param fn - Function node.
  * @param parents - Ancestors used to find JSDoc on the surrounding declaration.
