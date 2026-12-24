@@ -3,13 +3,22 @@
 import * as ast from '@babel/types'
 import {
   syntaxRoles,
+  type Settings,
   type SyntaxBinding,
   type SyntaxRole,
 } from '@commit-fit/domain'
+import {
+  functionContract,
+  runtimeParameters,
+  type Parents,
+} from './function-contract.js'
+import type { FunctionContract, SyntaxAdapter } from './structure.js'
+
+type Mode = Settings['analysis']['complexity']['documentation']
 
 /**
- * Babel node types for each role that Babel represents as a node. Parameters
- * and documentation are read from the function contract instead.
+ * Babel node types for each role that Babel represents as a node. The adapter
+ * reads parameters from function nodes and documentation from JSDoc.
  */
 export const babelBinding = {
   function: [
@@ -50,11 +59,16 @@ export function roleOf(node: ast.Node) {
 
 /**
  * Count the direct children of a node that the binding assigns to a role.
+ * Parameters are counted from a function's runtime parameter list.
  * @param node - Parent syntax node, such as a switch statement.
  * @param role - Role of the children to count, such as case.
  * @returns Number of matching child nodes across the node's own fields.
  */
 export function childrenOf(node: ast.Node, role: SyntaxRole) {
+  if (role === 'parameter') {
+    const fn = functionOf(node)
+    return fn ? runtimeParameters(fn).length : 0
+  }
   const values: readonly unknown[] = Object.values(node)
   return values
     .flatMap((value): readonly unknown[] =>
@@ -70,4 +84,61 @@ export function childrenOf(node: ast.Node, role: SyntaxRole) {
  */
 export function functionOf(node: ast.Node) {
   return ast.isFunction(node) ? node : undefined
+}
+
+/**
+ * Read a function's JSDoc contract as the evaluator expects it.
+ * @param fn - Function node.
+ * @param parents - Ancestors used to find JSDoc on the surrounding declaration.
+ * @param mode - Which function declarations require JSDoc.
+ * @returns Observer for nested nodes and missing documentation elements.
+ */
+function babelContract(
+  fn: ast.Function,
+  parents: Parents,
+  mode: Mode,
+): FunctionContract<ast.Node> {
+  const contract = functionContract(fn, parents, mode)
+  return {
+    observe: contract.observe,
+    /**
+     * Return the live missing set for documentation.
+     * @param role - Captured role.
+     * @returns Missing documentation elements.
+     * @throws When the role is not documentation.
+     */
+    missing(role) {
+      if (role !== 'documentation')
+        throw Error('The Babel binding measures missing documentation only')
+      return contract.missing
+    },
+  }
+}
+
+/**
+ * Adapt Babel syntax trees for the language-neutral pattern evaluator.
+ * @param mode - Which function declarations require JSDoc.
+ * @returns Role, child count, line span and contract readers for Babel nodes.
+ */
+export function babelAdapter(mode: Mode): SyntaxAdapter<ast.Node, Parents> {
+  return {
+    roleOf,
+    childrenOf,
+    /**
+     * Read Babel's source location for a node.
+     * @param node - Parsed syntax node.
+     * @returns Start and end lines, or nothing when the parser omitted them.
+     */
+    lines: (node) => node.loc,
+    /**
+     * Read the contract of a function node.
+     * @param node - Node that opens a function scope.
+     * @param parents - Ancestors supplied by traversal.
+     * @returns The contract, or undefined for nodes that are not functions.
+     */
+    contract(node, parents) {
+      const fn = functionOf(node)
+      return fn && babelContract(fn, parents, mode)
+    },
+  }
 }

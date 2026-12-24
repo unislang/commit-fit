@@ -1,7 +1,13 @@
 /** @file Test structural risk observations. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
-import { growth, structure } from './structure.js'
+import {
+  growth,
+  structure,
+  type Catalog,
+  type SyntaxAdapter,
+} from './structure.js'
+import { babelAdapter } from './babel-binding.js'
 import { identifier, traverse } from '@babel/types'
 import { parse } from '@babel/parser'
 import {
@@ -10,6 +16,7 @@ import {
   patternEntries,
   patterns,
   type Pattern,
+  type SyntaxRole,
 } from '@commit-fit/domain'
 import { compareComplexity, measureComplexity } from './complexity.js'
 import { analyze } from './analyze-commit.js'
@@ -22,11 +29,8 @@ describe('structure.ts', () => {
    * @returns Visitors and their measurements after the traversal.
    * @throws When a contract measure is anchored outside a function.
    */
-  function visit<Id extends string>(
-    code: string,
-    catalog: Parameters<typeof structure<Id>>[1],
-  ) {
-    const shape = structure('off', catalog)
+  function visit<Id extends string>(code: string, catalog: Catalog<Id>) {
+    const shape = structure(babelAdapter('off'), catalog)
     traverse(parse(code), {
       /**
        * Attribute every node to one fixed scope name.
@@ -48,10 +52,7 @@ describe('structure.ts', () => {
    * @returns Measured values keyed by function name and pattern.
    * @throws When a contract measure is anchored outside a function.
    */
-  function measure<Id extends string>(
-    code: string,
-    catalog: Parameters<typeof structure<Id>>[1],
-  ) {
+  function measure<Id extends string>(code: string, catalog: Catalog<Id>) {
     return new Map(
       [...visit(code, catalog).measurements].map(([key, entry]) => [
         key,
@@ -82,6 +83,75 @@ describe('structure.ts', () => {
    */
   const key = (kind: string) => JSON.stringify(['scope', kind])
 
+  type Plain = {
+    kind: 'fn' | 'loop' | 'block'
+    from: number
+    to: number
+    body: Plain[]
+  }
+  const plainRoles = new Map<Plain['kind'], SyntaxRole>([
+    ['fn', 'function'],
+    ['loop', 'loop'],
+  ])
+  const plainAdapter: SyntaxAdapter<Plain, undefined> = {
+    /**
+     * Classify plain nodes by their kind.
+     * @param node - Plain node.
+     * @returns Function, loop or no role.
+     */
+    roleOf: (node) => plainRoles.get(node.kind),
+    /**
+     * Plain nodes have no counted children.
+     * @returns Zero.
+     */
+    childrenOf: () => 0,
+    /**
+     * Report the node's line span.
+     * @param node - Plain node.
+     * @returns Start and end lines.
+     */
+    lines: (node) => ({ start: { line: node.from }, end: { line: node.to } }),
+    /**
+     * Plain trees carry no documentation contract.
+     * @returns No contract.
+     */
+    contract: () => undefined,
+  }
+  /**
+   * Build a plain loop node on one line.
+   * @param from - Source line.
+   * @param body - Nested nodes.
+   * @returns Loop node.
+   */
+  const plainLoop = (from: number, body: Plain[] = []): Plain => ({
+    kind: 'loop',
+    from,
+    to: from,
+    body,
+  })
+  const plainTree: Plain = {
+    kind: 'fn',
+    from: 1,
+    to: 9,
+    body: [
+      plainLoop(2, [plainLoop(3, [plainLoop(4)])]),
+      { kind: 'block', from: 5, to: 5, body: [] },
+    ],
+  }
+  /**
+   * Visit a plain node and its body depth first.
+   * @param shape - Structure visitors.
+   * @param node - Plain node.
+   */
+  function walkPlain(
+    shape: ReturnType<typeof structure<string, Plain, undefined>>,
+    node: Plain,
+  ): void {
+    shape.enter(node, 'plain', undefined)
+    for (const child of node.body) walkPlain(shape, child)
+    shape.exit(node)
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -89,7 +159,11 @@ describe('structure.ts', () => {
   describe('structure', () => {
     it('should compare structural evidence even at unchanged net complexity and reset nesting across functions', () => {
       expect(() => {
-        structure('off', patternEntries).enter(identifier('x'), 'x')
+        structure(babelAdapter('off'), patternEntries).enter(
+          identifier('x'),
+          'x',
+          [],
+        )
       }).toThrow('source locations')
       const before = 'function run(){for(;;){} while(true){} }'
       const after = 'function run(){for(;;){\nwhile(true){} }}'
@@ -212,40 +286,40 @@ describe('structure.ts', () => {
         query: { role: 'loop', capture: 'loop' },
         measure: { kind: 'depth', capture: 'missing' },
       })
-      expect(() => structure('off', [['Broken', broken]])).toThrow(
-        'Broken: Unknown capture @missing',
+      expect(() =>
+        structure(babelAdapter('off'), [['Broken', broken]]),
+      ).toThrow('Broken: Unknown capture @missing')
+    })
+
+    it('should count no parameters on an anchor that is not a function', () => {
+      const loopParams = custom({
+        query: {
+          role: 'loop',
+          capture: 'loop',
+          children: [{ role: 'parameter', capture: 'child', quantifier: '*' }],
+        },
+        measure: { kind: 'count', capture: 'child' },
+      })
+      expect(measure('for(;;){}', [['Loop params', loopParams]])).toEqual(
+        new Map(),
       )
     })
 
-    it.each([
-      [
-        'parameter count',
-        { kind: 'count', capture: 'child' },
-        'parameter',
-        '*',
-      ],
-      [
-        'missing documentation',
-        { kind: 'missing', capture: 'child' },
-        'documentation',
-        '?',
-      ],
-    ] as const)(
-      'should reject a %s anchored outside a function',
-      (_, signatureMeasure, role, quantifier) => {
-        const misplaced = custom({
-          query: {
-            role: 'loop',
-            capture: 'loop',
-            children: [{ role, capture: 'child', quantifier }],
-          },
-          measure: signatureMeasure,
-        })
-        expect(() => measure('for(;;){}', [['Misplaced', misplaced]])).toThrow(
-          'Parameter and documentation measures need a function scope',
-        )
-      },
-    )
+    it('should reject missing documentation anchored outside a function', () => {
+      const misplaced = custom({
+        query: {
+          role: 'loop',
+          capture: 'loop',
+          children: [
+            { role: 'documentation', capture: 'child', quantifier: '?' },
+          ],
+        },
+        measure: { kind: 'missing', capture: 'child' },
+      })
+      expect(() => measure('for(;;){}', [['Misplaced', misplaced]])).toThrow(
+        'Missing contract measures need a function scope',
+      )
+    })
 
     it('should reject a missing measure on a role Babel cannot document', () => {
       const unsupported = custom({
@@ -259,6 +333,24 @@ describe('structure.ts', () => {
       expect(() => measure('function f(){}', [['Cases', unsupported]])).toThrow(
         'The Babel binding measures missing documentation only',
       )
+    })
+
+    it('should evaluate patterns through an adapter for a non-Babel tree', () => {
+      const shape = structure(plainAdapter, [
+        ['Loop nesting', patterns['Loop nesting']],
+        ['Long Method', patterns['Long Method']],
+      ])
+      walkPlain(shape, plainTree)
+      expect(
+        [...shape.measurements].map(([k, entry]) => [
+          k,
+          entry.value,
+          entry.line,
+        ]),
+      ).toEqual([
+        [JSON.stringify(['plain', 'Long Method']), 9, 1],
+        [JSON.stringify(['plain', 'Loop nesting']), 3, 4],
+      ])
     })
   })
 })
