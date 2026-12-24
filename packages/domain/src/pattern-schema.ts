@@ -1,0 +1,149 @@
+/** @file Validate language-neutral structural pattern definitions as nested node queries. */
+
+import { z } from 'zod'
+
+/**
+ * Syntax roles shared by every language. A binding maps each role to the node
+ * types of one parser, such as Babel `ForStatement` or tree-sitter `for_statement`.
+ */
+export const syntaxRoles = [
+  'function',
+  'parameter',
+  'loop',
+  'conditional',
+  'switch',
+  'case',
+  'documentation',
+] as const
+export type SyntaxRole = (typeof syntaxRoles)[number]
+
+/** Parser node type names for each role that the parser represents as a node. */
+export type SyntaxBinding = Partial<Record<SyntaxRole, readonly string[]>>
+
+const capture = z.string().regex(/^[a-z][a-z0-9_]*$/u)
+
+/**
+ * A node in a pattern query, shaped like a tree-sitter query. A child with no
+ * quantifier or `+` must be present for the parent to match. `?` and `*`
+ * children are optional and exist to be captured and measured.
+ */
+export type NodeQuery = {
+  role: SyntaxRole
+  capture?: string | undefined
+  quantifier?: '?' | '*' | '+' | undefined
+  children?: NodeQuery[] | undefined
+}
+
+/** Validate a node query and its children recursively. */
+export const nodeQuerySchema: z.ZodType<NodeQuery> = z.object({
+  role: z.enum(syntaxRoles),
+  capture: capture.optional(),
+  quantifier: z.enum(['?', '*', '+']).optional(),
+  /** Direct children of this node.
+   * @returns Optional list of child queries.
+   */
+  get children() {
+    return z.array(nodeQuerySchema).optional()
+  },
+})
+
+/**
+ * Reduce a captured node to one number per enclosing function.
+ * - `span`: source lines of the captured root node.
+ * - `depth`: nesting level of the captured root role within its function.
+ * - `count`: direct children of the root that match the captured child.
+ * - `missing`: contract elements of the optional captured child that are absent.
+ */
+export const measureSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('span'), capture, unit: z.literal('lines') }),
+  z.object({ kind: z.literal('depth'), capture }),
+  z.object({ kind: z.literal('count'), capture }),
+  z.object({ kind: z.literal('missing'), capture }),
+])
+export type Measure = z.infer<typeof measureSchema>
+
+const placement = {
+  span: 'root',
+  depth: 'root',
+  count: 'child',
+  missing: 'child',
+} as const satisfies Record<Measure['kind'], 'root' | 'child'>
+
+/**
+ * Find where a capture name sits in a query.
+ * @param query - Root node query.
+ * @param name - Capture name from a measure.
+ * @returns The captured node and whether it is the root or a direct child.
+ */
+export function locateCapture(query: NodeQuery, name: string) {
+  if (query.capture === name) return { node: query, at: 'root' as const }
+  const child = query.children?.find((c) => c.capture === name)
+  return child ? { node: child, at: 'child' as const } : undefined
+}
+
+/**
+ * Resolve the node that a measure captures, checking where the capture sits.
+ * @param signature - Query and measure to check.
+ * @returns The captured node, or a description of why the capture is invalid.
+ */
+export function resolveCapture(signature: {
+  query: NodeQuery
+  measure: Measure
+}): { node: NodeQuery } | { problem: string } {
+  const { query, measure } = signature
+  const found = locateCapture(query, measure.capture)
+  if (!found) return { problem: 'Unknown capture @' + measure.capture }
+  const expected = placement[measure.kind]
+  if (found.at !== expected)
+    return {
+      problem:
+        'A ' + measure.kind + ' measure needs a ' + expected + ' capture',
+    }
+  if (measure.kind === 'missing' && found.node.quantifier !== '?')
+    return { problem: 'A missing measure needs an optional (?) capture' }
+  return { node: found.node }
+}
+
+/** A query plus the measure taken at each match. */
+export const signatureSchema = z
+  .object({ query: nodeQuerySchema, measure: measureSchema })
+  .superRefine((signature, context) => {
+    const resolved = resolveCapture(signature)
+    if ('problem' in resolved)
+      context.addIssue({ code: 'custom', message: resolved.problem })
+  })
+export type Signature = z.infer<typeof signatureSchema>
+
+/** Complexity settings that a threshold may read. */
+export const thresholdSettings = [
+  'longMethodLines',
+  'maxParameters',
+  'switchCases',
+  'nestedConditions',
+] as const
+
+/** Fixed value, or a configured setting plus an optional offset. */
+export const thresholdSchema = z.union([
+  z.object({ value: z.int().positive() }),
+  z.object({
+    setting: z.enum(thresholdSettings),
+    offset: z.int().optional(),
+  }),
+])
+export type Threshold = z.infer<typeof thresholdSchema>
+
+/** One structural pattern: what it matches, when it reports and how to address it. */
+export const patternSchema = z.object({
+  summary: z.string().min(1),
+  signature: signatureSchema,
+  threshold: thresholdSchema,
+  remediation: z.object({
+    hint: z.string().min(1),
+    advice: z.string().min(1),
+  }),
+  /** Label for a before and after chart of the measurement. */
+  metric: z.string().min(1).optional(),
+  /** Reviewer guidance that replaces the default priority rationale. */
+  review: z.string().min(1).optional(),
+})
+export type Pattern = z.infer<typeof patternSchema>
