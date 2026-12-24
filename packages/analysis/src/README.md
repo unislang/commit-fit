@@ -6,15 +6,15 @@ Compute per-change measurements and aggregate them using the scanned revision gr
 
 ## Structure
 
-| Change                                          | Start here                                                                                                |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Patch and classification                        | [patch reader](patch-reader.ts) · [analyze-commit](analyze-commit.ts) · [patch-signals](patch-signals.ts) |
-| [Change impact](../../../docs/change-impact.md) | [imports](import-graph.ts) · [traversal](impact.ts) · [line evidence](line-coverage.ts)                   |
-| Function changes                                | [complexity](complexity.ts) · [structure](structure.ts) · [contracts](function-contract.ts)               |
-| Syntax roles                                    | [Babel binding](babel-binding.ts)                                                                         |
-| Historical projects                             | [inventory](inventory.ts) · [dependencies](dependencies.ts)                                               |
-| Health and metadata                             | [health](health.ts) · [automation](automation.ts) · [SBOM](sbom.ts)                                       |
-| Corrective links                                | [contributor profiles](contributor-profiles.ts) · [public API](index.ts)                                  |
+| Change                                          | Start here                                                                                                     |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Patch and classification                        | [patch reader](patch-reader.ts) · [analyze-commit](analyze-commit.ts) · [patch-signals](patch-signals.ts)      |
+| [Change impact](../../../docs/change-impact.md) | [imports](import-graph.ts) · [traversal](impact.ts) · [line evidence](line-coverage.ts)                        |
+| Function changes                                | [complexity](complexity.ts) · [structure](structure.ts) · [contracts](function-contract.ts)                    |
+| Syntax roles                                    | [Babel binding](babel-binding.ts) · [tree-sitter binding](tree-sitter-binding.ts) · [names](function-names.ts) |
+| Historical projects                             | [inventory](inventory.ts) · [dependencies](dependencies.ts)                                                    |
+| Health and metadata                             | [health](health.ts) · [automation](automation.ts) · [SBOM](sbom.ts)                                            |
+| Corrective links                                | [contributor profiles](contributor-profiles.ts) · [public API](index.ts)                                       |
 
 ## Expectations
 
@@ -24,7 +24,7 @@ Preserve parent-first order and the distinction between baseline and new finding
 
 ## Example
 
-Structure compiles any ordered catalog of `[id, pattern]` entries, rejects misplaced captures, then evaluates each query through a `SyntaxAdapter`. The adapter supplies four readers: roles, child counts, line spans and the function contract. Structure imports no parser. `babelAdapter(mode)` in the [Babel binding](babel-binding.ts) maps roles to Babel node types, counts runtime parameters and reads missing JSDoc through the [function contract](function-contract.ts). Supporting another parser, such as tree-sitter, means writing an adapter. Structure and the catalog stay unchanged. For a new structural warning, compare a growing function with an unchanged one. Assert the path, symbol, source line and before/after measurements.
+Structure compiles any ordered catalog of `[id, pattern]` entries, rejects misplaced captures, then evaluates each query through a `SyntaxAdapter`. The adapter supplies four readers: roles, child counts, line spans and the function contract. Structure imports no parser. `babelAdapter(mode)` in the [Babel binding](babel-binding.ts) maps roles to Babel node types, counts runtime parameters and reads missing JSDoc through the [function contract](function-contract.ts). [`@commit-fit/analysis/tree-sitter`](tree-sitter.ts) is the second adapter. It uses the WebAssembly build of [tree-sitter](https://tree-sitter.github.io/) with the TypeScript and TSX grammars, so nothing is compiled at install time. It is kept out of the package index, and the CLI still measures with Babel. `treeSitterStructure()` loads the grammars once, and `measure`, `parse` and `query` then run synchronously. [Its tests](tree-sitter.test.ts) require identical measurements to Babel on edge-case syntax in every documentation mode. They also compile every printed pattern query against both grammars. Two cases differ between the printed query and the adapter, because a query cannot express them without predicates: a `this` annotation, and a bare `x => x` parameter. Structure and the catalog stay unchanged. For a new structural warning, compare a growing function with an unchanged one. Assert the path, symbol, source line and before/after measurements.
 
 **Check from root** · `pnpm exec vitest run packages/analysis/src/complexity.test.ts packages/analysis/src/structure.test.ts`
 
