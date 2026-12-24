@@ -181,7 +181,7 @@
   },
   {
     "key": "packages/dashboard/src/browser/diagram.ts · export function diagram(c: Commit, start: number) { · max-lines-per-function",
-    "score": 100
+    "score": 93
   },
   {
     "key": "packages/dashboard/src/browser/diagram.ts · export function showCoupling( · max-lines-per-function",
