@@ -1,6 +1,8 @@
 /** @file Pair offline ICU messages in English and Spanish with stable presentation keys. */
 import { contributorMessages } from './contributors.js'
 import { counts } from './counts.js'
+import { changeLogMessages } from './change-log.js'
+
 export const messages = {
   ...counts,
   ...contributorMessages,
@@ -329,4 +331,5 @@ export const messages = {
     'Open follow-up commit {id}',
     'Abrir commit de seguimiento {id}',
   ],
+  ...changeLogMessages,
 } as const
