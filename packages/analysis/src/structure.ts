@@ -1,8 +1,5 @@
-/** @file Evaluate language-neutral pattern queries inside individual function scopes. */
+/** @file Evaluate language-neutral pattern queries through any parser's syntax adapter. */
 
-import { functionContract, type Parents } from './function-contract.js'
-import { childrenOf, functionOf, roleOf } from './babel-binding.js'
-import type * as ast from '@babel/types'
 import {
   resolveCapture,
   thresholdOf,
@@ -14,14 +11,37 @@ import {
 } from '@commit-fit/domain'
 
 type Policy = Settings['analysis']['complexity']
-type Contract = ReturnType<typeof functionContract>
-type Scope = { depths: Map<SyntaxRole, number>; contract?: Contract }
-type Site = {
-  node: ast.Node
-  loc: ast.SourceLocation
-  scope: Scope
+
+/** First and last source lines of a node, as most parsers report them. */
+export type Span = { start: { line: number }; end: { line: number } }
+
+/** Contract facts that an adapter reads from one function. */
+export type FunctionContract<Node> = {
+  /** Record facts from a node inside the function, such as a return. */
+  observe(node: Node): void
+  /** Live set of contract elements missing for a role, filled during traversal. */
+  missing(role: SyntaxRole): Set<string>
+}
+
+/** What the evaluator needs from one parser. */
+export type SyntaxAdapter<Node, Context> = {
+  roleOf(node: Node): SyntaxRole | undefined
+  childrenOf(node: Node, role: SyntaxRole): number
+  lines(node: Node): Span | null | undefined
+  contract(node: Node, context: Context): FunctionContract<Node> | undefined
+}
+
+type Scope<Node> = {
+  depths: Map<SyntaxRole, number>
+  contract?: FunctionContract<Node> | undefined
+}
+type Site<Node> = {
+  node: Node
+  loc: Span
+  scope: Scope<Node>
   /** Nesting depth of the anchor's role, counting the anchor itself. */
   depth: number
+  adapter: SyntaxAdapter<Node, never>
 }
 
 /** Ordered patterns keyed by the identifier that each observation reports. */
@@ -96,63 +116,36 @@ function nestedRoles<Id extends string>(
  * @param delta - One on entry, minus one on exit.
  * @returns The new depth.
  */
-function adjust(scope: Scope, role: SyntaxRole, delta: number) {
+function adjust<Node>(scope: Scope<Node>, role: SyntaxRole, delta: number) {
   const depth = (scope.depths.get(role) ?? 0) + delta
   scope.depths.set(role, depth)
   return depth
 }
 
 /**
- * Read the contract of the function that encloses a measurement.
- * @param scope - Current scope.
- * @returns The enclosing function contract.
- * @throws When a parameter or documentation measure is anchored outside a function.
- */
-function contractOf(scope: Scope) {
-  if (!scope.contract)
-    throw Error('Parameter and documentation measures need a function scope')
-  return scope.contract
-}
-
-/**
- * Count the direct children of the anchor that have a role. Babel keeps
- * parameters on the function contract rather than as role nodes.
- * @param site - Anchor node, location and scope.
- * @param role - Child role to count.
- * @returns Number of matching children.
- * @throws When parameters are counted outside a function.
- */
-function childCount(site: Site, role: SyntaxRole) {
-  return role === 'parameter'
-    ? contractOf(site.scope).count
-    : childrenOf(site.node, role)
-}
-
-/**
  * Read the contract elements missing from the captured role.
  * @param scope - Enclosing function scope.
- * @param role - Captured role. Babel supports documentation only.
+ * @param role - Captured role.
  * @returns Live set of missing elements, filled as traversal continues.
- * @throws When the role is not documentation or no function encloses it.
+ * @throws When no function encloses the anchor, or the adapter cannot measure the role.
  */
-function missingOf(scope: Scope, role: SyntaxRole) {
-  if (role !== 'documentation')
-    throw Error('The Babel binding measures missing documentation only')
-  return contractOf(scope).missing
+function missingOf<Node>(scope: Scope<Node>, role: SyntaxRole) {
+  if (!scope.contract)
+    throw Error('Missing contract measures need a function scope')
+  return scope.contract.missing(role)
 }
 
 /**
  * Evaluate an eager measure at its anchor node.
  * @param measure - Signature measure other than missing elements.
  * @param target - Role of the captured node.
- * @param site - Anchor node, location, scope and depth.
+ * @param site - Anchor node, location, scope, depth and adapter.
  * @returns Measured magnitude.
- * @throws When parameters are counted outside a function.
  */
-function read(
+function read<Node>(
   measure: Exclude<Measure, { kind: 'missing' }>,
   target: SyntaxRole,
-  site: Site,
+  site: Site<Node>,
 ) {
   switch (measure.kind) {
     case 'span':
@@ -160,7 +153,7 @@ function read(
     case 'depth':
       return site.depth
     case 'count':
-      return childCount(site, target)
+      return site.adapter.childrenOf(site.node, target)
   }
 }
 
@@ -168,13 +161,13 @@ function read(
  * Retain the largest measurement for each function and pattern.
  * @param measurements - Measurements keyed by function name and pattern.
  * @param anchor - Compiled pattern, function name and source line.
- * @param site - Anchor node, location and scope.
- * @throws When a contract measure has no enclosing function.
+ * @param site - Anchor node, location, scope, depth and adapter.
+ * @throws When a missing measure has no enclosing function or unsupported role.
  */
-function track<Id extends string>(
+function track<Id extends string, Node>(
   measurements: Map<string, Measurement<Id>>,
   anchor: Anchor<Id>,
-  site: Site,
+  site: Site<Node>,
 ) {
   const key = JSON.stringify([anchor.name, anchor.kind])
   const { measure } = anchor.pattern.signature
@@ -201,68 +194,68 @@ function track<Id extends string>(
  * Track every candidate pattern whose required children are present at the anchor.
  * @param measurements - Measurements keyed by function name and pattern.
  * @param candidates - Compiled patterns anchored on the node's role.
- * @param site - Anchor node, location, scope and depth.
+ * @param site - Anchor node, location, scope, depth and adapter.
  * @param name - Enclosing function identifier.
- * @throws When a contract measure has no enclosing function.
+ * @throws When a missing measure has no enclosing function or unsupported role.
  */
-function matchAll<Id extends string>(
+function matchAll<Id extends string, Node>(
   measurements: Map<string, Measurement<Id>>,
   candidates: readonly Compiled<Id>[],
-  site: Site,
+  site: Site<Node>,
   name: string,
 ) {
   const line = site.loc.start.line
+  const { adapter, node } = site
   for (const compiled of candidates)
-    if (compiled.required.every((child) => childCount(site, child) > 0))
+    if (compiled.required.every((role) => adapter.childrenOf(node, role) > 0))
       track(measurements, { ...compiled, name, line }, site)
 }
 
 /**
  * Create traversal state that evaluates each pattern query in a catalog.
- * @param mode - Which function declarations require JSDoc.
+ * @param adapter - Parser adapter that classifies and measures nodes.
  * @param catalog - Ordered patterns to evaluate.
  * @returns Entry and exit visitors plus their accumulated measurements.
  * @throws When a pattern's capture is unknown or misplaced.
  */
-export function structure<Id extends string>(
-  mode: Policy['documentation'],
+export function structure<Id extends string, Node, Context>(
+  adapter: SyntaxAdapter<Node, Context>,
   catalog: Catalog<Id>,
 ) {
   const anchored = byAnchor(catalog)
   const nested = nestedRoles(anchored)
   const measurements = new Map<string, Measurement<Id>>()
-  const global: Scope = { depths: new Map() }
-  const scopes: Scope[] = []
+  const global: Scope<Node> = { depths: new Map() }
+  const scopes: Scope<Node>[] = []
   /**
    * Update nesting and record matching patterns on entry to a syntax node.
    * @param node - Node being visited.
    * @param name - Enclosing function identifier.
-   * @param parents - Ancestors of the current syntax node.
-   * @throws When the parser omits source locations, or a contract measure has no function.
+   * @param context - Parser context the adapter needs for contracts, such as ancestors.
+   * @throws When the parser omits source locations, or a missing measure cannot be read.
    */
-  function enter(node: ast.Node, name: string, parents: Parents = []) {
-    const { loc } = node
+  function enter(node: Node, name: string, context: Context) {
+    const loc = adapter.lines(node)
     if (!loc) throw Error('Parser omitted source locations')
-    const role = roleOf(node)
-    const fn = functionOf(node)
-    if (fn)
+    const role = adapter.roleOf(node)
+    if (role === 'function')
       scopes.unshift({
         depths: new Map(),
-        contract: functionContract(fn, parents, mode),
+        contract: adapter.contract(node, context),
       })
     const scope = scopes[0] ?? global
     scope.contract?.observe(node)
     if (role === undefined) return
     const depth = nested.has(role) ? adjust(scope, role, 1) : 0
-    const site = { node, loc, scope, depth }
+    const site = { node, loc, scope, depth, adapter }
     matchAll(measurements, anchored.get(role) ?? [], site, name)
   }
   /**
    * Restore nesting depths as traversal unwinds.
    * @param node - Node being left.
    */
-  function exit(node: ast.Node) {
-    const role = roleOf(node)
+  function exit(node: Node) {
+    const role = adapter.roleOf(node)
     if (role !== undefined && nested.has(role))
       adjust(scopes[0] ?? global, role, -1)
     if (role === 'function') scopes.shift()
