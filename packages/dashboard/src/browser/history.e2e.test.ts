@@ -71,6 +71,33 @@ test.describe('history.ts', () => {
   }
 
   test.describe('changeLog', () => {
+    // Open the Spanish preview and page through the log. Labels, counts and the
+    // window status are translated, and numbers use Spanish digit grouping.
+    // Older keeps the first page mounted, so the window grows to 1–100.
+    test('should localize log navigation and summaries in Spanish', async ({
+      page,
+    }, info) => {
+      const path = info.outputPath('history-es.html')
+      writeFileSync(path, dashboard(historyFixture()))
+      await page.goto(pathToFileURL(path).href + '?lang=es#changes')
+      const nav = page.getByRole('group', { name: 'Navegación de commits' })
+      await expect(nav).toContainText('1–50 de 10.003 commits')
+      await expect(page.locator('#log > details').first()).toContainText(
+        'archivo',
+      )
+      await nav.getByRole('button', { name: 'Commits anteriores' }).click()
+      await expect(nav).toContainText('1–100 de 10.003 commits')
+      await expect(
+        page.locator('#log > details').nth(50).locator('summary'),
+      ).toBeFocused()
+      await expect(
+        nav.getByRole('spinbutton', { name: 'Página de historial de commits' }),
+      ).toHaveValue('2')
+      await expect(
+        nav.getByRole('button', { name: 'Más recientes' }),
+      ).toBeDisabled()
+    })
+
     // Jump to the partial last page of 10,003 commits and inspect the longest range list.
     // Check DOM bounds as well as page totals.
     test('should bound pages while navigating a large history', async ({
