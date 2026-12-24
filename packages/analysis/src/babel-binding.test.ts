@@ -7,6 +7,7 @@ import {
   babelAdapter,
   babelBinding,
   childrenOf,
+  functionLabel,
   functionOf,
   roleOf,
 } from './babel-binding.js'
@@ -66,6 +67,24 @@ describe('babel-binding.ts', () => {
       expect(childrenOf(nested, 'loop')).toBe(1)
       expect(childrenOf(nested, 'case')).toBe(0)
       expect(childrenOf(choice, 'loop')).toBe(0)
+    })
+  })
+
+  describe('functionLabel', () => {
+    const fn = ast.functionExpression(null, [], block)
+    const named = ast.functionDeclaration(ast.identifier('run'), [], block)
+    const method = ast.classMethod('method', ast.identifier('m'), [], block)
+    const variable = ast.variableDeclarator(ast.identifier('handler'), fn)
+    const pattern = ast.variableDeclarator(ast.objectPattern([]), fn)
+
+    it.each([
+      ['its own identifier', named, undefined, 'run'],
+      ['its method key', method, undefined, 'm'],
+      ['the variable it initializes', fn, variable, 'handler'],
+      ['a destructured variable', fn, pattern, '(anonymous)'],
+      ['no parent', arrow, undefined, '(anonymous)'],
+    ] as const)('should name a function from %s', (_, node, parent, label) => {
+      expect(functionLabel(node, parent)).toBe(label)
     })
   })
 

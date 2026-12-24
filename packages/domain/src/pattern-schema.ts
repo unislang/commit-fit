@@ -20,6 +20,17 @@ export type SyntaxRole = (typeof syntaxRoles)[number]
 /** Parser node type names for each role that the parser represents as a node. */
 export type SyntaxBinding = Partial<Record<SyntaxRole, readonly string[]>>
 
+/**
+ * Where a parser places a child role that is not a direct child of its owner:
+ * inside a wrapper node, such as a parameter list, or as the sibling just
+ * before the owner, such as a leading comment.
+ */
+export type ChildPlacement =
+  { readonly via: string } | { readonly preceding: true }
+
+/** Placement of each child role that a parser does not nest directly. */
+export type SyntaxLayout = Partial<Record<SyntaxRole, ChildPlacement>>
+
 const capture = z.string().regex(/^[a-z][a-z0-9_]*$/u)
 
 /**

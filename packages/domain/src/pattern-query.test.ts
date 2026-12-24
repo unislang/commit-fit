@@ -3,7 +3,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { printQuery } from './pattern-query.js'
 import { patterns } from './patterns.js'
-import type { NodeQuery, SyntaxBinding } from './pattern-schema.js'
+import type {
+  NodeQuery,
+  SyntaxBinding,
+  SyntaxLayout,
+} from './pattern-schema.js'
 
 describe('pattern-query.ts', () => {
   // Illustrative tree-sitter style names. This is not a verified grammar binding.
@@ -45,6 +49,36 @@ describe('pattern-query.ts', () => {
       }
       expect(printQuery(query, binding)).toBe(
         '[(for_statement (if_statement (switch_statement))) (while_statement (if_statement (switch_statement)))]+',
+      )
+    })
+
+    it.each([
+      [
+        'Switch Statements',
+        '(switch_statement (switch_body (switch_case)* @case)?) @switch',
+      ],
+      [
+        'Missing function documentation',
+        '((comment)? @documentation . (function_declaration) @function)',
+      ],
+      ['Long Method', '(function_declaration) @function'],
+    ] as const)('should place %s children by the layout', (id, expected) => {
+      const layout: SyntaxLayout = {
+        case: { via: 'switch_body' },
+        documentation: { preceding: true },
+      }
+      expect(printQuery(patterns[id].signature.query, binding, layout)).toBe(
+        expected,
+      )
+    })
+
+    it('should keep a wrapper required when its child is required', () => {
+      const query: NodeQuery = {
+        role: 'switch',
+        children: [{ role: 'case', quantifier: '+' }],
+      }
+      expect(printQuery(query, binding, { case: { via: 'switch_body' } })).toBe(
+        '(switch_statement (switch_body (switch_case)+))',
       )
     })
 

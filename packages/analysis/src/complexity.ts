@@ -1,7 +1,8 @@
 /** @file Compare cyclomatic complexity and structural observations across source revisions. */
 
 import { structure, growth } from './structure.js'
-import { babelAdapter } from './babel-binding.js'
+import { babelAdapter, functionLabel } from './babel-binding.js'
+import { functionNames } from './function-names.js'
 import { parse } from '@babel/parser'
 import * as ast from '@babel/types'
 import { Minimatch } from 'minimatch'
@@ -60,8 +61,7 @@ function snapshot(source: string, syntax: Syntax, policy: Policy) {
   const tree = parseModule(source, syntax)
   const shape = structure(babelAdapter(policy.documentation), patternEntries)
   const scores = new Map<string, number>()
-  const stack: string[] = []
-  const occurrences = new Map<string, number>()
+  const names = functionNames()
   ast.traverse(tree, {
     /**
      * Track function identity and decisions while entering the syntax tree.
@@ -70,25 +70,9 @@ function snapshot(source: string, syntax: Syntax, policy: Policy) {
      * @throws If structural analysis requires an unavailable location.
      */
     enter(node, ancestors) {
-      if (ast.isFunction(node)) {
-        const parent = ancestors.at(-1)?.node
-        let label = '(anonymous)'
-        if ('id' in node && node.id) label = node.id.name
-        else if ('key' in node && ast.isIdentifier(node.key))
-          label = node.key.name
-        else if (
-          ast.isVariableDeclarator(parent) &&
-          ast.isIdentifier(parent.id)
-        )
-          label = parent.id.name
-        const base = [...stack.slice(-1), label].join('.')
-        const n = (occurrences.get(base) ?? 0) + 1
-        occurrences.set(base, n)
-        const key = n === 1 ? base : base + ' #' + String(n)
-        stack.push(key)
-        scores.set(key, 1)
-      }
-      shape.enter(node, stack.at(-1) ?? '(module)', ancestors)
+      if (ast.isFunction(node))
+        scores.set(names.enter(functionLabel(node, ancestors.at(-1)?.node)), 1)
+      shape.enter(node, names.current(), ancestors)
       if (
         decisions.has(node.type) ||
         (ast.isSwitchCase(node) && node.test !== null) ||
@@ -98,7 +82,7 @@ function snapshot(source: string, syntax: Syntax, policy: Policy) {
           ast.isOptionalCallExpression(node)) &&
           node.optional)
       ) {
-        const scope = stack.at(-1) ?? '(module)'
+        const scope = names.current()
         scores.set(scope, (scores.get(scope) ?? 1) + 1)
       }
     },
@@ -108,7 +92,7 @@ function snapshot(source: string, syntax: Syntax, policy: Policy) {
      */
     exit(node) {
       shape.exit(node)
-      if (ast.isFunction(node)) stack.pop()
+      if (ast.isFunction(node)) names.leave()
     },
   })
   return { scores, shape }
