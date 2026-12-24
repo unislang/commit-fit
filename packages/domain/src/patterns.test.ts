@@ -3,13 +3,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   findPattern,
+  patternEntries,
   patternIds,
   patterns,
-  syntaxRoles,
   thresholdOf,
-  type Pattern,
   type PatternId,
 } from './patterns.js'
+import { patternSchema, type Pattern } from './pattern-schema.js'
 import { defaults } from './settings.js'
 
 describe('patterns.ts', () => {
@@ -24,33 +24,37 @@ describe('patterns.ts', () => {
     })
   })
 
+  describe('patternEntries', () => {
+    it('should pair each identifier with its pattern in traversal order', () => {
+      expect(patternEntries).toEqual(patternIds.map((id) => [id, patterns[id]]))
+    })
+  })
+
   describe('patterns', () => {
     it.each([
-      ['Long Parameter List', 'function', { kind: 'count', role: 'parameter' }],
+      ['Long Parameter List', 'function', 'parameter', 'count'],
       [
         'Missing function documentation',
         'function',
-        { kind: 'missing', role: 'documentation' },
+        'documentation',
+        'missing',
       ],
-      ['Long Method', 'function', { kind: 'span', unit: 'lines' }],
-      ['Loop nesting', 'loop', { kind: 'depth', role: 'loop' }],
-      [
-        'Nested conditionals',
-        'conditional',
-        { kind: 'depth', role: 'conditional' },
-      ],
-      ['Switch Statements', 'switch', { kind: 'count', role: 'case' }],
+      ['Long Method', 'function', 'function', 'span'],
+      ['Loop nesting', 'loop', 'loop', 'depth'],
+      ['Nested conditionals', 'conditional', 'conditional', 'depth'],
+      ['Switch Statements', 'switch', 'case', 'count'],
     ] as const)(
-      'should describe %s by a language-neutral signature',
-      (id, anchor, measure) => {
-        expect(patterns[id].signature).toEqual({
-          anchor,
-          scope: 'function',
-          measure,
-        })
-        expect(syntaxRoles).toContain(anchor)
+      'should anchor %s on a %s query and measure @%s by %s',
+      (id, role, capture, kind) => {
+        const { query, measure } = patterns[id].signature
+        expect(query.role).toBe(role)
+        expect(measure).toMatchObject({ kind, capture })
       },
     )
+
+    it.each(patternIds)('should satisfy the pattern schema for %s', (id) => {
+      expect(patternSchema.parse(patterns[id])).toEqual(patterns[id])
+    })
 
     it.each([
       ['Long Parameter List', undefined, undefined],
