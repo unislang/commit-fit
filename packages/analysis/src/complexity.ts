@@ -6,6 +6,7 @@ import * as ast from '@babel/types'
 import { Minimatch } from 'minimatch'
 import {
   defaults,
+  patternIds,
   type SourcePair,
   type Complexity,
   type Commit,
@@ -152,15 +153,7 @@ export function compareComplexity(
   }
 }
 
-const measurementRules = new Set([
-  'Complexity increase',
-  'Loop nesting',
-  'Long Method',
-  'Long Parameter List',
-  'Missing function documentation',
-  'Nested conditionals',
-  'Switch Statements',
-])
+const measurementRules = new Set<string>(['Complexity increase', ...patternIds])
 
 // Never treat a skipped or unparsable side as an empty file.
 /**
