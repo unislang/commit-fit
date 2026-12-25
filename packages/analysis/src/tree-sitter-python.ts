@@ -3,7 +3,16 @@
 import type { Node } from 'web-tree-sitter'
 import type { GrammarLanguage } from './tree-sitter-adapter.js'
 
-const separators = new Set(['positional_separator', 'keyword_separator'])
+/** Node types of declared parameters. Separators and comments are not parameters. */
+const parameterTypes = [
+  'identifier',
+  'default_parameter',
+  'typed_parameter',
+  'typed_default_parameter',
+  'list_splat_pattern',
+  'dictionary_splat_pattern',
+]
+const parameters = new Set(parameterTypes)
 
 /**
  * Find the definition a function belongs to, through any decorators.
@@ -30,8 +39,8 @@ export function hasReceiver(fn: Node) {
 }
 
 /**
- * List the parameters a caller passes, without `/` and `*` separators or the
- * `self` or `cls` receiver of a method.
+ * List the parameters a caller passes, without `/` and `*` separators,
+ * comments, or the `self` or `cls` receiver of a method.
  * @param fn - Function definition.
  * @returns Parameter nodes in declaration order.
  */
@@ -40,7 +49,7 @@ export function pythonParameters(fn: Node) {
   const declared = fn.namedChildren
     .filter(({ type }) => type === 'parameters')
     .flatMap(({ namedChildren }) => namedChildren)
-    .filter((p) => !separators.has(p.type))
+    .filter((p) => parameters.has(p.type))
   return hasReceiver(fn) ? declared.slice(1) : declared
 }
 
@@ -83,14 +92,7 @@ export const pythonLanguage: GrammarLanguage = {
   grammar: { package: 'tree-sitter-python', file: 'tree-sitter-python.wasm' },
   binding: {
     function: ['function_definition'],
-    parameter: [
-      'identifier',
-      'default_parameter',
-      'typed_parameter',
-      'typed_default_parameter',
-      'list_splat_pattern',
-      'dictionary_splat_pattern',
-    ],
+    parameter: parameterTypes,
     loop: ['for_statement', 'while_statement'],
     conditional: ['if_statement'],
     switch: ['match_statement'],

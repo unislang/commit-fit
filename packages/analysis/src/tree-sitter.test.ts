@@ -190,6 +190,45 @@ describe('tree-sitter.ts', () => {
       )
     })
 
+    it('should score every kind of Python decision', () => {
+      // One path each: except, except*, the conditional expression, both
+      // comprehension clauses, if, and, or, elif, the guarded case, while
+      // and for. The wildcard case adds none.
+      const source = [
+        'if ready:',
+        '    start()',
+        'def handle(items, flag):',
+        '    try:',
+        '        run()',
+        '    except ValueError:',
+        '        pass',
+        '    try:',
+        '        run()',
+        '    except* OSError:',
+        '        pass',
+        '    x = a if flag else b',
+        '    y = [i for i in items if i]',
+        '    if flag and items or x:',
+        '        pass',
+        '    elif y:',
+        '        pass',
+        '    match x:',
+        '        case 1 if flag:',
+        '            pass',
+        '        case _:',
+        '            pass',
+        '    while flag:',
+        '        for i in items:',
+        '            pass',
+      ].join('\n')
+      expect(ts.snapshot(source, 'python', 'off').scores).toEqual(
+        new Map([
+          ['(module)', 2],
+          ['handle', 14],
+        ]),
+      )
+    })
+
     it('should skip missing documentation for a grammar without a contract', () => {
       const kinds = [
         ...ts.measure('def f(a): pass', 'python', 'named').values(),

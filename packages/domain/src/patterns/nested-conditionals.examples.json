@@ -47,6 +47,24 @@
       "reports": []
     },
     {
+      "name": "A JavaScript else-if chain counts as nesting",
+      "syntax": "js",
+      "source": [
+        "function grade(n) {",
+        "  if (n > 90) return 'A'",
+        "  else if (n > 80) return 'B'",
+        "  else if (n > 70) return 'C'",
+        "  else return 'D'",
+        "}"
+      ],
+      "reports": [
+        {
+          "line": 4,
+          "value": 3
+        }
+      ]
+    },
+    {
       "name": "Three nested Python conditionals",
       "syntax": "python",
       "source": [
