@@ -16,13 +16,15 @@ import { syntaxRoles } from '@commit-fit/domain'
 import {
   childrenOf,
   functionLabel,
-  lines,
   parametersOf,
   roleOf,
   treeSitterAdapter,
   treeSitterBinding,
   treeSitterLayout,
+  tsxLanguage,
+  typescriptLanguage,
 } from './tree-sitter-binding.js'
+import { lines } from './tree-sitter-adapter.js'
 
 describe('tree-sitter-binding.ts', () => {
   const trees: Tree[] = []
@@ -92,6 +94,7 @@ describe('tree-sitter-binding.ts', () => {
       ['for (const a of b) {}', 'for_in_statement', 'loop'],
       ['do {} while (x)', 'do_statement', 'loop'],
       ['switch (x) { default: }', 'switch_default', 'case'],
+      ['function f(a) {}', 'required_parameter', undefined],
       ['function f(): void;', 'function_signature', undefined],
     ] as const)('should classify %j', (source, type, role) => {
       expect(roleOf(first(parse(source), type))).toBe(role)
@@ -135,13 +138,6 @@ describe('tree-sitter-binding.ts', () => {
     )
   })
 
-  describe('lines', () => {
-    it('should report one-based start and end lines', () => {
-      const fn = first(parse('\nfunction f() {\n}\n'), 'function_declaration')
-      expect(lines(fn)).toEqual({ start: { line: 2 }, end: { line: 3 } })
-    })
-  })
-
   describe('functionLabel', () => {
     it.each([
       ['function run() {}', 'function_declaration', 'run'],
@@ -177,6 +173,37 @@ describe('tree-sitter-binding.ts', () => {
       expect(
         adapter.contract(first(root, 'for_statement'), undefined),
       ).toBeUndefined()
+    })
+  })
+
+  describe('typescriptLanguage', () => {
+    it.each([
+      ['run?.()', 'call_expression', true],
+      ['run()', 'call_expression', false],
+      ['function f(a = 1) {}', 'required_parameter', true],
+      ['function f(a) {}', 'required_parameter', false],
+      ['function f(a?: number) {}', 'optional_parameter', false],
+      ['if (a) {}', 'if_statement', true],
+    ] as const)(
+      'should decide whether %j adds a path',
+      (source, type, adds) => {
+        expect(typescriptLanguage.decides?.(first(parse(source), type))).toBe(
+          adds,
+        )
+      },
+    )
+
+    it('should read TypeScript with its own grammar and JSX with TSX', () => {
+      expect(typescriptLanguage.grammar.file).toBe(
+        'tree-sitter-typescript.wasm',
+      )
+      expect(tsxLanguage).toEqual({
+        ...typescriptLanguage,
+        grammar: {
+          package: 'tree-sitter-typescript',
+          file: 'tree-sitter-tsx.wasm',
+        },
+      })
     })
   })
 })

@@ -63,6 +63,32 @@
         "}"
       ],
       "reports": []
+    },
+    {
+      "name": "A Python loop inside a loop",
+      "syntax": "python",
+      "source": [
+        "def pairs(left, right):",
+        "    for a in left:",
+        "        for b in right:",
+        "            emit(a, b)"
+      ],
+      "reports": [
+        {
+          "line": 3,
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "A Python comprehension is not a loop",
+      "syntax": "python",
+      "source": [
+        "def flat(rows):",
+        "    for row in rows:",
+        "        yield [c for c in row]"
+      ],
+      "reports": []
     }
   ]
 }

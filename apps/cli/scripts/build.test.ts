@@ -43,6 +43,17 @@ describe('build.ts', async () => {
           })
         : 'Notices',
     ),
+    // Grammar packages publish their terms in a license file.
+    readdirSync: vi.fn(() => [
+      {
+        name: 'LICENSE',
+        /**
+         * Report the entry as a regular file.
+         * @returns True.
+         */
+        isFile: () => true,
+      },
+    ]),
     mkdirSync: vi.fn(),
     copyFileSync: vi.fn(),
     chmodSync: vi.fn(),
@@ -73,7 +84,17 @@ describe('build.ts', async () => {
           bundle: true,
         }),
       )
-      expect(copyFileSync).toHaveBeenCalledTimes(8)
+      expect(copyFileSync).toHaveBeenCalledTimes(12)
+      expect(copyFileSync).toHaveBeenCalledWith(
+        expect.stringMatching(/web-tree-sitter[\\/]web-tree-sitter\.wasm$/),
+        'dist/web-tree-sitter.wasm',
+      )
+      expect(copyFileSync).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /tree-sitter-python[\\/]tree-sitter-python\.wasm$/,
+        ),
+        'dist/tree-sitter-python.wasm',
+      )
       expect(copyFileSync).toHaveBeenCalledWith(
         expect.any(URL),
         'dist/dashboard.html',
@@ -82,6 +103,8 @@ describe('build.ts', async () => {
       expect(chmodSync).toHaveBeenCalledWith('dist/index.js', 0o755)
       const manifest = vi.mocked(writeFileSync).mock.calls.at(-1)?.[1]
       expect(manifest).toContain('dist/chunk-one.js')
+      expect(manifest).toContain('dist/tree-sitter-python.wasm')
+      expect(manifest).not.toContain('tree-sitter-typescript')
       expect(manifest).toContain('optionalDependencies')
       expect(manifest).not.toMatch(
         /workspace:|private|devDependencies|postinstall/,

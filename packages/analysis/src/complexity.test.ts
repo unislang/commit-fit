@@ -1,7 +1,11 @@
 /** @file Test complexity deltas, exclusions and repeat measurement. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
-import { compareComplexity, measureComplexity } from './complexity.js'
+import {
+  compareComplexity,
+  compareSnapshots,
+  measureComplexity,
+} from './complexity.js'
 import { analyze } from './analyze-commit.js'
 import { defaults, settingsSchema, matchesSearch } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
@@ -101,7 +105,59 @@ describe('complexity.ts', () => {
     })
   })
 
+  describe('compareSnapshots', () => {
+    it('should diff scores by function and report structural growth', () => {
+      const left = {
+        scores: new Map([['a', 2]]),
+        shape: { measurements: new Map() },
+      }
+      const right = {
+        scores: new Map([
+          ['a', 2],
+          ['b', 3],
+        ]),
+        shape: { measurements: new Map() },
+      }
+      expect(
+        compareSnapshots(left, right, defaults.analysis.complexity),
+      ).toEqual({
+        before: 2,
+        after: 5,
+        delta: 3,
+        functions: [{ name: 'b', before: 0, after: 3, delta: 3 }],
+      })
+    })
+  })
+
   describe('measureComplexity', () => {
+    it('should measure a grammar language through the supplied scorer', () => {
+      const grammar = vi.fn((source: string) => ({
+        scores: new Map([['f', source ? 3 : 1]]),
+        shape: { measurements: new Map() },
+      }))
+      const pair = { before: '', after: 'def f(): ...' }
+      const result = measureComplexity(
+        commit('job.py'),
+        () => new Map([['job.py', pair]]),
+        defaults.analysis.complexity,
+        grammar,
+      )
+      expect(grammar.mock.calls).toEqual([
+        ['', 'python', defaults.analysis.complexity],
+        ['def f(): ...', 'python', defaults.analysis.complexity],
+      ])
+      expect(result.files[0]?.complexity).toMatchObject({ before: 1, after: 3 })
+    })
+
+    it('should record a grammar language as unsupported without a scorer', () => {
+      const load = vi.fn(() => new Map())
+      const result = measureComplexity(commit('job.py'), load)
+      expect(load).toHaveBeenCalledTimes(0)
+      expect(result.files[0]?.unmeasured).toBe(
+        'Excluded, binary or unsupported',
+      )
+    })
+
     it('should skip binaries, excluded files, missing blobs and either broken revision', () => {
       let c = commit(
         'a.ts',

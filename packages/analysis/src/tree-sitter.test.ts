@@ -11,10 +11,17 @@ import {
   vi,
 } from 'vitest'
 import type { Node } from 'web-tree-sitter'
-import { patternEntries, patternIds } from '@commit-fit/domain'
+import { patternEntries, patternIds, patterns } from '@commit-fit/domain'
 import { measureStructure } from './babel-structure.js'
 import { childrenOf, roleOf } from './tree-sitter-binding.js'
-import { treeSitterStructure, walk } from './tree-sitter.js'
+import {
+  grammarLanguages,
+  runtimeFile,
+  treeSitterStructure,
+  walk,
+} from './tree-sitter.js'
+import { compareComplexity } from './complexity.js'
+import { createRequire } from 'node:module'
 
 describe('tree-sitter.ts', () => {
   // Synthetic code covering syntax the repository's own sources rarely use.
@@ -170,7 +177,65 @@ describe('tree-sitter.ts', () => {
     })
   })
 
-  describe('measureTree', () => {
+  describe('snapshotTree', () => {
+    it.each([
+      ['edge-case', fixture],
+      ['parenthesized', parenthesized],
+      ['portable', portable],
+    ])('should score %s functions as Babel does', (_, source) => {
+      const babel = compareComplexity({ before: '', after: source }, 'ts')
+      const scores = ts.snapshot(source, 'ts', 'off').scores
+      expect(Object.fromEntries(scores)).toEqual(
+        Object.fromEntries(babel.functions.map((f) => [f.name, f.after])),
+      )
+    })
+
+    it('should score every kind of Python decision', () => {
+      // One path each: except, except*, the conditional expression, both
+      // comprehension clauses, if, and, or, elif, the guarded case, while
+      // and for. The wildcard case adds none.
+      const source = [
+        'if ready:',
+        '    start()',
+        'def handle(items, flag):',
+        '    try:',
+        '        run()',
+        '    except ValueError:',
+        '        pass',
+        '    try:',
+        '        run()',
+        '    except* OSError:',
+        '        pass',
+        '    x = a if flag else b',
+        '    y = [i for i in items if i]',
+        '    if flag and items or x:',
+        '        pass',
+        '    elif y:',
+        '        pass',
+        '    match x:',
+        '        case 1 if flag:',
+        '            pass',
+        '        case _:',
+        '            pass',
+        '    while flag:',
+        '        for i in items:',
+        '            pass',
+      ].join('\n')
+      expect(ts.snapshot(source, 'python', 'off').scores).toEqual(
+        new Map([
+          ['(module)', 2],
+          ['handle', 14],
+        ]),
+      )
+    })
+
+    it('should skip missing documentation for a grammar without a contract', () => {
+      const kinds = [
+        ...ts.measure('def f(a): pass', 'python', 'named').values(),
+      ].map((m) => m.kind)
+      expect(kinds).toEqual(['Long Parameter List', 'Long Method'])
+    })
+
     it.each(modes)(
       'should match Babel on edge-case syntax in %s mode',
       (mode) => {
@@ -217,6 +282,62 @@ describe('tree-sitter.ts', () => {
         ).toContain(JSON.stringify(['f', 'Long Method']))
       },
     )
+
+    it('should load only the requested grammars, through the locator', async () => {
+      const locate = vi.fn((file: { package: string; file: string }) =>
+        createRequire(import.meta.url).resolve(file.package + '/' + file.file),
+      )
+      const python = await treeSitterStructure({ syntaxes: ['python'], locate })
+      expect(locate).toHaveBeenCalledTimes(1)
+      expect(locate).toHaveBeenCalledWith(grammarLanguages.python.grammar)
+      expect(() => python.parse('x', 'ts')).toThrow(
+        'No tree-sitter grammar loaded for ts',
+      )
+      expect(python.snapshot('def f(): pass', 'python', 'off').scores).toEqual(
+        new Map([['f', 1]]),
+      )
+      python.dispose()
+    })
+
+    it('should share one grammar between dialects that use it', async () => {
+      const locate = vi.fn((file: { package: string; file: string }) =>
+        createRequire(import.meta.url).resolve(file.package + '/' + file.file),
+      )
+      const scripts = await treeSitterStructure({
+        syntaxes: ['js', 'jsx', 'tsx'],
+        locate,
+      })
+      expect(locate.mock.calls).toEqual([[grammarLanguages.tsx.grammar]])
+      scripts.dispose()
+    })
+
+    it('should name the runtime file hosts must ship', () => {
+      expect(runtimeFile).toEqual({
+        package: 'web-tree-sitter',
+        file: 'web-tree-sitter.wasm',
+      })
+    })
+
+    it.each(patternIds.filter((id) => id !== 'Missing function documentation'))(
+      'should compile the %s query for the Python grammar',
+      (id) => {
+        const entry = patternEntries.find(([key]) => key === id)
+        const query = entry && ts.query(entry[1].signature.query, 'python')
+        expect(query?.captureNames).toContain(
+          entry?.[1].signature.measure.capture,
+        )
+        query?.delete()
+      },
+    )
+
+    it('should refuse a documentation query for Python', () => {
+      expect(() =>
+        ts.query(
+          patterns['Missing function documentation'].signature.query,
+          'python',
+        ),
+      ).toThrow('The binding has no node type for the documentation role')
+    })
 
     it('should reject a source with a syntax error', () => {
       expect(() => ts.measure('function (', 'ts', 'named')).toThrow(
