@@ -29,6 +29,20 @@
       "syntax": "jsx",
       "source": ["const View = () => {", "  return <main />", "}"],
       "reports": []
+    },
+    {
+      "name": "Four Python lines at a limit of four",
+      "syntax": "python",
+      "settings": {
+        "longMethodLines": 4
+      },
+      "source": ["def setup():", "    load()", "    start()", "    finish()"],
+      "reports": [
+        {
+          "line": 1,
+          "value": 4
+        }
+      ]
     }
   ]
 }

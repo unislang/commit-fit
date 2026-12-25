@@ -1,4 +1,4 @@
-/** @file Verify that every contributed pattern reports its examples identically with Babel and tree-sitter. */
+/** @file Verify that every contributed pattern reports its examples as pinned with tree-sitter, and identically with Babel for JavaScript and TypeScript. */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -14,6 +14,7 @@ import {
 } from 'vitest'
 import {
   defaults,
+  isScriptSyntax,
   patternExamplesSchema,
   patternIds,
   patternSlug,
@@ -37,6 +38,13 @@ describe('pattern-examples.ts', () => {
   const cases = catalog.flatMap(({ pattern, examples }) =>
     examples.map((example) => [pattern, example.name, example] as const),
   )
+  // Babel reads only JavaScript and TypeScript, so only they have a second parser.
+  const scripts = cases.flatMap(([pattern, name, example]) => {
+    const { syntax } = example
+    return isScriptSyntax(syntax)
+      ? [[pattern, name, { ...example, syntax }] as const]
+      : []
+  })
   let ts: Awaited<ReturnType<typeof treeSitterStructure>>
 
   /**
@@ -115,7 +123,7 @@ describe('pattern-examples.ts', () => {
   })
 
   describe('examples', () => {
-    it.each(cases)(
+    it.each(scripts)(
       'should report %s · %s as pinned with Babel',
       (pattern, _, example) => {
         const source = example.source.join('\n')
@@ -141,7 +149,7 @@ describe('pattern-examples.ts', () => {
       },
     )
 
-    it.each(cases)(
+    it.each(scripts)(
       'should measure every function in %s · %s alike with both parsers',
       (pattern, _, example) => {
         const source = example.source.join('\n')

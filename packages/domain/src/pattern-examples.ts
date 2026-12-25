@@ -2,6 +2,7 @@
 
 import { z } from 'zod'
 import { thresholdSettings } from './pattern-schema.js'
+import { syntaxes } from './syntax.js'
 
 const position = z.int().positive()
 
@@ -12,7 +13,7 @@ const position = z.int().positive()
  */
 export const patternExampleSchema = z.object({
   name: z.string().min(1),
-  syntax: z.enum(['js', 'jsx', 'ts', 'tsx']),
+  syntax: z.enum(syntaxes),
   documentation: z.enum(['off', 'exports', 'named']).default('exports'),
   /** Threshold settings that replace the defaults, to keep a sample short. */
   settings: z

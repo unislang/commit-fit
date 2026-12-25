@@ -1,17 +1,9 @@
-/** @file Map language-neutral syntax roles to tree-sitter TypeScript and TSX node types. */
+/** @file Describe the tree-sitter TypeScript and TSX grammars: roles, parameters, names, decisions and contracts. */
 
 import type { Node } from 'web-tree-sitter'
-import {
-  syntaxRoles,
-  type Settings,
-  type SyntaxBinding,
-  type SyntaxLayout,
-  type SyntaxRole,
-} from '@commit-fit/domain'
-import type { SyntaxAdapter } from './structure.js'
+import type { SyntaxBinding, SyntaxLayout } from '@commit-fit/domain'
+import { grammarReader, type GrammarLanguage } from './tree-sitter-adapter.js'
 import { parentOf, treeSitterContract } from './tree-sitter-contract.js'
-
-type Mode = Settings['analysis']['complexity']['documentation']
 
 /**
  * Node types of the tree-sitter TypeScript and TSX grammars for each role.
@@ -50,22 +42,6 @@ export const treeSitterLayout = {
   documentation: { preceding: true },
 } as const satisfies SyntaxLayout
 
-const layout: SyntaxLayout = treeSitterLayout
-const roles = new Map<string, SyntaxRole>(
-  syntaxRoles.flatMap((role) =>
-    treeSitterBinding[role].map((type) => [type, role] as const),
-  ),
-)
-
-/**
- * Classify a tree-sitter node by its language-neutral role.
- * @param node - Named syntax node.
- * @returns The bound role, or undefined for nodes outside every pattern.
- */
-export function roleOf(node: Node) {
-  return roles.get(node.type)
-}
-
 /**
  * List the parameters a caller passes, excluding a TypeScript `this`
  * annotation. A bare arrow parameter, as in `x => x`, has no list.
@@ -78,41 +54,9 @@ export function parametersOf(fn: Node) {
     return [fn.childForFieldName('parameter')].filter((p) => p !== null)
   return list.namedChildren.filter(
     (p) =>
-      roleOf(p) === 'parameter' &&
+      (p.type === 'required_parameter' || p.type === 'optional_parameter') &&
       p.childForFieldName('pattern')?.type !== 'this',
   )
-}
-
-/**
- * Count the children of a node that the binding assigns to a role, looking
- * inside the wrapper node that the layout names for that role.
- * @param node - Parent syntax node, such as a switch statement.
- * @param role - Role of the children to count, such as case.
- * @returns Number of matching child nodes.
- */
-export function childrenOf(node: Node, role: SyntaxRole) {
-  if (role === 'parameter')
-    return roleOf(node) === 'function' ? parametersOf(node).length : 0
-  const placement = layout[role]
-  const holders =
-    placement !== undefined && 'via' in placement
-      ? node.namedChildren.filter(({ type }) => type === placement.via)
-      : [node]
-  return holders
-    .flatMap(({ namedChildren }) => namedChildren)
-    .filter((child) => roleOf(child) === role).length
-}
-
-/**
- * Read a node's line span in the one-based numbering Babel reports.
- * @param node - Syntax node.
- * @returns Start and end lines.
- */
-export function lines(node: Node) {
-  return {
-    start: { line: node.startPosition.row + 1 },
-    end: { line: node.endPosition.row + 1 },
-  }
 }
 
 /**
@@ -136,24 +80,63 @@ export function functionLabel(fn: Node) {
 }
 
 /**
- * Adapt tree-sitter syntax trees for the language-neutral pattern evaluator.
- * Nodes know their parents, so contracts need no traversal context.
- * @param mode - Which function declarations require JSDoc.
- * @returns Role, child count, line span and contract readers for tree-sitter nodes.
+ * The TypeScript grammar. Decisions mirror the Babel scorer: branches, loops,
+ * catches, non-default cases, short-circuit operators and assignments, default
+ * values and optional chains.
  */
-export function treeSitterAdapter(mode: Mode): SyntaxAdapter<Node, undefined> {
-  return {
-    roleOf,
-    childrenOf,
-    lines,
-    /**
-     * Read the contract of a function node.
-     * @param node - Node that opens a function scope.
-     * @returns The contract, or undefined for nodes that are not functions.
-     */
-    contract: (node) =>
-      roleOf(node) === 'function'
-        ? treeSitterContract(node, parametersOf(node), mode)
-        : undefined,
-  }
+export const typescriptLanguage: GrammarLanguage = {
+  grammar: {
+    package: 'tree-sitter-typescript',
+    file: 'tree-sitter-typescript.wasm',
+  },
+  binding: treeSitterBinding,
+  layout: treeSitterLayout,
+  parameters: parametersOf,
+  label: functionLabel,
+  contract: treeSitterContract,
+  decisions: [
+    'if_statement',
+    'ternary_expression',
+    'for_statement',
+    'for_in_statement',
+    'while_statement',
+    'do_statement',
+    'catch_clause',
+    'switch_case',
+    'required_parameter',
+    'optional_parameter',
+    'assignment_pattern',
+    'object_assignment_pattern',
+    'optional_chain',
+    'call_expression',
+  ],
+  operators: ['&&', '||', '??', '&&=', '||=', '??='],
+  /**
+   * Count a parameter only with a default value, and a call only when it is
+   * optional, as in `run?.()`, whose `?.` token has no node of its own.
+   * @param node - Decision node.
+   * @returns False for a plain parameter or call.
+   */
+  decides(node) {
+    if (node.type === 'call_expression')
+      return node.children.some((child) => child.type === '?.')
+    return (
+      !node.type.endsWith('_parameter') ||
+      node.childForFieldName('value') !== null
+    )
+  },
 }
+
+/** The TSX grammar, which also reads JavaScript and JSX. */
+export const tsxLanguage: GrammarLanguage = {
+  ...typescriptLanguage,
+  grammar: { package: 'tree-sitter-typescript', file: 'tree-sitter-tsx.wasm' },
+}
+
+const typescript = grammarReader(typescriptLanguage)
+
+/** Classify a TypeScript node by its role. */
+export const { roleOf, childrenOf } = typescript
+
+/** Adapt TypeScript trees for the pattern evaluator. */
+export const treeSitterAdapter = typescript.adapter

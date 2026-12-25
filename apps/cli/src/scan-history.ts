@@ -13,7 +13,9 @@ import {
   compile,
   inventory,
   automationInventory,
+  type GrammarSnapshot,
 } from '@commit-fit/analysis'
+import { loadGrammars } from './grammars.js'
 import {
   defaults,
   inferenceDefaults,
@@ -47,7 +49,8 @@ export async function scanHistory(
 ): Promise<Report> {
   const settings = opts.settings ?? defaults
   const repo = repository(repoPath, settings.git)
-  const input = { repoPath, repo, settings, opts, progress }
+  const grammars = await loadGrammars(settings.analysis.complexity)
+  const input = { repoPath, repo, settings, opts, progress, grammars }
   const cache = settings.cache
   if (!cache || (!cache.analysis && !cache.reviews)) return collect(input)
   const policy = fingerprint(['file-roles-v1', settings.analysis, settings.git])
@@ -73,6 +76,7 @@ type RevisionContext = {
   enrich: ReturnType<typeof inventory>
   scanned: ReadonlySet<string>
   store: Results | undefined
+  grammars: GrammarSnapshot | undefined
 }
 
 /**
@@ -123,11 +127,11 @@ async function measureRevision(
     scanned: patch,
     load: readSources,
   })
-  const enriched = enrich(c, input.message, scanned)
   return measureComplexity(
-    enriched.commit,
+    enrich(c, input.message, scanned).commit,
     readSources,
     settings.analysis.complexity,
+    context.grammars,
   )
 }
 
@@ -139,7 +143,7 @@ async function measureRevision(
  * @throws If Git, inference, analysis or checkpoint persistence fails.
  */
 async function collect(
-  input: Pick<RevisionContext, 'repo' | 'settings' | 'opts'> & {
+  input: Pick<RevisionContext, 'repo' | 'settings' | 'opts' | 'grammars'> & {
     repoPath: string
     progress: Progress
   },
@@ -154,7 +158,7 @@ async function collect(
   const scanned = new Set(ids)
   const commits: Commit[] = []
   const enrich = inventory(repo, settings.analysis.discovery)
-  const context = { repo, opts, settings, store, enrich, scanned, review }
+  const context = { ...input, store, enrich, scanned, review }
   for (const id of ids) {
     const hit = store?.load(id, scanned)
     const measured = hit ?? (await measureRevision(id, context))

@@ -70,6 +70,26 @@ describe('architecture.ts', () => {
   }
 
   /**
+   * Check that a workspace package publishes a subpath entry.
+   * @param name - Package directory under packages.
+   * @param subpath - Entry after the package name, such as `tree-sitter`.
+   * @returns True when the package manifest exports the subpath.
+   */
+  function exported(name: string, subpath: string) {
+    const manifest: unknown = JSON.parse(
+      readFileSync('packages/' + name + '/package.json', 'utf8'),
+    )
+    return (
+      typeof manifest === 'object' &&
+      manifest !== null &&
+      'exports' in manifest &&
+      typeof manifest.exports === 'object' &&
+      manifest.exports !== null &&
+      './' + subpath in manifest.exports
+    )
+  }
+
+  /**
    * Enforce public package exports and disallow dependencies from lower-level UI modules back into the application.
    * @param file - Importing source path.
    * @param specifier - Literal module name.
@@ -79,10 +99,16 @@ describe('architecture.ts', () => {
   function resolveImport(file: string, specifier: string) {
     const owner = file.split('/').slice(0, 2).join('/')
     if (specifier.startsWith('@commit-fit/')) {
-      const dependency = specifier.slice('@commit-fit/'.length)
-      if (!dependencies[owner]?.includes(dependency))
+      const [dependency = '', ...rest] = specifier
+        .slice('@commit-fit/'.length)
+        .split('/')
+      const subpath = rest.join('/')
+      if (
+        !dependencies[owner]?.includes(dependency) ||
+        (subpath && !exported(dependency, subpath))
+      )
         throw Error(file + ' cannot import ' + specifier)
-      return 'packages/' + dependency + '/src/index.ts'
+      return 'packages/' + dependency + '/src/' + (subpath || 'index') + '.ts'
     }
     if (!specifier.startsWith('.')) return ''
     const target = posix
@@ -184,6 +210,15 @@ describe('architecture.ts', () => {
         '../../ai/src/index.js',
       ])
         expect(() => resolveImport(file, name)).toThrow()
+      expect(() =>
+        resolveImport('apps/cli/src/value.ts', '@commit-fit/analysis/internal'),
+      ).toThrow()
+      expect(
+        resolveImport(
+          'apps/cli/src/value.ts',
+          '@commit-fit/analysis/tree-sitter',
+        ),
+      ).toBe('packages/analysis/src/tree-sitter.ts')
       expect(() =>
         resolveImport(
           'packages/dashboard/src/browser/shared/module.ts',
