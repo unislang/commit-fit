@@ -72,7 +72,11 @@ describe('structure.ts', () => {
       summary: 'Test pattern.',
       signature,
       threshold: { value },
+      rationale: 'Test threshold.',
       remediation: { hint: 'Hint', advice: 'Advice.' },
+      translations: {
+        es: { summary: 'Patrón de prueba.', hint: 'Pista', advice: 'Consejo.' },
+      },
     }
   }
 

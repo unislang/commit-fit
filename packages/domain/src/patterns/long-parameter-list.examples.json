@@ -1,0 +1,60 @@
+{
+  "pattern": "Long Parameter List",
+  "examples": [
+    {
+      "name": "Six parameters",
+      "syntax": "ts",
+      "documentation": "off",
+      "source": [
+        "export function schedule(start, end, zone, owner, repeat, notify) {}"
+      ],
+      "reports": [
+        {
+          "line": 1,
+          "value": 6
+        }
+      ]
+    },
+    {
+      "name": "A component with seven parameters",
+      "syntax": "tsx",
+      "source": [
+        "const Card = (title, body, footer, icon, tone, size, onClose) => <div />"
+      ],
+      "reports": [
+        {
+          "line": 1,
+          "value": 7
+        }
+      ]
+    },
+    {
+      "name": "Five parameters",
+      "syntax": "js",
+      "source": ["function move(x, y, z, speed, easing) {}"],
+      "reports": []
+    },
+    {
+      "name": "A this parameter is not counted",
+      "syntax": "ts",
+      "source": [
+        "function bind(this: Window, a: number, b: number, c: number, d: number, e: number) {}"
+      ],
+      "reports": []
+    },
+    {
+      "name": "A lower limit",
+      "syntax": "ts",
+      "settings": {
+        "maxParameters": 1
+      },
+      "source": ["function pair(left, right) {}"],
+      "reports": [
+        {
+          "line": 1,
+          "value": 2
+        }
+      ]
+    }
+  ]
+}
