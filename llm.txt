@@ -24,6 +24,7 @@ Git → analysis → reporting → CLI → offline dashboard, JSON and CSV
 - Shared schema, default, search or range → [domain](packages/domain/src/README.md)
 - History, diff decoding or title rewrites → [Git](packages/git/src/README.md)
 - Complexity, findings, health or manifests → [analysis](packages/analysis/src/README.md)
+- New or changed structural pattern → [pattern contributions](packages/domain/src/patterns/README.md)
 - Dependent modules or test gaps → [change impact](docs/change-impact.md)
 - Author comparisons → [signals and eligibility](docs/contributors.md)
 - Trends, role metrics or export rows → [reporting](packages/reporting/src/README.md)

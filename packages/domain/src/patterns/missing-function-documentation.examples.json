@@ -1,0 +1,69 @@
+{
+  "pattern": "Missing function documentation",
+  "examples": [
+    {
+      "name": "An undocumented export",
+      "syntax": "ts",
+      "source": [
+        "export function total(items) {",
+        "  return items.length",
+        "}"
+      ],
+      "reports": [
+        {
+          "line": 1,
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "A documented export",
+      "syntax": "ts",
+      "source": [
+        "/**",
+        " * Count the items.",
+        " * @param items - Items to count.",
+        " * @returns The number of items.",
+        " */",
+        "export function total(items) {",
+        "  return items.length",
+        "}"
+      ],
+      "reports": []
+    },
+    {
+      "name": "A private helper under the exports mode",
+      "syntax": "ts",
+      "source": ["function helper(x) {", "  return x", "}"],
+      "reports": []
+    },
+    {
+      "name": "A private helper under the named mode",
+      "syntax": "ts",
+      "documentation": "named",
+      "source": ["function helper(x) {", "  return x", "}"],
+      "reports": [
+        {
+          "line": 1,
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "A missing parameter tag",
+      "syntax": "js",
+      "source": [
+        "/**",
+        " * Greet someone.",
+        " */",
+        "export function greet(name) {}"
+      ],
+      "reports": [
+        {
+          "line": 4,
+          "value": 1
+        }
+      ]
+    }
+  ]
+}

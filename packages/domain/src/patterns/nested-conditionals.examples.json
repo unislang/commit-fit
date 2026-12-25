@@ -1,0 +1,50 @@
+{
+  "pattern": "Nested conditionals",
+  "examples": [
+    {
+      "name": "Three nested conditionals",
+      "syntax": "ts",
+      "source": [
+        "function check(a, b, c) {",
+        "  if (a) {",
+        "    if (b) {",
+        "      if (c) return true",
+        "    }",
+        "  }",
+        "  return false",
+        "}"
+      ],
+      "reports": [
+        {
+          "line": 4,
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "Two nested conditionals",
+      "syntax": "ts",
+      "source": [
+        "function check(a, b) {",
+        "  if (a) {",
+        "    if (b) return true",
+        "  }",
+        "  return false",
+        "}"
+      ],
+      "reports": []
+    },
+    {
+      "name": "Guard clauses",
+      "syntax": "js",
+      "source": [
+        "function check(a, b, c) {",
+        "  if (!a) return false",
+        "  if (!b) return false",
+        "  return Boolean(c)",
+        "}"
+      ],
+      "reports": []
+    }
+  ]
+}

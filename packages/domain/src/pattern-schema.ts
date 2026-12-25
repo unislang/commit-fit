@@ -143,18 +143,47 @@ export const thresholdSchema = z.union([
 ])
 export type Threshold = z.infer<typeof thresholdSchema>
 
-/** One structural pattern: what it matches, when it reports and how to address it. */
-export const patternSchema = z.object({
-  summary: z.string().min(1),
-  signature: signatureSchema,
-  threshold: thresholdSchema,
-  remediation: z.object({
-    hint: z.string().min(1),
-    advice: z.string().min(1),
-  }),
-  /** Label for a before and after chart of the measurement. */
-  metric: z.string().min(1).optional(),
-  /** Reviewer guidance that replaces the default priority rationale. */
-  review: z.string().min(1).optional(),
+const text = z.string().min(1)
+
+/** The reader-facing text of a pattern in one language. */
+export const patternTextSchema = z.object({
+  summary: text,
+  hint: text,
+  advice: text,
+  metric: text.optional(),
+  review: text.optional(),
 })
+export type PatternText = z.infer<typeof patternTextSchema>
+
+/** Optional text fields that a translation must provide exactly when English does. */
+const optionalText = ['metric', 'review'] as const
+
+/** One structural pattern: what it matches, when it reports and how to address it. */
+export const patternSchema = z
+  .object({
+    summary: text,
+    signature: signatureSchema,
+    threshold: thresholdSchema,
+    /** Why the threshold sits where it does, for reviewers of a contribution. */
+    rationale: text,
+    remediation: z.object({ hint: text, advice: text }),
+    /** Label for a before and after chart of the measurement. */
+    metric: text.optional(),
+    /** Reviewer guidance that replaces the default priority rationale. */
+    review: text.optional(),
+    /** The same text in each supported language other than English. */
+    translations: z.object({ es: patternTextSchema }),
+  })
+  .superRefine((pattern, context) => {
+    for (const field of optionalText)
+      if (
+        (pattern[field] === undefined) !==
+        (pattern.translations.es[field] === undefined)
+      )
+        context.addIssue({
+          code: 'custom',
+          path: ['translations', 'es', field],
+          message: 'Translate ' + field + ' exactly when English has it',
+        })
+  })
 export type Pattern = z.infer<typeof patternSchema>

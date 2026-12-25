@@ -5,6 +5,7 @@ import {
   locateCapture,
   nodeQuerySchema,
   patternSchema,
+  patternTextSchema,
   resolveCapture,
   signatureSchema,
   syntaxRoles,
@@ -141,30 +142,84 @@ describe('pattern-schema.ts', () => {
   })
 
   describe('patternSchema', () => {
-    it('should accept a pattern defined only as data', () => {
-      const pattern = {
-        summary: 'A switch has many cases.',
-        signature: {
-          query: choice,
-          measure: { kind: 'count', capture: 'case' },
+    const pattern = {
+      summary: 'A switch has many cases.',
+      signature: {
+        query: choice,
+        measure: { kind: 'count', capture: 'case' },
+      },
+      threshold: { value: 3 },
+      rationale: 'Three cases already read better as a lookup.',
+      remediation: { hint: 'Split', advice: 'Split the switch.' },
+      translations: {
+        es: {
+          summary: 'Un switch tiene muchos casos.',
+          hint: 'Dividir',
+          advice: 'Divide el switch.',
         },
-        threshold: { value: 3 },
-        remediation: { hint: 'Split', advice: 'Split the switch.' },
-      }
+      },
+    }
+
+    it('should accept a pattern defined only as data', () => {
       expect(patternSchema.parse(pattern)).toEqual(pattern)
     })
 
-    it('should reject a pattern without remediation advice', () => {
-      expect(
-        patternSchema.safeParse({
-          summary: 'x',
-          signature: {
-            query: choice,
-            measure: { kind: 'count', capture: 'case' },
+    it.each([
+      ['remediation advice', { remediation: { hint: 'x', advice: '' } }],
+      ['a rationale', { rationale: '' }],
+      ['a translation', { translations: {} }],
+    ])('should reject a pattern without %s', (_, change) => {
+      expect(patternSchema.safeParse({ ...pattern, ...change }).success).toBe(
+        false,
+      )
+    })
+
+    it.each([
+      ['metric', { ...pattern, metric: 'Cases' }],
+      [
+        'review',
+        {
+          ...pattern,
+          translations: {
+            es: { ...pattern.translations.es, review: 'Revisa.' },
           },
-          threshold: { value: 1 },
-          remediation: { hint: 'x', advice: '' },
-        }).success,
+        },
+      ],
+    ])(
+      'should require the %s translation exactly when English has it',
+      (field, invalid) => {
+        const result = patternSchema.safeParse(invalid)
+        expect(result.error?.issues).toMatchObject([
+          {
+            path: ['translations', 'es', field],
+            message: 'Translate ' + field + ' exactly when English has it',
+          },
+        ])
+      },
+    )
+
+    it('should accept matching optional text in both languages', () => {
+      const complete = {
+        ...pattern,
+        metric: 'Cases',
+        review: 'Review.',
+        translations: {
+          es: {
+            ...pattern.translations.es,
+            metric: 'Casos',
+            review: 'Revisa.',
+          },
+        },
+      }
+      expect(patternSchema.parse(complete)).toEqual(complete)
+    })
+  })
+
+  describe('patternTextSchema', () => {
+    it('should reject empty text', () => {
+      expect(
+        patternTextSchema.safeParse({ summary: '', hint: 'h', advice: 'a' })
+          .success,
       ).toBe(false)
     })
   })
