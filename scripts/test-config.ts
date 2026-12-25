@@ -20,24 +20,31 @@ const integration = [
   '*.config.test.ts',
 ]
 
+// Subpath entries come first: a package alias also matches its subpaths.
+const aliases: [string, string][] = [
+  [
+    '@commit-fit/analysis/tree-sitter',
+    resolve('packages/analysis/src/tree-sitter.ts'),
+  ],
+  ...[
+    'domain',
+    'analysis',
+    'ai',
+    'git',
+    'i18n',
+    'dashboard',
+    'replay',
+    'composition',
+    'reporting',
+  ].map((name): [string, string] => [
+    '@commit-fit/' + name,
+    resolve('packages', name, 'src/index.ts'),
+  ]),
+]
+
 export default defineConfig({
   resolve: {
-    alias: Object.fromEntries(
-      [
-        'domain',
-        'analysis',
-        'ai',
-        'git',
-        'i18n',
-        'dashboard',
-        'replay',
-        'composition',
-        'reporting',
-      ].map((name) => [
-        '@commit-fit/' + name,
-        resolve('packages', name, 'src/index.ts'),
-      ]),
-    ),
+    alias: Object.fromEntries(aliases),
   },
   test: {
     reporters: ['default', inventory],

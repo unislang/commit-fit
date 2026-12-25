@@ -8,16 +8,21 @@ import * as ast from '@babel/types'
 import { Minimatch } from 'minimatch'
 import {
   defaults,
+  isScriptSyntax,
   patternEntries,
   patternIds,
   type SourcePair,
   type Complexity,
   type Commit,
   type Settings,
+  type GrammarSyntax,
+  type PatternId,
+  type ScriptSyntax,
 } from '@commit-fit/domain'
 
 type Policy = Settings['analysis']['complexity']
-type Syntax = Policy['languages'][number]['syntax']
+type Syntax = ScriptSyntax
+type AnySyntax = Policy['languages'][number]['syntax']
 const decisions = new Set<string>([
   'IfStatement',
   'ConditionalExpression',
@@ -98,6 +103,19 @@ function snapshot(source: string, syntax: Syntax, policy: Policy) {
   return { scores, shape }
 }
 
+/** Function scores and pattern measurements of one source version. */
+export type Snapshot = {
+  scores: ReadonlyMap<string, number>
+  shape: Parameters<typeof growth<PatternId>>[0]
+}
+
+/** Score and measure one source version of a language Babel does not parse. */
+export type GrammarSnapshot = (
+  source: string,
+  syntax: GrammarSyntax,
+  policy: Policy,
+) => Snapshot
+
 /**
  * Compare function scores and structure across both sides of an edit.
  * @param pair - Original and updated source.
@@ -111,25 +129,42 @@ export function compareComplexity(
   syntax: Syntax,
   policy: Policy = defaults.analysis.complexity,
 ): Complexity {
-  const { scores: old, shape: left } = snapshot(pair.before, syntax, policy)
-  const { scores: current, shape: right } = snapshot(pair.after, syntax, policy)
+  return compareSnapshots(
+    snapshot(pair.before, syntax, policy),
+    snapshot(pair.after, syntax, policy),
+    policy,
+  )
+}
+
+/**
+ * Compare the scores and structure of two measured versions of a file.
+ * @param left - Original version.
+ * @param right - Updated version.
+ * @param policy - Thresholds for structural observations.
+ * @returns Per-function changes and aggregate complexity.
+ */
+export function compareSnapshots(
+  left: Snapshot,
+  right: Snapshot,
+  policy: Policy,
+): Complexity {
   /**
    * Sum the complexity contributions for one file revision.
    * @param values - Function scores for the revision.
    * @returns Total measured complexity.
    */
-  const total = (values: Map<string, number>) =>
+  const total = (values: ReadonlyMap<string, number>) =>
     [...values.values()].reduce((a, b) => a + b, 0)
-  const before = total(old)
-  const after = total(current)
+  const before = total(left.scores)
+  const after = total(right.scores)
   const functions: Complexity['functions'] = []
-  for (const name of new Set([...old.keys(), ...current.keys()])) {
-    const from = old.get(name) ?? 0
-    const to = current.get(name) ?? 0
+  for (const name of new Set([...left.scores.keys(), ...right.scores.keys()])) {
+    const from = left.scores.get(name) ?? 0
+    const to = right.scores.get(name) ?? 0
     if (from !== to)
       functions.push({ name, before: from, after: to, delta: to - from })
   }
-  const observations = growth(left, right, policy)
+  const observations = growth(left.shape, right.shape, policy)
   return {
     before,
     after,
@@ -141,12 +176,82 @@ export function compareComplexity(
 
 const measurementRules = new Set<string>(['Complexity increase', ...patternIds])
 
+/**
+ * Choose how to compare a file's two versions in one language.
+ * @param syntax - Language selected by a complexity rule.
+ * @param policy - Thresholds and documentation mode.
+ * @param grammars - Scorer for languages Babel does not parse, if loaded.
+ * @returns A comparison, or undefined when no parser is available.
+ */
+function comparerFor(
+  syntax: AnySyntax,
+  policy: Policy,
+  grammars: GrammarSnapshot | undefined,
+): ((pair: SourcePair) => Complexity) | undefined {
+  if (isScriptSyntax(syntax))
+    return (pair) => compareComplexity(pair, syntax, policy)
+  if (!grammars) return undefined
+  return (pair) =>
+    compareSnapshots(
+      grammars(pair.before, syntax, policy),
+      grammars(pair.after, syntax, policy),
+      policy,
+    )
+}
+
+/**
+ * Pick the files to measure and how, marking the rest as unmeasured.
+ * @param files - Changed files, updated in place with exclusion reasons.
+ * @param policy - Language rules, exclusions and thresholds.
+ * @param grammars - Scorer for languages Babel does not parse, if loaded.
+ * @returns A comparison for each selected path, in file order.
+ */
+function selectFiles(
+  files: Commit['files'],
+  policy: Policy,
+  grammars: GrammarSnapshot | undefined,
+) {
+  const selected = new Map<string, (pair: SourcePair) => Complexity>()
+  const globs = new Map(
+    [...policy.languages.map((l) => l.match), ...policy.exclude].map((glob) => [
+      glob,
+      new Minimatch(glob, {
+        platform: 'linux',
+        dot: true,
+        nocase: true,
+        nonegate: true,
+      }),
+    ]),
+  )
+  for (const file of files) {
+    /**
+     * Check the current file against a precompiled pattern.
+     * @param glob - Configured path glob.
+     * @returns Whether the glob matches this file.
+     */
+    const matches = (glob: string) => globs.get(glob)?.match(file.path)
+    const language = policy.languages.find((rule) => matches(rule.match))
+    const compare = language && comparerFor(language.syntax, policy, grammars)
+    if (
+      file.binary ||
+      file.path.includes('\n') ||
+      policy.exclude.some(matches) ||
+      !compare
+    )
+      file.unmeasured = 'Excluded, binary or unsupported'
+    else selected.set(file.path, compare)
+  }
+  return selected
+}
+
 // Never treat a skipped or unparsable side as an empty file.
 /**
  * Replace prior measurements and generated findings without mutating the supplied commit.
  * @param input - Commit to evaluate.
  * @param load - Batch reader for before and after sources.
  * @param policy - Language, size, batching and review policy.
+ * @param grammars - Scorer for languages Babel does not parse. Without one,
+ * files in those languages are recorded as unsupported.
  * @returns A new commit recording scores and reasons for gaps.
  * @throws For invalid batch sizes, source reader failures or unexpected parser errors.
  */
@@ -154,6 +259,7 @@ export function measureComplexity(
   input: Readonly<Commit>,
   load: (paths: string[]) => Map<string, SourcePair>,
   policy: Policy = defaults.analysis.complexity,
+  grammars?: GrammarSnapshot,
 ) {
   const files = input.files.map((original) => {
     const file = { ...original }
@@ -167,35 +273,7 @@ export function measureComplexity(
   if (!policy.enabled) return commit
   if (!Number.isSafeInteger(policy.batchFiles) || policy.batchFiles < 1)
     throw new RangeError('Expected a positive complexity batch size')
-  const selected = new Map<string, Syntax>()
-  const globs = new Map(
-    [...policy.languages.map((l) => l.match), ...policy.exclude].map((glob) => [
-      glob,
-      new Minimatch(glob, {
-        platform: 'linux',
-        dot: true,
-        nocase: true,
-        nonegate: true,
-      }),
-    ]),
-  )
-  for (const file of commit.files) {
-    /**
-     * Check the current file against a precompiled pattern.
-     * @param glob - Configured path glob.
-     * @returns Whether the glob matches this file.
-     */
-    const matches = (glob: string) => globs.get(glob)?.match(file.path)
-    const language = policy.languages.find((rule) => matches(rule.match))
-    if (
-      file.binary ||
-      file.path.includes('\n') ||
-      policy.exclude.some(matches) ||
-      !language
-    )
-      file.unmeasured = 'Excluded, binary or unsupported'
-    else selected.set(file.path, language.syntax)
-  }
+  const selected = selectFiles(commit.files, policy, grammars)
   if (!selected.size) return commit
   const paths = [...selected.keys()]
   let offset = 0
@@ -204,8 +282,8 @@ export function measureComplexity(
     after = 0,
     measured = 0
   for (const file of commit.files) {
-    const syntax = selected.get(file.path)
-    if (!syntax) continue
+    const compare = selected.get(file.path)
+    if (!compare) continue
     if (offset % policy.batchFiles === 0)
       sources = load(paths.slice(offset, offset + policy.batchFiles))
     offset++
@@ -219,7 +297,7 @@ export function measureComplexity(
       continue
     }
     try {
-      file.complexity = compareComplexity(pair, syntax, policy)
+      file.complexity = compare(pair)
     } catch (error) {
       if (!(error instanceof SyntaxError || error instanceof RangeError))
         throw error

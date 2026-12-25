@@ -9,6 +9,25 @@ describe('settings.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('settingsSchema.parse', () => {
+    it('should measure JavaScript, TypeScript and Python by default', () => {
+      expect(defaults.analysis.complexity.languages).toEqual([
+        { match: '**/*.{js,mjs,cjs,jsx}', syntax: 'jsx' },
+        { match: '**/*.{ts,mts,cts}', syntax: 'ts' },
+        { match: '**/*.tsx', syntax: 'tsx' },
+        { match: '**/*.py', syntax: 'python' },
+      ])
+    })
+
+    it('should reject a language without a parser', () => {
+      expect(
+        settingsSchema.safeParse({
+          analysis: {
+            complexity: { languages: [{ match: '**/*.rb', syntax: 'ruby' }] },
+          },
+        }).success,
+      ).toBe(false)
+    })
+
     it('should preserve defaults and respect explicit empty arrays', () => {
       const conf = settingsSchema.parse({
         analysis: { code: [], folderDepth: 3 },

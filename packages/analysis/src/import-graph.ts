@@ -2,12 +2,16 @@
 import { posix } from 'node:path'
 import * as ast from '@babel/types'
 import { z } from 'zod'
-import type { Settings } from '@commit-fit/domain'
+import {
+  isScriptSyntax,
+  type ScriptSyntax,
+  type Settings,
+} from '@commit-fit/domain'
 import { parseModule } from './complexity.js'
 import { matchRules } from './analyze-commit.js'
 
 type Policy = Settings['analysis']
-type Syntax = Policy['complexity']['languages'][number]['syntax']
+type Syntax = ScriptSyntax
 type Blob = { path: string; bytes: number }
 type Reader = (paths: string[]) => ReadonlyMap<string, { after: string }>
 const manifest = z.object({
@@ -207,12 +211,13 @@ function selectSources(tree: readonly Blob[], policy: Policy) {
   const files: string[] = []
   for (const { path, bytes } of tree) {
     const rule = languages.find((l) => matches(path, [l.match]))
-    if (!rule && posix.basename(path) !== 'package.json') continue
+    const syntax = rule && isScriptSyntax(rule.syntax) ? rule.syntax : undefined
+    if (!syntax && posix.basename(path) !== 'package.json') continue
     if (bytes > maxBytes || /[\r\n]/.test(path) || matches(path, exclude)) {
       skipped.push(path)
       continue
     }
-    if (rule) modules.set(path, rule.syntax)
+    if (syntax) modules.set(path, syntax)
     files.push(path)
   }
 

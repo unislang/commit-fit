@@ -1,14 +1,18 @@
 /** @file Measure the structural patterns of one source version with Babel. */
 
 import * as ast from '@babel/types'
-import { patternEntries, type Settings } from '@commit-fit/domain'
+import {
+  patternEntries,
+  type Settings,
+  type ScriptSyntax,
+} from '@commit-fit/domain'
 import { babelAdapter, functionLabel } from './babel-binding.js'
 import { parseModule } from './complexity.js'
 import { functionNames } from './function-names.js'
 import { structure } from './structure.js'
 
 type Policy = Settings['analysis']['complexity']
-type Syntax = Policy['languages'][number]['syntax']
+type Syntax = ScriptSyntax
 
 /**
  * Measure every structural pattern in one source version, naming functions
