@@ -2,10 +2,7 @@
 
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import {
-  treeSitterStructure,
-  type Locate,
-} from '@commit-fit/analysis/tree-sitter'
+import type { Locate } from '@commit-fit/analysis/tree-sitter'
 import type { GrammarSnapshot } from '@commit-fit/analysis'
 import {
   isScriptSyntax,
@@ -59,14 +56,15 @@ export function grammarLoader(load: GrammarLoad) {
   /**
    * Load the grammars a policy needs, once per set of languages.
    * @param policy - Complexity settings whose language rules select grammars.
-   * @returns A scorer for grammar languages, or undefined when none is configured.
+   * @returns A scorer for grammar languages, or undefined when measurement
+   * is off or no grammar language is configured.
    * @throws When the runtime or a grammar cannot be loaded.
    */
   return async (policy: Policy) => {
     const syntaxes = [...new Set(policy.languages.map((rule) => rule.syntax))]
       .filter((syntax) => !isScriptSyntax(syntax))
       .sort()
-    if (!syntaxes.length) return undefined
+    if (!policy.enabled || !syntaxes.length) return undefined
     const key = syntaxes.join(',')
     const pending =
       loads.get(key) ??
@@ -80,5 +78,12 @@ export function grammarLoader(load: GrammarLoad) {
   }
 }
 
-/** Load the grammars a policy needs for this process. */
-export const loadGrammars = grammarLoader(treeSitterStructure)
+/**
+ * Load the grammars a policy needs for this process. The parser is imported
+ * on first use, so commands that never scan do not load it.
+ */
+export const loadGrammars = grammarLoader(async (options) => {
+  const { treeSitterStructure } =
+    await import('@commit-fit/analysis/tree-sitter')
+  return treeSitterStructure(options)
+})

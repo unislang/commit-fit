@@ -59,7 +59,7 @@ describe('grammars.ts', () => {
       const { load, snapshot } = fake()
       const loadOnce = grammarLoader(load)
       const first = await loadOnce(policy)
-      const second = await loadOnce({ ...policy, enabled: false })
+      const second = await loadOnce({ ...policy, warnIncrease: 9 })
       expect(load).toHaveBeenCalledExactlyOnceWith({
         syntaxes: ['python'],
         locate: undefined,
@@ -76,9 +76,26 @@ describe('grammars.ts', () => {
     })
   })
 
+  describe('grammarLoader when measurement is off', () => {
+    it('should load nothing', async () => {
+      const { load } = fake()
+      expect(await grammarLoader(load)({ ...policy, enabled: false })).toBe(
+        undefined,
+      )
+      expect(load).toHaveBeenCalledTimes(0)
+    })
+  })
+
   describe('loadGrammars', () => {
     it('should skip loading for a policy without grammar languages', async () => {
       expect(await loadGrammars(scripts)).toBeUndefined()
+    })
+
+    it('should import the parser and score Python from installed packages', async () => {
+      const score = await loadGrammars(policy)
+      expect(score?.('def f(a): pass', 'python', policy).scores).toEqual(
+        new Map([['f', 1]]),
+      )
     })
   })
 })

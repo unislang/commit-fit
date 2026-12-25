@@ -90,6 +90,8 @@ describe('tree-sitter-python.ts', () => {
       ['def f(a, /, b, *, c, d: int = 2, *args, **kw): pass', 6],
       ['class K:\n  def m(self, a, b): pass', 2],
       ['def f(): pass', 0],
+      ['def f(a,  # note\n      b): pass', 2],
+      ['def run() -> int: pass', 0],
     ])('should count the parameters a caller passes in %j', (source, count) => {
       const fn = last(parse(source), 'function_definition')
       expect(pythonParameters(fn)).toHaveLength(count)
@@ -97,9 +99,13 @@ describe('tree-sitter-python.ts', () => {
   })
 
   describe('pythonLabel', () => {
-    it('should label a function by its name', () => {
-      const fn = last(parse('def run(): pass'), 'function_definition')
-      expect(pythonLabel(fn)).toBe('run')
+    it.each([
+      ['def run(): pass', 'run'],
+      ['def run() -> int: pass', 'run'],
+      ['class K:\n  @property\n  def size(self) -> int: pass', 'size'],
+    ])('should label %j by its name', (source, label) => {
+      const fn = last(parse(source), 'function_definition')
+      expect(pythonLabel(fn)).toBe(label)
     })
   })
 
