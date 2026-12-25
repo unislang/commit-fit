@@ -38,9 +38,11 @@ describe('distribution.ts', () => {
     const paths = pkg.files.map((file) => file.path)
     expect(paths).toContain('dist/index.js')
     expect(paths).toContain('THIRD-PARTY-NOTICES.txt')
+    expect(paths).toContain('dist/web-tree-sitter.wasm')
+    expect(paths).toContain('dist/tree-sitter-python.wasm')
     for (const path of paths) {
       expect(path).toMatch(
-        /^(?:package\.json|LICENSE|README\.md|THIRD-PARTY-NOTICES\.txt|dist\/(?:LICENSE|dashboard\.html|[\w-]+\.js))$/,
+        /^(?:package\.json|LICENSE|README\.md|THIRD-PARTY-NOTICES\.txt|dist\/(?:LICENSE|dashboard\.html|[\w-]+\.(?:js|wasm)))$/,
       )
     }
     return pkg
@@ -132,6 +134,50 @@ describe('distribution.ts', () => {
     })
   }
 
+  // The parts of a saved report that show how the sample Python file was measured.
+  const knowledge = z.object({
+    commits: z.array(
+      z.object({
+        files: z.array(
+          z.object({
+            path: z.string(),
+            complexity: z
+              .object({
+                after: z.number(),
+                observations: z
+                  .array(z.object({ kind: z.string(), after: z.number() }))
+                  .optional(),
+              })
+              .optional(),
+            unmeasured: z.string().optional(),
+          }),
+        ),
+      }),
+    ),
+  })
+
+  /**
+   * Check that the installed release measured the sample Python file through
+   * the bundled tree-sitter grammar.
+   * @param cwd - Sample repository after a scan.
+   * @throws If the saved report cannot be read as JSON.
+   */
+  function checkPython(cwd: string) {
+    const saved = readFileSync(
+      join(cwd, '.commit-fit', 'knowledge.json'),
+      'utf8',
+    )
+    const { commits } = knowledge.parse(JSON.parse(saved))
+    const python = commits[0]?.files.find((f) => f.path === 'tasks.py')
+    expect(python).toMatchObject({
+      complexity: {
+        after: 2,
+        observations: [{ kind: 'Long Parameter List', after: 6 }],
+      },
+    })
+    expect(python?.unmeasured).toBeUndefined()
+  }
+
   const versionCommand =
     process.platform === 'win32'
       ? 'node_modules\\.bin\\commit-fit.cmd --version'
@@ -178,6 +224,9 @@ describe('distribution.ts', () => {
       expect(credits).toContain('commander@')
       expect(credits).toContain('pino@')
       expect(credits).not.toContain('@mastra/core@')
+      expect(credits).toContain('web-tree-sitter@')
+      expect(credits).toContain('tree-sitter-python@')
+      expect(credits).not.toContain('tree-sitter-typescript@')
       const version = execSync(versionCommand, options)
       expect(version.trim()).toBe(pkg.version)
       /**
@@ -192,7 +241,11 @@ describe('distribution.ts', () => {
       expect(cli('license').trim()).toBe(terms)
       execFileSync('git', ['init', '-q', '-b', 'main'], options)
       writeFileSync(join(cwd, 'example.ts'), 'export const label = "demo"\n')
-      execFileSync('git', ['add', 'example.ts'], options)
+      writeFileSync(
+        join(cwd, 'tasks.py'),
+        'def schedule(start, end, zone, owner, repeat, notify):\n    if start:\n        return end\n    return zone\n',
+      )
+      execFileSync('git', ['add', 'example.ts', 'tasks.py'], options)
       execFileSync(
         'git',
         [
@@ -210,6 +263,7 @@ describe('distribution.ts', () => {
       )
       checkImpactStreams(entry, cwd, env)
       checkScanStreams(entry, cwd, env)
+      checkPython(cwd)
       expect(cli('query', 'offline sample', '--json')).toContain('example.ts')
       expect(cli('rewrite')).toContain('Preview only')
       const html = readFileSync(join(cwd, '.commit-fit', 'index.html'), 'utf8')

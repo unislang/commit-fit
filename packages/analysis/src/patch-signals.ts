@@ -2,10 +2,16 @@
 
 import { parse } from '@babel/parser'
 import * as ast from '@babel/types'
-import type { Commit, Settings, SourcePair } from '@commit-fit/domain'
+import {
+  isScriptSyntax,
+  type Commit,
+  type ScriptSyntax,
+  type Settings,
+  type SourcePair,
+} from '@commit-fit/domain'
 
 type Policy = Settings['analysis']
-type Syntax = Policy['complexity']['languages'][number]['syntax']
+type Syntax = ScriptSyntax
 type File = Commit['files'][number]
 type Evidence = { call?: number; html?: number; skip?: number }
 export type Candidates = Map<string, Evidence>
@@ -110,6 +116,23 @@ function executable(source: string, syntax: Syntax, file: File) {
 }
 
 type Matcher = (path: string, patterns: string[]) => boolean
+
+/**
+ * Find the Babel dialect that verifies a path. Execution signals are
+ * JavaScript calls, so other languages fall back to text evidence.
+ * @param path - Changed file path.
+ * @param languages - Ordered complexity language rules.
+ * @param matches - Shared path glob matcher.
+ * @returns The dialect of the first matching rule, if Babel parses it.
+ */
+function dialectOf(
+  path: string,
+  languages: Policy['complexity']['languages'],
+  matches: Matcher,
+) {
+  const rule = languages.find((l) => matches(path, [l.match]))
+  return rule && isScriptSyntax(rule.syntax) ? rule.syntax : undefined
+}
 
 /**
  * Resolve candidates to parser-verified locations or a clearly labeled text fallback.
@@ -224,7 +247,7 @@ export function patchSignals(
   const selected = files.flatMap((file) => {
     const candidate = candidates.get(file.path)
     if (!candidate) return []
-    const syntax = languages.find((l) => matches(file.path, [l.match]))?.syntax
+    const syntax = dialectOf(file.path, languages, matches)
     const test = matches(file.path, policy.tests)
     if (load && !syntax && !test && !matches(file.path, policy.code)) return []
     return [{ file, candidate, syntax, test }]

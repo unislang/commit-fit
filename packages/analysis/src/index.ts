@@ -6,7 +6,11 @@ export { parseSbom } from './sbom.js'
 export { analyze, clean } from './analyze-commit.js'
 export { patchReader } from './patch-reader.js'
 export { compile, baseline } from './contributor-profiles.js'
-export { measureComplexity, compareComplexity } from './complexity.js'
+export {
+  measureComplexity,
+  compareComplexity,
+  type GrammarSnapshot,
+} from './complexity.js'
 export { inventory } from './inventory.js'
 export { importGraph } from './import-graph.js'
 export { changeImpact } from './impact.js'

@@ -55,6 +55,30 @@
           "value": 2
         }
       ]
+    },
+    {
+      "name": "Six Python parameters",
+      "syntax": "python",
+      "source": [
+        "def schedule(start, end, zone, owner, repeat, notify):",
+        "    pass"
+      ],
+      "reports": [
+        {
+          "line": 1,
+          "value": 6
+        }
+      ]
+    },
+    {
+      "name": "A Python method receiver is not counted",
+      "syntax": "python",
+      "source": [
+        "class Job:",
+        "    def run(self, a, b, c, d, e):",
+        "        pass"
+      ],
+      "reports": []
     }
   ]
 }

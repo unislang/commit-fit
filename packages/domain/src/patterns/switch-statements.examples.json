@@ -54,6 +54,25 @@
         "}"
       ],
       "reports": []
+    },
+    {
+      "name": "A Python match with five cases",
+      "syntax": "python",
+      "source": [
+        "def label(code):",
+        "    match code:",
+        "        case 1: return \"one\"",
+        "        case 2: return \"two\"",
+        "        case 3: return \"three\"",
+        "        case 4: return \"four\"",
+        "        case _: return \"many\""
+      ],
+      "reports": [
+        {
+          "line": 2,
+          "value": 5
+        }
+      ]
     }
   ]
 }

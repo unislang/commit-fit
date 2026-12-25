@@ -45,6 +45,40 @@
         "}"
       ],
       "reports": []
+    },
+    {
+      "name": "Three nested Python conditionals",
+      "syntax": "python",
+      "source": [
+        "def check(a, b, c):",
+        "    if a:",
+        "        if b:",
+        "            if c:",
+        "                return True",
+        "    return False"
+      ],
+      "reports": [
+        {
+          "line": 4,
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "A Python elif chain stays flat",
+      "syntax": "python",
+      "source": [
+        "def grade(n):",
+        "    if n > 90:",
+        "        return \"A\"",
+        "    elif n > 80:",
+        "        return \"B\"",
+        "    elif n > 70:",
+        "        return \"C\"",
+        "    else:",
+        "        return \"D\""
+      ],
+      "reports": []
     }
   ]
 }

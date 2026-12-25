@@ -7,7 +7,11 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs'
+import { createRequire } from 'node:module'
+import { basename } from 'node:path'
 import { z } from 'zod'
+import { grammarSyntaxes } from '@commit-fit/domain'
+import { grammarLanguages, runtimeFile } from '@commit-fit/analysis/tree-sitter'
 import { notices } from '../../../scripts/notices.js'
 
 const { dependencies, ...metadata } = z
@@ -50,6 +54,15 @@ const require = commitFitRequire(import.meta.url);`,
 const dashboard = import.meta.resolve('@commit-fit/dashboard')
 copyFileSync(new URL('./dashboard.html', dashboard), 'dist/dashboard.html')
 copyFileSync('../../LICENSE', 'dist/LICENSE')
+// Ship the tree-sitter runtime and the grammars Babel cannot replace.
+const analysis = createRequire(
+  import.meta.resolve('@commit-fit/analysis/tree-sitter'),
+)
+const wasm = [
+  runtimeFile,
+  ...grammarSyntaxes.map((syntax) => grammarLanguages[syntax].grammar),
+].map((file) => analysis.resolve(file.package + '/' + file.file))
+for (const path of wasm) copyFileSync(path, 'dist/' + basename(path))
 chmodSync('dist/index.js', 0o755)
 const release = '../../dist/package/'
 mkdirSync(release + 'dist', { recursive: true })
@@ -57,6 +70,7 @@ const files = [
   ...Object.keys(result.metafile.outputs),
   'dist/dashboard.html',
   'dist/LICENSE',
+  ...wasm.map((path) => 'dist/' + basename(path)),
 ]
 for (const path of files) copyFileSync(path, release + path)
 chmodSync(release + 'dist/index.js', 0o755)
@@ -64,7 +78,7 @@ copyFileSync('README.md', release + 'README.md')
 copyFileSync('../../LICENSE', release + 'LICENSE')
 const credits = [
   'Third-party components bundled with Commit Fit',
-  notices(Object.keys(result.metafile.inputs)),
+  notices([...Object.keys(result.metafile.inputs), ...wasm]),
   readFileSync(new URL('./THIRD-PARTY-NOTICES.txt', dashboard), 'utf8'),
 ].join('\n\n')
 writeFileSync(release + 'THIRD-PARTY-NOTICES.txt', credits)

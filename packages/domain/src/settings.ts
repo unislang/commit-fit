@@ -2,6 +2,7 @@
 
 import { healthPolicy } from './health.js'
 import { z } from 'zod'
+import { syntaxes } from './syntax.js'
 import { discoverySchema } from './inventory.schema.js'
 import { reportingSchema } from './reporting.schema.js'
 
@@ -81,13 +82,14 @@ export const analysisSchema = z.strictObject({
         .array(
           z.strictObject({
             match: name,
-            syntax: z.enum(['js', 'jsx', 'ts', 'tsx']),
+            syntax: z.enum(syntaxes),
           }),
         )
         .default([
           { match: '**/*.{js,mjs,cjs,jsx}', syntax: 'jsx' },
           { match: '**/*.{ts,mts,cts}', syntax: 'ts' },
           { match: '**/*.tsx', syntax: 'tsx' },
+          { match: '**/*.py', syntax: 'python' },
         ]),
       exclude: patterns.default(['**/*.d.ts', '**/*.min.js']),
       batchFiles: positive.max(1000).default(32),
