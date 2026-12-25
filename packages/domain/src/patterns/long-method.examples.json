@@ -1,0 +1,34 @@
+{
+  "pattern": "Long Method",
+  "examples": [
+    {
+      "name": "Four lines at a limit of four",
+      "syntax": "ts",
+      "settings": {
+        "longMethodLines": 4
+      },
+      "source": ["function setup() {", "  load()", "  start()", "}"],
+      "reports": [
+        {
+          "line": 1,
+          "value": 4
+        }
+      ]
+    },
+    {
+      "name": "Three lines at a limit of four",
+      "syntax": "ts",
+      "settings": {
+        "longMethodLines": 4
+      },
+      "source": ["function setup() {", "  start()", "}"],
+      "reports": []
+    },
+    {
+      "name": "A short function at the default limit",
+      "syntax": "jsx",
+      "source": ["const View = () => {", "  return <main />", "}"],
+      "reports": []
+    }
+  ]
+}

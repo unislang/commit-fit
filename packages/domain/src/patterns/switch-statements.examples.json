@@ -1,0 +1,59 @@
+{
+  "pattern": "Switch Statements",
+  "examples": [
+    {
+      "name": "Five cases with a default",
+      "syntax": "ts",
+      "source": [
+        "function label(code) {",
+        "  switch (code) {",
+        "    case 1: return \"one\"",
+        "    case 2: return \"two\"",
+        "    case 3: return \"three\"",
+        "    case 4: return \"four\"",
+        "    default: return \"many\"",
+        "  }",
+        "}"
+      ],
+      "reports": [
+        {
+          "line": 2,
+          "value": 5
+        }
+      ]
+    },
+    {
+      "name": "Fall-through labels count",
+      "syntax": "js",
+      "source": [
+        "function kind(c) {",
+        "  switch (c) {",
+        "    case \"a\": case \"e\": case \"i\": case \"o\": case \"u\":",
+        "      return \"vowel\"",
+        "  }",
+        "}"
+      ],
+      "reports": [
+        {
+          "line": 2,
+          "value": 5
+        }
+      ]
+    },
+    {
+      "name": "Four cases",
+      "syntax": "ts",
+      "source": [
+        "function label(code) {",
+        "  switch (code) {",
+        "    case 1: return \"one\"",
+        "    case 2: return \"two\"",
+        "    case 3: return \"three\"",
+        "    default: return \"many\"",
+        "  }",
+        "}"
+      ],
+      "reports": []
+    }
+  ]
+}

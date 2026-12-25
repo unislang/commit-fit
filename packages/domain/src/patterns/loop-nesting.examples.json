@@ -1,0 +1,68 @@
+{
+  "pattern": "Loop nesting",
+  "examples": [
+    {
+      "name": "A loop inside a loop",
+      "syntax": "ts",
+      "source": [
+        "function pairs(left, right) {",
+        "  for (const a of left) {",
+        "    for (const b of right) {",
+        "      if (a.id === b.id) emit(a, b)",
+        "    }",
+        "  }",
+        "}"
+      ],
+      "reports": [
+        {
+          "line": 3,
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "Three nested loop kinds",
+      "syntax": "js",
+      "source": [
+        "function drain(queues) {",
+        "  while (queues.length) {",
+        "    do {",
+        "      for (const q in queues) {}",
+        "    } while (busy())",
+        "  }",
+        "}"
+      ],
+      "reports": [
+        {
+          "line": 4,
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "Loops one after another",
+      "syntax": "ts",
+      "source": [
+        "function both(left, right) {",
+        "  for (const a of left) use(a)",
+        "  for (const b of right) use(b)",
+        "}"
+      ],
+      "reports": []
+    },
+    {
+      "name": "A loop inside a callback is measured on its own",
+      "syntax": "ts",
+      "source": [
+        "function each(groups) {",
+        "  for (const g of groups) {",
+        "    g.items.map((item) => {",
+        "      for (const part of item) use(part)",
+        "    })",
+        "  }",
+        "}"
+      ],
+      "reports": []
+    }
+  ]
+}

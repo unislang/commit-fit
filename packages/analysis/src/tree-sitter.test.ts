@@ -10,13 +10,9 @@ import {
   it,
   vi,
 } from 'vitest'
-import * as ast from '@babel/types'
 import type { Node } from 'web-tree-sitter'
 import { patternEntries, patternIds } from '@commit-fit/domain'
-import { parseModule } from './complexity.js'
-import { structure } from './structure.js'
-import { babelAdapter, functionLabel } from './babel-binding.js'
-import { functionNames } from './function-names.js'
+import { measureStructure } from './babel-structure.js'
 import { childrenOf, roleOf } from './tree-sitter-binding.js'
 import { treeSitterStructure, walk } from './tree-sitter.js'
 
@@ -87,43 +83,6 @@ describe('tree-sitter.ts', () => {
         [m.line, m.value, ...[...(m.missing ?? [])].sort()].join(' '),
       ]),
     )
-  }
-
-  /**
-   * Measure source with the Babel walk that complexity analysis uses.
-   * @param source - Source text.
-   * @param mode - Documentation policy.
-   * @param syntax - Parser dialect.
-   * @returns Measurements keyed by function and pattern.
-   */
-  function babel(
-    source: string,
-    mode: (typeof modes)[number],
-    syntax: 'js' | 'jsx' | 'ts' | 'tsx' = 'ts',
-  ) {
-    const shape = structure(babelAdapter(mode), patternEntries)
-    const names = functionNames()
-    ast.traverse(parseModule(source, syntax), {
-      /**
-       * Enter a node, naming functions.
-       * @param node - Node being entered.
-       * @param ancestors - Enclosing nodes.
-       */
-      enter(node, ancestors) {
-        if (ast.isFunction(node))
-          names.enter(functionLabel(node, ancestors.at(-1)?.node))
-        shape.enter(node, names.current(), ancestors)
-      },
-      /**
-       * Leave a node, closing function scopes.
-       * @param node - Node being left.
-       */
-      exit(node) {
-        shape.exit(node)
-        if (ast.isFunction(node)) names.leave()
-      },
-    })
-    return shape.measurements
   }
 
   /**
@@ -215,7 +174,7 @@ describe('tree-sitter.ts', () => {
     it.each(modes)(
       'should match Babel on edge-case syntax in %s mode',
       (mode) => {
-        const expected = flat(babel(fixture, mode))
+        const expected = flat(measureStructure(fixture, 'ts', mode))
         expect(Object.keys(expected).length).toBeGreaterThan(40)
         expect(flat(ts.measure(fixture, 'ts', mode))).toEqual(expected)
       },
@@ -225,7 +184,7 @@ describe('tree-sitter.ts', () => {
       'should match Babel on parenthesized functions in %s mode',
       (mode) => {
         expect(flat(ts.measure(parenthesized, 'ts', mode))).toEqual(
-          flat(babel(parenthesized, mode)),
+          flat(measureStructure(parenthesized, 'ts', mode)),
         )
       },
     )
@@ -237,7 +196,7 @@ describe('tree-sitter.ts', () => {
     )(
       'should match Babel on portable code as %s in %s mode',
       (syntax, mode) => {
-        const expected = flat(babel(portable, mode, syntax))
+        const expected = flat(measureStructure(portable, syntax, mode))
         expect(Object.keys(expected).length).toBeGreaterThan(10)
         expect(flat(ts.measure(portable, syntax, mode))).toEqual(expected)
       },
