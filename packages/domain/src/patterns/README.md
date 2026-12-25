@@ -24,6 +24,7 @@ A contribution may use only what the current release defines. Anything else is a
 - **Measures:** `span` and `depth` of the root capture, and `count` or `missing` of a direct child capture.
 - **Thresholds:** a fixed `value`, or one of `longMethodLines`, `maxParameters`, `switchCases` and `nestedConditions` plus an optional offset.
 - **Query depth:** evaluation reads the query root and its direct children. Deeper children are validated but ignored.
+- **Direct children follow each grammar.** A child pair the catalog does not use yet can count differently. Tree-sitter wraps an `else` branch in `else_clause`, so `if (a) {} else while (a) {}` has a direct `loop` child in Babel and none in tree-sitter. The examples suite fails on such a split, and resolving it takes a layout entry in the tree-sitter binding.
 
 The `rationale` says why the threshold sits where it does. Spanish text covers the same fields as English, and the schema rejects a translation that adds or drops `metric` or `review`.
 
