@@ -48,6 +48,19 @@ describe('babel-binding.ts', () => {
       expect(roleOf(node)).toBe(role)
     })
 
+    it('should classify an if in the else position of another if as a branch', () => {
+      const branch = ast.ifStatement(ast.identifier('y'), block)
+      const head = ast.ifStatement(ast.identifier('x'), block, branch)
+      expect(roleOf(branch, [{ node: head }])).toBe('branch')
+      expect(roleOf(head, [{ node: block }])).toBe('conditional')
+    })
+
+    it('should keep an if in the consequent of another if as a conditional', () => {
+      const inner = ast.ifStatement(ast.identifier('y'), block)
+      const outer = ast.ifStatement(ast.identifier('x'), inner)
+      expect(roleOf(inner, [{ node: outer }])).toBe('conditional')
+    })
+
     it('should return undefined for nodes without a role', () => {
       expect(roleOf(ast.identifier('x'))).toBeUndefined()
       expect(roleOf(block)).toBeUndefined()
@@ -57,6 +70,26 @@ describe('babel-binding.ts', () => {
   describe('childrenOf', () => {
     it('should count the cases of a switch statement', () => {
       expect(childrenOf(choice, 'case')).toBe(2)
+    })
+
+    it.each([
+      [ast.ifStatement(ast.identifier('x'), block), 0],
+      [ast.ifStatement(ast.identifier('x'), block, block), 0],
+      [
+        ast.ifStatement(
+          ast.identifier('x'),
+          block,
+          ast.ifStatement(
+            ast.identifier('y'),
+            block,
+            ast.ifStatement(ast.identifier('z'), block, block),
+          ),
+        ),
+        2,
+      ],
+      [choice, 0],
+    ] as const)('should count the else-if chain of case %#', (node, count) => {
+      expect(childrenOf(node, 'branch')).toBe(count)
     })
 
     it('should count children in scalar fields and ignore other roles', () => {

@@ -27,6 +27,7 @@ export const treeSitterBinding = {
     'do_statement',
   ],
   conditional: ['if_statement'],
+  branch: ['if_statement'],
   switch: ['switch_statement'],
   case: ['switch_case', 'switch_default'],
   documentation: ['comment'],
@@ -34,10 +35,12 @@ export const treeSitterBinding = {
 
 /**
  * Where the grammars place child roles: parameters inside `formal_parameters`,
- * cases inside `switch_body`, and leading comments before their owner.
+ * `else if` branches inside `else_clause`, cases inside `switch_body`, and
+ * leading comments before their owner.
  */
 export const treeSitterLayout = {
   parameter: { via: 'formal_parameters' },
+  branch: { via: 'else_clause' },
   case: { via: 'switch_body' },
   documentation: { preceding: true },
 } as const satisfies SyntaxLayout
@@ -56,6 +59,19 @@ export function parametersOf(fn: Node) {
     (p) =>
       (p.type === 'required_parameter' || p.type === 'optional_parameter') &&
       p.childForFieldName('pattern')?.type !== 'this',
+  )
+}
+
+/**
+ * Tell the `if` of an `else if`, which continues the chain of the `if` that
+ * owns the `else`. An `if` inside an `else { … }` block is nested instead.
+ * @param node - Conditional node.
+ * @returns True when the node sits directly in another `if`'s else clause.
+ */
+export function continuesChain(node: Node) {
+  const clause = parentOf(node)
+  return (
+    clause?.type === 'else_clause' && parentOf(clause)?.type === 'if_statement'
   )
 }
 
@@ -94,6 +110,7 @@ export const typescriptLanguage: GrammarLanguage = {
   parameters: parametersOf,
   label: functionLabel,
   contract: treeSitterContract,
+  continues: continuesChain,
   decisions: [
     'if_statement',
     'ternary_expression',

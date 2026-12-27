@@ -20,9 +20,9 @@ Register the definition in the [catalog](../patterns.ts): append its identifier 
 
 A contribution may use only what the current release defines. Anything else is a maintainer change to the [schema](../pattern-schema.ts), both parser bindings and the configuration, and needs an issue first.
 
-- **Roles:** `function`, `parameter`, `loop`, `conditional`, `switch`, `case` and `documentation`.
+- **Roles:** `function`, `parameter`, `loop`, `conditional`, `branch`, `switch`, `case` and `documentation`. A `branch` is an `else if` or `elif` that continues the chain of the first conditional. Its count covers the whole chain, and it adds no conditional depth.
 - **Measures:** `span` and `depth` of the root capture, and `count` or `missing` of a direct child capture.
-- **Thresholds:** a fixed `value`, or one of `longMethodLines`, `maxParameters`, `switchCases` and `nestedConditions` plus an optional offset.
+- **Thresholds:** a fixed `value`, or one of `longMethodLines`, `maxParameters`, `switchCases`, `nestedConditions` and `cascadeBranches` plus an optional offset.
 - **Query depth:** evaluation reads the query root and its direct children. Deeper children are validated but ignored.
 - **Direct children follow each grammar.** A child pair the catalog does not use yet can count differently. Tree-sitter wraps an `else` branch in `else_clause`, so `if (a) {} else while (a) {}` has a direct `loop` child in Babel and none in tree-sitter. The examples suite fails on such a split, and resolving it takes a layout entry in the tree-sitter binding.
 

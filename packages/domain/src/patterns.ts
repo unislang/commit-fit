@@ -7,6 +7,7 @@ import { loopNesting } from './patterns/loop-nesting.js'
 import { missingFunctionDocumentation } from './patterns/missing-function-documentation.js'
 import { nestedConditionals } from './patterns/nested-conditionals.js'
 import { switchStatements } from './patterns/switch-statements.js'
+import { conditionalCascade } from './patterns/conditional-cascade.js'
 import type { Settings } from './settings.js'
 
 type Policy = Settings['analysis']['complexity']
@@ -23,6 +24,7 @@ export const patternIds = [
   'Loop nesting',
   'Nested conditionals',
   'Switch Statements',
+  'Conditional cascade',
 ] as const
 export type PatternId = (typeof patternIds)[number]
 
@@ -33,6 +35,7 @@ const definitions = {
   'Loop nesting': loopNesting,
   'Nested conditionals': nestedConditionals,
   'Switch Statements': switchStatements,
+  'Conditional cascade': conditionalCascade,
 } satisfies Record<PatternId, Pattern>
 
 /** Structural patterns by persisted identifier. */

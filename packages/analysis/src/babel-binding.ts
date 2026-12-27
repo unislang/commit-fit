@@ -49,17 +49,38 @@ const roles = new Map<string, SyntaxRole>(
 )
 
 /**
- * Classify a Babel node by its language-neutral role.
+ * Classify a Babel node by its language-neutral role. An `if` in the `else`
+ * position of another `if` continues that chain as a branch.
  * @param node - Parsed syntax node.
+ * @param parents - Enclosing nodes, nearest last.
  * @returns The bound role, or undefined for nodes outside every pattern.
  */
-export function roleOf(node: ast.Node) {
+export function roleOf(node: ast.Node, parents: Parents = []) {
+  const parent = parents.at(-1)?.node
+  if (ast.isIfStatement(parent) && parent.alternate === node) return 'branch'
   return roles.get(node.type)
 }
 
 /**
+ * Count the `else if` branches that continue a conditional chain.
+ * @param node - First conditional of the chain.
+ * @returns Number of branches after the first condition.
+ */
+function branchesOf(node: ast.Node) {
+  let count = 0
+  for (
+    let next = ast.isIfStatement(node) ? node.alternate : null;
+    ast.isIfStatement(next);
+    next = next.alternate
+  )
+    count++
+  return count
+}
+
+/**
  * Count the direct children of a node that the binding assigns to a role.
- * Parameters are counted from a function's runtime parameter list.
+ * Parameters are counted from a function's runtime parameter list, and
+ * branches along the whole `else if` chain.
  * @param node - Parent syntax node, such as a switch statement.
  * @param role - Role of the children to count, such as case.
  * @returns Number of matching child nodes across the node's own fields.
@@ -69,6 +90,7 @@ export function childrenOf(node: ast.Node, role: SyntaxRole) {
     const fn = functionOf(node)
     return fn ? runtimeParameters(fn).length : 0
   }
+  if (role === 'branch') return branchesOf(node)
   const values: readonly unknown[] = Object.values(node)
   return values
     .flatMap((value): readonly unknown[] =>

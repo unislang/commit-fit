@@ -44,9 +44,10 @@ export function measureStructure(
     /**
      * Leave a node, closing function scopes.
      * @param node - Node being left.
+     * @param ancestors - Enclosing nodes supplied by Babel.
      */
-    exit(node) {
-      shape.exit(node)
+    exit(node, ancestors) {
+      shape.exit(node, ancestors)
       if (ast.isFunction(node)) names.leave()
     },
   })
