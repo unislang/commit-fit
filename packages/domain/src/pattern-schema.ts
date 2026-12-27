@@ -5,12 +5,15 @@ import { z } from 'zod'
 /**
  * Syntax roles shared by every language. A binding maps each role to the node
  * types of one parser, such as Babel `ForStatement` or tree-sitter `for_statement`.
+ * A `branch` continues a conditional chain, such as `else if` or `elif`: it
+ * belongs to the chain's first conditional and adds no conditional depth.
  */
 export const syntaxRoles = [
   'function',
   'parameter',
   'loop',
   'conditional',
+  'branch',
   'switch',
   'case',
   'documentation',
@@ -131,6 +134,7 @@ export const thresholdSettings = [
   'maxParameters',
   'switchCases',
   'nestedConditions',
+  'cascadeBranches',
 ] as const
 
 /** Fixed value, or a configured setting plus an optional offset. */

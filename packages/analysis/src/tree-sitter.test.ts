@@ -11,7 +11,12 @@ import {
   vi,
 } from 'vitest'
 import type { Node } from 'web-tree-sitter'
-import { patternEntries, patternIds, patterns } from '@commit-fit/domain'
+import {
+  patternEntries,
+  patternIds,
+  patterns,
+  type SyntaxRole,
+} from '@commit-fit/domain'
 import { measureStructure } from './babel-structure.js'
 import { childrenOf, roleOf } from './tree-sitter-binding.js'
 import {
@@ -116,6 +121,17 @@ describe('tree-sitter.ts', () => {
       },
     })
     return seen
+  }
+
+  /**
+   * List the roles whose nodes a printed query matches for a root role. A
+   * query cannot tell the `if` of an `else if` from a nested `if`, so a
+   * conditional query also matches branches; the evaluator skips them.
+   * @param role - Root role of a pattern query.
+   * @returns Roles of the nodes the query matches.
+   */
+  function queried(role: SyntaxRole | undefined): (SyntaxRole | undefined)[] {
+    return role === 'conditional' ? ['conditional', 'branch'] : [role]
   }
 
   /**
@@ -359,7 +375,7 @@ describe('tree-sitter.ts', () => {
     })
 
     it.each(patternIds)(
-      'should match the %s query root once per adapter anchor',
+      'should match the %s query root once per adapter anchor or branch',
       (id) => {
         const entry = patternEntries.find(([key]) => key === id)
         const tree = ts.parse(fixture, 'ts')
@@ -371,7 +387,7 @@ describe('tree-sitter.ts', () => {
             .map(({ node }) => node.id),
         )
         const expected = visited(tree.rootNode)
-          .filter((node) => roleOf(node) === root?.role)
+          .filter((node) => queried(root?.role).includes(roleOf(node)))
           .map(({ id }) => id)
         expect(expected.length).toBeGreaterThan(0)
         expect([...matched].sort()).toEqual(expected.sort())

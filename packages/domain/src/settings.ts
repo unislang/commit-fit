@@ -99,6 +99,7 @@ export const analysisSchema = z.strictObject({
       documentation: z.enum(['off', 'exports', 'named']).default('exports'),
       switchCases: positive.default(5),
       nestedConditions: positive.default(3),
+      cascadeBranches: positive.default(2),
       maxBytes: positive.default(1000000),
     })
     .prefault({}),
