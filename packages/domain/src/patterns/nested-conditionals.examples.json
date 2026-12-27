@@ -47,7 +47,7 @@
       "reports": []
     },
     {
-      "name": "A JavaScript else-if chain counts as nesting",
+      "name": "A JavaScript else-if chain does not nest",
       "syntax": "js",
       "source": [
         "function grade(n) {",
@@ -57,9 +57,25 @@
         "  else return 'D'",
         "}"
       ],
+      "reports": []
+    },
+    {
+      "name": "An if inside a JavaScript else block nests",
+      "syntax": "js",
+      "source": [
+        "function pick(a, b, c) {",
+        "  if (a) return 1",
+        "  else {",
+        "    if (b) {",
+        "      if (c) return 2",
+        "    }",
+        "  }",
+        "  return 0",
+        "}"
+      ],
       "reports": [
         {
-          "line": 4,
+          "line": 5,
           "value": 3
         }
       ]
@@ -97,6 +113,26 @@
         "        return \"D\""
       ],
       "reports": []
+    },
+    {
+      "name": "An if inside a Python else block nests",
+      "syntax": "python",
+      "source": [
+        "def pick(a, b, c):",
+        "    if a:",
+        "        return 1",
+        "    else:",
+        "        if b:",
+        "            if c:",
+        "                return 2",
+        "    return 0"
+      ],
+      "reports": [
+        {
+          "line": 6,
+          "value": 3
+        }
+      ]
     }
   ]
 }

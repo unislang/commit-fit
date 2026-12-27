@@ -11,7 +11,7 @@ export const nestedConditionals = {
   },
   threshold: { setting: 'nestedConditions' },
   rationale:
-    'Codebases differ in the depth at which guard clauses start to pay off, so `nestedConditions` sets it.',
+    'An `else if` or `elif` continues its chain without adding a level; Conditional cascade measures the chain. Codebases differ in the depth at which guard clauses start to pay off, so `nestedConditions` sets it.',
   remediation: {
     hint: 'Guard clauses',
     advice:

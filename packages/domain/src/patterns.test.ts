@@ -21,13 +21,14 @@ describe('patterns.ts', () => {
 
   describe('patternIds', () => {
     it('should keep the persisted identifiers in their released order', () => {
-      expect(patternIds.slice(0, 6)).toEqual([
+      expect(patternIds.slice(0, 7)).toEqual([
         'Long Parameter List',
         'Missing function documentation',
         'Long Method',
         'Loop nesting',
         'Nested conditionals',
         'Switch Statements',
+        'Conditional cascade',
       ])
     })
 
@@ -69,6 +70,7 @@ describe('patterns.ts', () => {
       ['Loop nesting', 2],
       ['Nested conditionals', policy.nestedConditions],
       ['Switch Statements', policy.switchCases],
+      ['Conditional cascade', policy.cascadeBranches],
     ] satisfies [PatternId, number][])(
       'should resolve the %s threshold from the default policy',
       (id, expected) => {

@@ -78,9 +78,10 @@ describe('tree-sitter-binding.ts', () => {
       ).toEqual([])
     })
 
-    it('should place parameters, cases and comments as the grammar does', () => {
+    it('should place parameters, branches, cases and comments as the grammar does', () => {
       expect(treeSitterLayout).toEqual({
         parameter: { via: 'formal_parameters' },
+        branch: { via: 'else_clause' },
         case: { via: 'switch_body' },
         documentation: { preceding: true },
       })
@@ -98,6 +99,15 @@ describe('tree-sitter-binding.ts', () => {
       ['function f(): void;', 'function_signature', undefined],
     ] as const)('should classify %j', (source, type, role) => {
       expect(roleOf(first(parse(source), type))).toBe(role)
+    })
+
+    it.each([
+      ['if (a) {} else if (b) {}', 'branch'],
+      ['if (a) {} else { if (b) {} }', 'conditional'],
+      ['if (a) if (b) {}', 'conditional'],
+    ] as const)('should classify the inner if of %j', (source, role) => {
+      const [, inner] = parse(source).descendantsOfType('if_statement')
+      expect(inner && roleOf(inner)).toBe(role)
     })
   })
 
@@ -120,6 +130,16 @@ describe('tree-sitter-binding.ts', () => {
   })
 
   describe('childrenOf', () => {
+    it.each([
+      ['if (a) {}', 0],
+      ['if (a) {} else {}', 0],
+      ['if (a) {} else if (b) {} else if (c) {} else {}', 2],
+      ['if (a) {} else { if (b) {} else if (c) {} }', 0],
+    ] as const)('should count the else-if chain of %j', (source, count) => {
+      const head = first(parse(source), 'if_statement')
+      expect(childrenOf(head, 'branch')).toBe(count)
+    })
+
     it.each([
       [
         'switch (x) { case 1: case 2: default: }',
@@ -158,7 +178,7 @@ describe('tree-sitter-binding.ts', () => {
 
     it('should classify, count and locate nodes like the binding', () => {
       const choice = first(parse('switch (x) { case 1: }'), 'switch_statement')
-      expect(adapter.roleOf(choice)).toBe('switch')
+      expect(adapter.roleOf(choice, undefined)).toBe('switch')
       expect(adapter.childrenOf(choice, 'case')).toBe(1)
       expect(adapter.lines(choice)).toEqual(lines(choice))
     })
