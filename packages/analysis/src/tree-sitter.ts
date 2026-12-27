@@ -98,7 +98,7 @@ export function snapshotTree<Id extends string>(
      * @param node - Node being left.
      */
     exit(node) {
-      shape.exit(node)
+      shape.exit(node, undefined)
       if (reader.roleOf(node) === 'function') names.leave()
     },
   })

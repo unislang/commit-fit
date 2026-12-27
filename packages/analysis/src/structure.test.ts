@@ -153,7 +153,7 @@ describe('structure.ts', () => {
   ): void {
     shape.enter(node, 'plain', undefined)
     for (const child of node.body) walkPlain(shape, child)
-    shape.exit(node)
+    shape.exit(node, undefined)
   }
 
   beforeEach(vi.clearAllMocks)

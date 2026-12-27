@@ -94,9 +94,10 @@ function snapshot(source: string, syntax: Syntax, policy: Policy) {
     /**
      * Restore the enclosing scope after visiting a node.
      * @param node - Node whose children were visited.
+     * @param ancestors - Enclosing nodes supplied by Babel.
      */
-    exit(node) {
-      shape.exit(node)
+    exit(node, ancestors) {
+      shape.exit(node, ancestors)
       if (ast.isFunction(node)) names.leave()
     },
   })

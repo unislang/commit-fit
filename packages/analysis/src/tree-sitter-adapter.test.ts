@@ -83,6 +83,8 @@ describe('tree-sitter-adapter.ts', () => {
       ['def f(): pass', 'function_definition', 'function'],
       ['while a: pass', 'while_statement', 'loop'],
       ['match a:\n  case 1: pass', 'case_clause', 'case'],
+      ['if a: pass\nelif b: pass', 'elif_clause', 'branch'],
+      ['if a: pass\nelse:\n  if b: pass', 'block', undefined],
       ['def f(a): pass', 'identifier', undefined],
     ] as const)('should classify %j as %s', (source, type, role) => {
       expect(python.roleOf(first(parse(source), type))).toBe(role)
@@ -98,6 +100,18 @@ describe('tree-sitter-adapter.ts', () => {
       ['def f(a, b): pass', 'function_definition', 'parameter', 2],
       ['while a: pass', 'while_statement', 'parameter', 0],
       ['if a:\n  if b: pass', 'block', 'conditional', 1],
+      [
+        'if a: pass\nelif b: pass\nelif c: pass\nelse: pass',
+        'if_statement',
+        'branch',
+        2,
+      ],
+      [
+        'if a: pass\nelse:\n  if b: pass\n  elif c: pass',
+        'if_statement',
+        'branch',
+        0,
+      ],
     ] as const)(
       'should count the %s children of %s by role',
       (source, type, role, count) => {
@@ -115,6 +129,17 @@ describe('tree-sitter-adapter.ts', () => {
       'should decide whether %j adds a path',
       (source, type, adds) => {
         expect(python.decides(first(parse(source), type))).toBe(adds)
+      },
+    )
+
+    it.each([
+      ['if (a) {} else if (b) {} else if (c) {}', 2],
+      ['if (a) {} else { if (b) {} }', 0],
+    ] as const)(
+      'should follow a TypeScript else-if chain in %j',
+      (source, count) => {
+        const head = first(parse(source, 'typescript'), 'if_statement')
+        expect(typescript.childrenOf(head, 'branch')).toBe(count)
       },
     )
 

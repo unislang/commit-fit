@@ -95,6 +95,7 @@ export const pythonLanguage: GrammarLanguage = {
     parameter: parameterTypes,
     loop: ['for_statement', 'while_statement'],
     conditional: ['if_statement'],
+    branch: ['elif_clause'],
     switch: ['match_statement'],
     case: ['case_clause'],
   },

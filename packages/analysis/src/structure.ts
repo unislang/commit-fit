@@ -25,7 +25,9 @@ export type FunctionContract<Node> = {
 
 /** What the evaluator needs from one parser. */
 export type SyntaxAdapter<Node, Context> = {
-  roleOf(node: Node): SyntaxRole | undefined
+  /** Classify a node. Context lets a parser without parent links tell an
+   * `else if` branch from a nested conditional. */
+  roleOf(node: Node, context: Context): SyntaxRole | undefined
   childrenOf(node: Node, role: SyntaxRole): number
   lines(node: Node): Span | null | undefined
   contract(node: Node, context: Context): FunctionContract<Node> | undefined
@@ -237,7 +239,7 @@ export function structure<Id extends string, Node, Context>(
   function enter(node: Node, name: string, context: Context) {
     const loc = adapter.lines(node)
     if (!loc) throw Error('Parser omitted source locations')
-    const role = adapter.roleOf(node)
+    const role = adapter.roleOf(node, context)
     if (role === 'function')
       scopes.unshift({
         depths: new Map(),
@@ -253,9 +255,10 @@ export function structure<Id extends string, Node, Context>(
   /**
    * Restore nesting depths as traversal unwinds.
    * @param node - Node being left.
+   * @param context - The parser context given on entry to the node.
    */
-  function exit(node: Node) {
-    const role = adapter.roleOf(node)
+  function exit(node: Node, context: Context) {
+    const role = adapter.roleOf(node, context)
     if (role !== undefined && nested.has(role))
       adjust(scopes[0] ?? global, role, -1)
     if (role === 'function') scopes.shift()
