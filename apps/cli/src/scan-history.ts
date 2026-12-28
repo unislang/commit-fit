@@ -53,7 +53,8 @@ export async function scanHistory(
   const input = { repoPath, repo, settings, opts, progress, grammars }
   const cache = settings.cache
   if (!cache || (!cache.analysis && !cache.reviews)) return collect(input)
-  const policy = fingerprint(['file-roles-v1', settings.analysis, settings.git])
+  // v2: type changes no longer shift line ranges onto later files.
+  const policy = fingerprint(['file-roles-v2', settings.analysis, settings.git])
   return withDatabase(cache, 'results', (db) =>
     collect(
       input,

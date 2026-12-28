@@ -82,8 +82,13 @@ describe('verify.ts', async () => {
     it('should list differences and set exit status 2', () => {
       const log = vi.spyOn(console, 'log').mockImplementation(() => {})
       const git = vi.fn(() => logOf('c1', '4\t1\tsrc/a.ts'))
-      expect(runVerify(new Command(), git)).toEqual(['added: Git 4, report 3'])
-      expect(log).toHaveBeenCalledExactlyOnceWith('added: Git 4, report 3')
+      const expected = [
+        'added: Git 4, report 3',
+        'monthLines 2026-01: Git 5, report 4',
+        'folderLines src: Git 5, report 4',
+      ]
+      expect(runVerify(new Command(), git)).toEqual(expected)
+      expect(log.mock.calls).toEqual(expected.map((line) => [line]))
       expect(process.exitCode).toBe(2)
     })
 

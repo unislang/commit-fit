@@ -18,6 +18,7 @@ describe('reconcile.ts', () => {
   const none: Figures = {
     ...{ commits: 0, authors: 0, files: 0, added: 0, deleted: 0 },
     ...{ months: {}, folders: {}, authorCommits: {} },
+    ...{ monthLines: {}, folderLines: {} },
   }
 
   beforeEach(vi.clearAllMocks)
@@ -103,6 +104,8 @@ describe('reconcile.ts', () => {
         months: { '2026-01': 2 },
         folders: { src: 1 },
         authorCommits: { a: 2 },
+        monthLines: { '2026-01': 4 },
+        folderLines: { src: 4 },
       })
     })
 
@@ -125,6 +128,8 @@ describe('reconcile.ts', () => {
         months: { '2026-01': 1 },
         folders: { src: 1 },
         authorCommits: { 'a@example.com': 1 },
+        monthLines: { '2026-01': 4 },
+        folderLines: { src: 4 },
       })
     })
   })
@@ -136,11 +141,17 @@ describe('reconcile.ts', () => {
 
     it('should list totals and labels that differ on either side', () => {
       const git = { ...none, commits: 2, months: { '2026-01': 2 } }
-      const report = { ...none, commits: 1, folders: { src: 1 } }
+      const report = {
+        ...none,
+        commits: 1,
+        folders: { src: 1 },
+        folderLines: { src: 3 },
+      }
       expect(differences(git, report)).toEqual([
         'commits: Git 2, report 1',
         'months 2026-01: Git 2, report 0',
         'folders src: Git 0, report 1',
+        'folderLines src: Git 0, report 3',
       ])
     })
   })

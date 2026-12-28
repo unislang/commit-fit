@@ -86,9 +86,18 @@ describe('reconcile.ts', () => {
 
   /** Build eight commits that cover the cases counting can get wrong. */
   function build() {
+    january()
+    february()
+    march()
+  }
+
+  /** Create the repository with the first two commits, both in January. */
+  function january() {
     git(['init', '-q', '-b', 'main'])
     git(['config', 'commit.gpgsign', 'false'])
     git(['config', 'core.autocrlf', 'false'])
+    git(['config', 'user.name', 'Committer'])
+    git(['config', 'user.email', 'committer@example.com'])
     write({
       'README.md': 'one\ntwo\n',
       'src/app/main.ts': 'export const a = 1\n',
@@ -98,6 +107,10 @@ describe('reconcile.ts', () => {
     write({ 'docs/guía de uso.md': 'hola\n' })
     // Late on 31 January at UTC-5 is already February in UTC.
     commit(sam, '2026-01-31T23:30:00-05:00')
+  }
+
+  /** Rename under a mailmap alias, then branch, and commit empty on main. */
+  function february() {
     write({ '.mailmap': 'Sam <sam@example.com> <sam.alias@example.com>\n' })
     git(['mv', 'src/app/main.ts', 'src/app/entry.ts'])
     commit(alias, '2026-02-03T09:00:00+00:00')
@@ -106,6 +119,10 @@ describe('reconcile.ts', () => {
     commit(a, '2026-02-10T12:00:00+02:00')
     git(['switch', '-q', 'main'])
     commit(a, '2026-02-11T00:00:00+00:00')
+  }
+
+  /** Merge the branch, delete and edit files, then change a file's type. */
+  function march() {
     git(['merge', '-q', '--no-ff', '--no-edit', 'feature'], {
       ...{ GIT_AUTHOR_NAME: a.name, GIT_AUTHOR_EMAIL: a.email },
       ...{ GIT_COMMITTER_NAME: a.name, GIT_COMMITTER_EMAIL: a.email },
@@ -133,6 +150,8 @@ describe('reconcile.ts', () => {
     months: { '2026-01': 2, '2026-02': 3, '2026-03': 3 },
     folders: { '(root)': 3, src: 2, assets: 1, docs: 2, lib: 3 },
     authorCommits: { 'a@example.com': 5, 'sam@example.com': 3 },
+    monthLines: { '2026-01': 4, '2026-02': 6, '2026-03': 10 },
+    folderLines: { '(root)': 5, src: 3, assets: 0, docs: 2, lib: 10 },
   }
 
   beforeEach(vi.clearAllMocks)
