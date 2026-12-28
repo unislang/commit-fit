@@ -197,6 +197,75 @@
           "value": 3
         }
       ]
+    },
+    {
+      "name": "Three nested Go conditionals",
+      "syntax": "go",
+      "source": [
+        "package jobs",
+        "",
+        "func check(a, b, c bool) bool {",
+        "\tif a {",
+        "\t\tif b {",
+        "\t\t\tif c {",
+        "\t\t\t\treturn true",
+        "\t\t\t}",
+        "\t\t}",
+        "\t}",
+        "\treturn false",
+        "}"
+      ],
+      "reports": [
+        {
+          "line": 6,
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "A Go else-if chain stays flat",
+      "syntax": "go",
+      "source": [
+        "package jobs",
+        "",
+        "func grade(n int) string {",
+        "\tif n > 90 {",
+        "\t\treturn \"A\"",
+        "\t} else if n > 80 {",
+        "\t\treturn \"B\"",
+        "\t} else if n > 70 {",
+        "\t\treturn \"C\"",
+        "\t}",
+        "\treturn \"D\"",
+        "}"
+      ],
+      "reports": []
+    },
+    {
+      "name": "An if inside a Go else block nests",
+      "syntax": "go",
+      "source": [
+        "package jobs",
+        "",
+        "func pick(a, b, c bool) int {",
+        "\tif a {",
+        "\t\treturn 1",
+        "\t} else {",
+        "\t\tif b {",
+        "\t\t\tif c {",
+        "\t\t\t\treturn 2",
+        "\t\t\t}",
+        "\t\t}",
+        "\t}",
+        "\treturn 0",
+        "}"
+      ],
+      "reports": [
+        {
+          "line": 8,
+          "value": 3
+        }
+      ]
     }
   ]
 }

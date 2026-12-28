@@ -8,7 +8,9 @@ describe('grammars.ts', () => {
   const policy = defaults.analysis.complexity
   const scripts = {
     ...policy,
-    languages: policy.languages.filter((rule) => rule.syntax !== 'python'),
+    languages: policy.languages.filter(
+      (rule) => rule.syntax !== 'python' && rule.syntax !== 'go',
+    ),
   }
 
   /**
@@ -61,7 +63,7 @@ describe('grammars.ts', () => {
       const first = await loadOnce(policy)
       const second = await loadOnce({ ...policy, warnIncrease: 9 })
       expect(load).toHaveBeenCalledExactlyOnceWith({
-        syntaxes: ['python'],
+        syntaxes: ['go', 'python'],
         locate: undefined,
       })
       expect(second).toBe(first)
@@ -96,6 +98,13 @@ describe('grammars.ts', () => {
       expect(score?.('def f(a): pass', 'python', policy).scores).toEqual(
         new Map([['f', 1]]),
       )
+    })
+
+    it('should score Go from installed packages', async () => {
+      const score = await loadGrammars(policy)
+      expect(
+        score?.('package p\nfunc f(a bool) { if a {} }', 'go', policy).scores,
+      ).toEqual(new Map([['f', 2]]))
     })
   })
 })

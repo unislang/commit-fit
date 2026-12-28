@@ -89,6 +89,44 @@
         "        yield [c for c in row]"
       ],
       "reports": []
+    },
+    {
+      "name": "A Go loop inside a loop",
+      "syntax": "go",
+      "source": [
+        "package jobs",
+        "",
+        "func pairs(left, right []int) {",
+        "\tfor _, a := range left {",
+        "\t\tfor _, b := range right {",
+        "\t\t\temit(a, b)",
+        "\t\t}",
+        "\t}",
+        "}"
+      ],
+      "reports": [
+        {
+          "line": 5,
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "A Go function literal starts its own loop depth",
+      "syntax": "go",
+      "source": [
+        "package jobs",
+        "",
+        "func each(rows [][]int) {",
+        "\tfor _, row := range rows {",
+        "\t\tgo func() {",
+        "\t\t\tfor range row {",
+        "\t\t\t}",
+        "\t\t}()",
+        "\t}",
+        "}"
+      ],
+      "reports": []
     }
   ]
 }

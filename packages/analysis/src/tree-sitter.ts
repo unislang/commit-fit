@@ -14,6 +14,7 @@ import { structure, type Catalog } from './structure.js'
 import { grammarReader, type GrammarLanguage } from './tree-sitter-adapter.js'
 import { tsxLanguage, typescriptLanguage } from './tree-sitter-binding.js'
 import { pythonLanguage } from './tree-sitter-python.js'
+import { goLanguage } from './tree-sitter-go.js'
 import { functionNames } from './function-names.js'
 
 type Policy = Settings['analysis']['complexity']
@@ -35,6 +36,7 @@ export const grammarLanguages: Readonly<Record<Syntax, GrammarLanguage>> = {
   ts: typescriptLanguage,
   tsx: tsxLanguage,
   python: pythonLanguage,
+  go: goLanguage,
 }
 
 /** The runtime's own WebAssembly file, which hosts must ship with grammars. */
