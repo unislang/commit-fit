@@ -14,6 +14,7 @@ import { registerImpact } from './commands/impact.js'
 import { registerQuery } from './commands/query.js'
 import { registerRewrite } from './commands/rewrite.js'
 import { registerReplay } from './commands/replay.js'
+import { registerVerify } from './commands/verify.js'
 const metadata = z
   .object({ version: z.string(), description: z.string() })
   .parse(
@@ -93,6 +94,7 @@ registerReplay(cli)
 registerQuery(cli)
 registerImpact(cli)
 registerRewrite(cli)
+registerVerify(cli)
 await cli
   .parseAsync(
     process.argv.length === 2 ? [...process.argv, '--help'] : process.argv,
