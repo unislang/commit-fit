@@ -14,7 +14,7 @@ flowchart LR
   I[Browser · performance · mutation] --> G
 ```
 
-[self-scan.yml](self-scan.yml) runs on pushes to main and manual dispatch. It scans the full history offline, runs `verify` against Git and saves the dashboard as the **commit-fit-self-report** artifact for 30 days. A verify difference fails the run. It is not a merge check.
+[self-scan.yml](self-scan.yml) runs on pushes to main, manual dispatch and PRs that change it. It scans the full history offline, runs `verify` against Git and saves the dashboard as the **commit-fit-self-report** artifact for 30 days. A verify difference fails the run. It is not a merge check.
 
 ## Expectations
 
