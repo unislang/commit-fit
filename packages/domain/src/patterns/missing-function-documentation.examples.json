@@ -70,6 +70,18 @@
       "syntax": "python",
       "source": ["def total(items):", "    return len(items)"],
       "reports": []
+    },
+    {
+      "name": "Go documentation is not measured yet",
+      "syntax": "go",
+      "source": [
+        "package jobs",
+        "",
+        "func Total(items []int) int {",
+        "\treturn len(items)",
+        "}"
+      ],
+      "reports": []
     }
   ]
 }

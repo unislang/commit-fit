@@ -90,6 +90,7 @@ export const analysisSchema = z.strictObject({
           { match: '**/*.{ts,mts,cts}', syntax: 'ts' },
           { match: '**/*.tsx', syntax: 'tsx' },
           { match: '**/*.py', syntax: 'python' },
+          { match: '**/*.go', syntax: 'go' },
         ]),
       exclude: patterns.default(['**/*.d.ts', '**/*.min.js']),
       batchFiles: positive.max(1000).default(32),

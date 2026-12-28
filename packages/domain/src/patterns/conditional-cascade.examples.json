@@ -104,6 +104,53 @@
         "    return 0"
       ],
       "reports": []
+    },
+    {
+      "name": "Three Go else-if branches",
+      "syntax": "go",
+      "source": [
+        "package jobs",
+        "",
+        "func grade(n int) string {",
+        "\tif n > 90 {",
+        "\t\treturn \"A\"",
+        "\t} else if n > 80 {",
+        "\t\treturn \"B\"",
+        "\t} else if n > 70 {",
+        "\t\treturn \"C\"",
+        "\t} else if n > 60 {",
+        "\t\treturn \"D\"",
+        "\t}",
+        "\treturn \"F\"",
+        "}"
+      ],
+      "reports": [
+        {
+          "line": 4,
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "An if inside a Go else block starts its own chain",
+      "syntax": "go",
+      "source": [
+        "package jobs",
+        "",
+        "func pick(a, b bool) int {",
+        "\tif a {",
+        "\t\treturn 1",
+        "\t} else {",
+        "\t\tif b {",
+        "\t\t\treturn 2",
+        "\t\t} else if !b {",
+        "\t\t\treturn 3",
+        "\t\t}",
+        "\t}",
+        "\treturn 0",
+        "}"
+      ],
+      "reports": []
     }
   ]
 }

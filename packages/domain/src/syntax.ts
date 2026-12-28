@@ -4,7 +4,7 @@
 export const scriptSyntaxes = ['js', 'jsx', 'ts', 'tsx'] as const
 
 /** Languages read with a tree-sitter grammar loaded at run time. */
-export const grammarSyntaxes = ['python'] as const
+export const grammarSyntaxes = ['go', 'python'] as const
 
 /** Every language a complexity rule may select. */
 export const syntaxes = [...scriptSyntaxes, ...grammarSyntaxes] as const

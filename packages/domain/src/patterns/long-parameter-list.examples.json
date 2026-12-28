@@ -79,6 +79,33 @@
         "        pass"
       ],
       "reports": []
+    },
+    {
+      "name": "Six Go parameters sharing types",
+      "syntax": "go",
+      "source": [
+        "package jobs",
+        "",
+        "func schedule(start, end int, zone, owner string, repeat, notify bool) {}"
+      ],
+      "reports": [
+        {
+          "line": 3,
+          "value": 6
+        }
+      ]
+    },
+    {
+      "name": "A Go method receiver and results are not counted",
+      "syntax": "go",
+      "source": [
+        "package jobs",
+        "",
+        "func (j *Job) Run(a, b, c, d, e int) (int, error) {",
+        "\treturn 0, nil",
+        "}"
+      ],
+      "reports": []
     }
   ]
 }
