@@ -2,13 +2,16 @@ name: Self scan
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
+    paths: [.github/workflows/self-scan.yml]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: self-scan-${{ github.ref }}
+  group: self-scan-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
