@@ -9,12 +9,13 @@ describe('settings.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('settingsSchema.parse', () => {
-    it('should measure JavaScript, TypeScript and Python by default', () => {
+    it('should measure JavaScript, TypeScript, Python and Go by default', () => {
       expect(defaults.analysis.complexity.languages).toEqual([
         { match: '**/*.{js,mjs,cjs,jsx}', syntax: 'jsx' },
         { match: '**/*.{ts,mts,cts}', syntax: 'ts' },
         { match: '**/*.tsx', syntax: 'tsx' },
         { match: '**/*.py', syntax: 'python' },
+        { match: '**/*.go', syntax: 'go' },
       ])
     })
 

@@ -73,6 +73,80 @@
           "value": 5
         }
       ]
+    },
+    {
+      "name": "A Go switch with five cases",
+      "syntax": "go",
+      "source": [
+        "package jobs",
+        "",
+        "func label(code int) string {",
+        "\tswitch code {",
+        "\tcase 1:",
+        "\t\treturn \"one\"",
+        "\tcase 2:",
+        "\t\treturn \"two\"",
+        "\tcase 3:",
+        "\t\treturn \"three\"",
+        "\tcase 4:",
+        "\t\treturn \"four\"",
+        "\tdefault:",
+        "\t\treturn \"many\"",
+        "\t}",
+        "}"
+      ],
+      "reports": [
+        {
+          "line": 4,
+          "value": 5
+        }
+      ]
+    },
+    {
+      "name": "A Go type switch with five cases",
+      "syntax": "go",
+      "source": [
+        "package jobs",
+        "",
+        "func kind(v any) string {",
+        "\tswitch v.(type) {",
+        "\tcase int:",
+        "\t\treturn \"int\"",
+        "\tcase string:",
+        "\t\treturn \"string\"",
+        "\tcase bool:",
+        "\t\treturn \"bool\"",
+        "\tcase error:",
+        "\t\treturn \"error\"",
+        "\tdefault:",
+        "\t\treturn \"other\"",
+        "\t}",
+        "}"
+      ],
+      "reports": [
+        {
+          "line": 4,
+          "value": 5
+        }
+      ]
+    },
+    {
+      "name": "A Go select is not a switch",
+      "syntax": "go",
+      "source": [
+        "package jobs",
+        "",
+        "func wait(a, b, c, d chan int) {",
+        "\tselect {",
+        "\tcase <-a:",
+        "\tcase <-b:",
+        "\tcase <-c:",
+        "\tcase <-d:",
+        "\tdefault:",
+        "\t}",
+        "}"
+      ],
+      "reports": []
     }
   ]
 }
