@@ -43,13 +43,23 @@ Repeat the command to check the `reuse` counts in `knowledge.json` and `insights
 - `findings.csv` exports the ranked review queue with commit, rule, severity, priority, location, score changes, follow-up and reasoning. The root inventory stays separate.
 - `file-evidence.csv` counts one touch per path and revision. A direct count requires a finding on that exact path. Associated only means another finding flagged the commit. The same distinction is available under `panels.impact[].fileEvidence` in `insights.json`. CSV files quote text and prefix formula-like values with an apostrophe. Keep JSON for original values. Treat all reports as sensitive repository information.
 
-The chart shows months with activity by author date. A flagged commit counts once per group. Merge diffs use the first parent, so chart totals may include integrated work twice. Contributor counts, code checks and AI review exclude merges. Renames count as delete/add pairs. Feature names come from the model, a conventional scope or a path heuristic. The scanner processes commits serially and holds the report in memory. Individual Git outputs default to a 128 MiB limit.
+The chart shows months with activity by author date. A flagged commit counts once per group. Merge diffs use the first parent, so chart totals may include integrated work twice. Contributor counts, code checks and AI review exclude merges. Renames count as delete/add pairs. A type change, such as a file becoming a symlink, counts as one changed file. Feature names come from the model, a conventional scope or a path heuristic. The scanner processes commits serially and holds the report in memory. Individual Git outputs default to a 128 MiB limit.
 
 ### Review signals
 
 Rules flag 400+ changed lines, possible missing tests, disabled tests, defect labels, and additions such as eval, execSync or innerHTML. When source is available, the CLI checks matching JavaScript and TypeScript additions against executable syntax. Unverified text matches can include comments and examples. Verify them against `git show <id>`. AI findings are suggestions. Neither scanner runs project tests.
 
 Profiles group by canonical email using Git mailmap information. A follow-up requires a message line starting with `Fixes: <sha>`, `Reverts: <sha>` or `This reverts commit <sha>`. At least seven hex characters must resolve uniquely to a scanned ancestor. Each original commit counts once. The pairing suggestion appears on the contributor's latest scanned non-merge commit when at least two distinct originals have follow-ups, at least five commits were sampled and the linked share is at least 20%. These are provisional defaults, not calibrated quality scores. Classifications and AI opinions do not trigger pairing. Reverts can reflect product decisions. Inspect both sides of the link and discuss context before using a prompt for coaching. No reviewers are contacted automatically.
+
+## Verify a report
+
+Run `node apps/cli/dist/index.js --repo ../store verify` after a scan to check the saved report against Git. It recomputes the overview's figures with a separate `git log` read, where merges are compared with their first parent and renames count as a deletion and an addition, as in the scan. It then compares them with the figures the dashboard shows:
+
+- commits, distinct authors and files
+- lines added and deleted
+- commits per author month, folder group and author
+
+Each difference is printed with both values, and differences set exit status 2. A limited scan is compared on its scanned commits only. A commit at a shallow boundary has no diff on either side. Flags, complexity and grades come from analysis rather than Git, so verify does not cover them.
 
 ## Preview and rewrite
 
