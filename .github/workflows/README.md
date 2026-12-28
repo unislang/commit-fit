@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Run portable builds and tests, then report one stable merge check.
+Run portable builds and tests, then report one stable merge check. Scan this repository's own history after each merge.
 
 ## Structure
 
@@ -13,6 +13,8 @@ flowchart LR
   V[Windows and Linux · Node 22 and 24] --> G[CI gate]
   I[Browser · performance · mutation] --> G
 ```
+
+[self-scan.yml](self-scan.yml) runs on pushes to main and manual dispatch. It scans the full history offline, runs `verify` against Git and saves the dashboard as the **commit-fit-self-report** artifact for 30 days. A verify difference fails the run. It is not a merge check.
 
 ## Expectations
 
