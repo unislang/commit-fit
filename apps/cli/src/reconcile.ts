@@ -13,7 +13,19 @@ export type Figures = {
   months: Record<string, number>
   folders: Record<string, number>
   authorCommits: Record<string, number>
+  /** Lines added plus deleted per author month. */
+  monthLines: Record<string, number>
+  /** Lines added plus deleted per folder group, from each file's own counts. */
+  folderLines: Record<string, number>
 }
+
+const groupFields = [
+  'months',
+  'folders',
+  'authorCommits',
+  'monthLines',
+  'folderLines',
+] as const
 
 /** One commit as `git log` reports it. */
 export type LogEntry = {
@@ -89,12 +101,26 @@ export function folderOf(path: string, depth: number) {
 }
 
 /**
- * Add one to a label's count.
+ * Add to a label's count.
  * @param counts - Counts by label.
- * @param label - Label to increment.
+ * @param label - Label to increase.
+ * @param amount - Amount to add, one by default.
  */
-function increment(counts: Record<string, number>, label: string) {
-  counts[label] = (counts[label] ?? 0) + 1
+function increment(counts: Record<string, number>, label: string, amount = 1) {
+  counts[label] = (counts[label] ?? 0) + amount
+}
+
+/**
+ * Create figures with every count at zero.
+ * @param commits - Number of commits.
+ * @returns Empty figures.
+ */
+function empty(commits: number): Figures {
+  return {
+    ...{ commits, authors: 0, files: 0, added: 0, deleted: 0 },
+    ...{ months: {}, folders: {}, authorCommits: {} },
+    ...{ monthLines: {}, folderLines: {} },
+  }
 }
 
 /**
@@ -104,20 +130,21 @@ function increment(counts: Record<string, number>, label: string) {
  * @returns Figures computed without the scanner.
  */
 export function figuresOf(entries: readonly LogEntry[], depth: number) {
-  const figures: Figures = {
-    ...{ commits: entries.length, authors: 0, files: 0, added: 0, deleted: 0 },
-    ...{ months: {}, folders: {}, authorCommits: {} },
-  }
+  const figures = empty(entries.length)
   const paths = new Set<string>()
   for (const entry of entries) {
     increment(figures.months, entry.month)
     increment(figures.authorCommits, entry.author)
+    increment(figures.monthLines, entry.month, 0)
     const folders = new Set<string>()
-    for (const file of entry.files) {
-      paths.add(file.path)
-      folders.add(folderOf(file.path, depth))
-      figures.added += file.added
-      figures.deleted += file.deleted
+    for (const { path, added, deleted } of entry.files) {
+      const folder = folderOf(path, depth)
+      paths.add(path)
+      folders.add(folder)
+      figures.added += added
+      figures.deleted += deleted
+      increment(figures.monthLines, entry.month, added + deleted)
+      increment(figures.folderLines, folder, added + deleted)
     }
     for (const folder of folders) increment(figures.folders, folder)
   }
@@ -144,7 +171,7 @@ export function reportFigures(report: Pick<Report, 'commits'>): Figures {
   const totals = (groups: ReadonlyMap<string, { total: number }>) =>
     Object.fromEntries([...groups].map(([label, { total }]) => [label, total]))
   return {
-    commits: commits.length,
+    ...empty(commits.length),
     authors: byFolder.authors.size,
     files: byFolder.files,
     added: byFolder.added,
@@ -152,7 +179,25 @@ export function reportFigures(report: Pick<Report, 'commits'>): Figures {
     months: totals(byFolder.months),
     folders: totals(byFolder.groups),
     authorCommits: totals(byAuthor.groups),
+    ...lineGroups(commits),
   }
+}
+
+/**
+ * Sum lines per month from each commit and per folder group from each file,
+ * the counts the time chart and the activity map add up.
+ * @param commits - Report commits.
+ * @returns Lines by month and by folder group.
+ */
+function lineGroups(commits: Report['commits']) {
+  const { monthLines, folderLines } = empty(0)
+  for (const commit of commits) {
+    for (const month of keys(commit, 'Month'))
+      increment(monthLines, month, commit.added + commit.deleted)
+    for (const file of commit.files)
+      increment(folderLines, file.folder, file.added + file.deleted)
+  }
+  return { monthLines, folderLines }
 }
 
 /**
@@ -178,7 +223,7 @@ export function differences(git: Figures, report: Figures) {
           ', report ' +
           String(report[name]),
       )
-  for (const name of ['months', 'folders', 'authorCommits'] as const) {
+  for (const name of groupFields) {
     const labels = new Set([
       ...Object.keys(git[name]),
       ...Object.keys(report[name]),
