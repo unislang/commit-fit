@@ -6,6 +6,7 @@ onlyBuiltDependencies:
   - esbuild
 
 ignoredBuiltDependencies:
+  - tree-sitter-go
   - tree-sitter-javascript
   - tree-sitter-python
   - tree-sitter-typescript

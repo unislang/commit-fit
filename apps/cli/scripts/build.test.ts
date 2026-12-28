@@ -84,7 +84,7 @@ describe('build.ts', async () => {
           bundle: true,
         }),
       )
-      expect(copyFileSync).toHaveBeenCalledTimes(12)
+      expect(copyFileSync).toHaveBeenCalledTimes(14)
       expect(copyFileSync).toHaveBeenCalledWith(
         expect.stringMatching(/web-tree-sitter[\\/]web-tree-sitter\.wasm$/),
         'dist/web-tree-sitter.wasm',
@@ -96,6 +96,10 @@ describe('build.ts', async () => {
         'dist/tree-sitter-python.wasm',
       )
       expect(copyFileSync).toHaveBeenCalledWith(
+        expect.stringMatching(/tree-sitter-go[\\/]tree-sitter-go\.wasm$/),
+        'dist/tree-sitter-go.wasm',
+      )
+      expect(copyFileSync).toHaveBeenCalledWith(
         expect.any(URL),
         'dist/dashboard.html',
       )
@@ -104,6 +108,7 @@ describe('build.ts', async () => {
       const manifest = vi.mocked(writeFileSync).mock.calls.at(-1)?.[1]
       expect(manifest).toContain('dist/chunk-one.js')
       expect(manifest).toContain('dist/tree-sitter-python.wasm')
+      expect(manifest).toContain('dist/tree-sitter-go.wasm')
       expect(manifest).not.toContain('tree-sitter-typescript')
       expect(manifest).toContain('optionalDependencies')
       expect(manifest).not.toMatch(

@@ -43,6 +43,28 @@
           "value": 4
         }
       ]
+    },
+    {
+      "name": "Five Go lines at a limit of five",
+      "syntax": "go",
+      "settings": {
+        "longMethodLines": 5
+      },
+      "source": [
+        "package jobs",
+        "",
+        "func setup() {",
+        "\tload()",
+        "\tstart()",
+        "\tfinish()",
+        "}"
+      ],
+      "reports": [
+        {
+          "line": 3,
+          "value": 5
+        }
+      ]
     }
   ]
 }

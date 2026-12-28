@@ -245,6 +245,47 @@ describe('tree-sitter.ts', () => {
       )
     })
 
+    it('should score every kind of Go decision', () => {
+      // One path each: if, &&, else if, ||, both for loops, the two non-default
+      // expression cases, the type case and the select case. Default cases add
+      // none, and the function literal scores on its own.
+      const source = [
+        'package p',
+        'func handle(items []int, a, b bool, v any, ch chan int) {',
+        '\tif a && b {',
+        '\t} else if a || b {',
+        '\t}',
+        '\tfor i := 0; i < 3; i++ {',
+        '\t}',
+        '\tfor range items {',
+        '\t}',
+        '\tswitch len(items) {',
+        '\tcase 1:',
+        '\tcase 2:',
+        '\tdefault:',
+        '\t}',
+        '\tswitch v.(type) {',
+        '\tcase int:',
+        '\t}',
+        '\tselect {',
+        '\tcase <-ch:',
+        '\tdefault:',
+        '\t}',
+        '\trun := func() {',
+        '\t\tif a {',
+        '\t\t}',
+        '\t}',
+        '\trun()',
+        '}',
+      ].join('\n')
+      expect(ts.snapshot(source, 'go', 'off').scores).toEqual(
+        new Map([
+          ['handle', 11],
+          ['handle.run', 2],
+        ]),
+      )
+    })
+
     it('should skip missing documentation for a grammar without a contract', () => {
       const kinds = [
         ...ts.measure('def f(a): pass', 'python', 'named').values(),
@@ -334,26 +375,41 @@ describe('tree-sitter.ts', () => {
       })
     })
 
-    it.each(patternIds.filter((id) => id !== 'Missing function documentation'))(
-      'should compile the %s query for the Python grammar',
-      (id) => {
-        const entry = patternEntries.find(([key]) => key === id)
-        const query = entry && ts.query(entry[1].signature.query, 'python')
-        expect(query?.captureNames).toContain(
-          entry?.[1].signature.measure.capture,
-        )
-        query?.delete()
+    it.each(
+      patternIds
+        .filter((id) => id !== 'Missing function documentation')
+        .flatMap((id) => [[id, 'python'] as const, [id, 'go'] as const])
+        .filter(
+          ([id, syntax]) => id !== 'Switch Statements' || syntax !== 'go',
+        ),
+    )('should compile the %s query for the %s grammar', (id, syntax) => {
+      const entry = patternEntries.find(([key]) => key === id)
+      const query = entry && ts.query(entry[1].signature.query, syntax)
+      expect(query?.captureNames).toContain(
+        entry?.[1].signature.measure.capture,
+      )
+      query?.delete()
+    })
+
+    it('should refuse the Go switch query, as no case type fits every switch', () => {
+      // A type switch holds only type cases, and tree-sitter rejects an
+      // alternation that names a child its parent cannot hold.
+      expect(() =>
+        ts.query(patterns['Switch Statements'].signature.query, 'go'),
+      ).toThrow('Bad pattern structure')
+    })
+
+    it.each(['python', 'go'] as const)(
+      'should refuse a documentation query for %s',
+      (syntax) => {
+        expect(() =>
+          ts.query(
+            patterns['Missing function documentation'].signature.query,
+            syntax,
+          ),
+        ).toThrow('The binding has no node type for the documentation role')
       },
     )
-
-    it('should refuse a documentation query for Python', () => {
-      expect(() =>
-        ts.query(
-          patterns['Missing function documentation'].signature.query,
-          'python',
-        ),
-      ).toThrow('The binding has no node type for the documentation role')
-    })
 
     it('should reject a source with a syntax error', () => {
       expect(() => ts.measure('function (', 'ts', 'named')).toThrow(
