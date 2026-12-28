@@ -7,6 +7,7 @@ class PatchCursor {
   readonly symbols: string[] = []
   readonly candidates: Candidates = new Map()
   private file = -1
+  private header = ''
   private before = 0
   private after = 0
   private inHunk = false
@@ -25,7 +26,11 @@ class PatchCursor {
    */
   accept(row: string) {
     if (row.startsWith('diff --git ')) {
-      this.file++
+      // A type change, such as a file becoming a symlink, is one statistics
+      // row but two patch sections under the same header. Without rename
+      // detection, different files never share a header.
+      if (row !== this.header) this.file++
+      this.header = row
       this.inHunk = false
       this.range = undefined
       return

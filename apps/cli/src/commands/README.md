@@ -6,7 +6,7 @@ Bind user arguments to typed services using Commander.
 
 ## Structure
 
-[Scan](scan.ts) · [portfolio and GitHub](portfolio.ts) · [query](query.ts) · [change impact](impact.ts) · [rewrite](rewrite.ts) · [replay](replay.ts). Register handlers in [index.ts](../index.ts).
+[Scan](scan.ts) · [portfolio and GitHub](portfolio.ts) · [query](query.ts) · [change impact](impact.ts) · [rewrite](rewrite.ts) · [replay](replay.ts) · [verify](verify.ts). Register handlers in [index.ts](../index.ts).
 
 ## Expectations
 
