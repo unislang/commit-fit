@@ -4,14 +4,13 @@ import { parse } from '@babel/parser'
 import * as ast from '@babel/types'
 import {
   isScriptSyntax,
+  type AnalysisSettings,
   type Commit,
+  type LanguageRule,
   type ScriptSyntax,
-  type Settings,
   type SourcePair,
 } from '@commit-fit/domain'
 
-type Policy = Settings['analysis']
-type Syntax = ScriptSyntax
 type File = Commit['files'][number]
 type Evidence = { call?: number; html?: number; skip?: number }
 export type Candidates = Map<string, Evidence>
@@ -86,7 +85,7 @@ function callEvidence(
  * @returns Confirmed observations or undefined when parsing is unavailable.
  * @throws For unexpected parser errors.
  */
-function executable(source: string, syntax: Syntax, file: File) {
+function executable(source: string, syntax: ScriptSyntax, file: File) {
   try {
     const tree = parse(source, {
       sourceType: 'unambiguous',
@@ -125,11 +124,7 @@ type Matcher = (path: string, patterns: string[]) => boolean
  * @param matches - Shared path glob matcher.
  * @returns The dialect of the first matching rule, if Babel parses it.
  */
-function dialectOf(
-  path: string,
-  languages: Policy['complexity']['languages'],
-  matches: Matcher,
-) {
+function dialectOf(path: string, languages: LanguageRule[], matches: Matcher) {
   const rule = languages.find((l) => matches(path, [l.match]))
   return rule && isScriptSyntax(rule.syntax) ? rule.syntax : undefined
 }
@@ -146,7 +141,7 @@ function dialectOf(
 function verify(
   file: File,
   candidate: Evidence,
-  syntax: Syntax | undefined,
+  syntax: ScriptSyntax | undefined,
   source: string | undefined,
 ) {
   const checked =
@@ -167,7 +162,7 @@ function verify(
 function findingsFor(
   path: string,
   test: boolean,
-  policy: Policy,
+  policy: AnalysisSettings,
   result: ReturnType<typeof verify>,
 ) {
   const { evidence, verified } = result
@@ -238,7 +233,7 @@ function findingsFor(
 export function patchSignals(
   files: File[],
   candidates: Candidates,
-  policy: Policy,
+  policy: AnalysisSettings,
   matches: Matcher,
   load?: ReadSources,
 ) {

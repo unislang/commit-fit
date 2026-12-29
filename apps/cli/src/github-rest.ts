@@ -4,7 +4,7 @@ import { Octokit } from '@octokit/core'
 import { retry } from '@octokit/plugin-retry'
 import { throttling } from '@octokit/plugin-throttling'
 import { setTimeout as sleep } from 'node:timers/promises'
-import type { Settings, CacheSettings } from '@commit-fit/domain'
+import type { CacheSettings, GitHubSettings } from '@commit-fit/domain'
 import { logger, LogLevel } from './logger.js'
 import { count } from './presentation.js'
 import { quota } from './cache/quota.js'
@@ -60,7 +60,7 @@ function retryDelay(error: unknown, attempt: number) {
  * @returns Single-page and paginated REST readers.
  */
 export function githubRest(
-  config: Settings['github'],
+  config: GitHubSettings,
   token: string,
   wait: (ms: number) => Promise<void> = sleep,
   cache?: CacheSettings,

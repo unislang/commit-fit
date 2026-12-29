@@ -36,6 +36,7 @@ export const githubSchema = z.strictObject({
   includeForks: z.boolean().default(false),
   repositories: z.array(repositoryName).default([]),
 })
+export type GitHubSettings = z.infer<typeof githubSchema>
 const positive = z.int().positive()
 const patterns = z.array(name)
 const bounds = z
@@ -51,6 +52,37 @@ export const rangesSchema = z.strictObject({
     0, 10, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 50000, 100000,
   ]),
 })
+/** Which functions must carry documentation. */
+export const documentationModeSchema = z.enum(['off', 'exports', 'named'])
+export type DocumentationMode = z.infer<typeof documentationModeSchema>
+/** A glob of files and the language that parses them. */
+export const languageRuleSchema = z.strictObject({
+  match: name,
+  syntax: z.enum(syntaxes),
+})
+export type LanguageRule = z.infer<typeof languageRuleSchema>
+/** Complexity measurement: languages, limits and pattern thresholds. */
+export const complexitySchema = z.strictObject({
+  enabled: z.boolean().default(true),
+  languages: z.array(languageRuleSchema).default([
+    { match: '**/*.{js,mjs,cjs,jsx}', syntax: 'jsx' },
+    { match: '**/*.{ts,mts,cts}', syntax: 'ts' },
+    { match: '**/*.tsx', syntax: 'tsx' },
+    { match: '**/*.py', syntax: 'python' },
+    { match: '**/*.go', syntax: 'go' },
+  ]),
+  exclude: patterns.default(['**/*.d.ts', '**/*.min.js']),
+  batchFiles: positive.max(1000).default(32),
+  warnIncrease: positive.default(5),
+  longMethodLines: positive.default(50),
+  maxParameters: z.int().nonnegative().default(5),
+  documentation: documentationModeSchema.default('exports'),
+  switchCases: positive.default(5),
+  nestedConditions: positive.default(3),
+  cascadeBranches: positive.default(2),
+  maxBytes: positive.default(1000000),
+})
+export type ComplexitySettings = z.infer<typeof complexitySchema>
 export const analysisSchema = z.strictObject({
   discovery: discoverySchema.prefault({}),
   importAliases: z.record(name, name).default({}),
@@ -75,35 +107,7 @@ export const analysisSchema = z.strictObject({
       '**/{openapi,swagger}.{yaml,yml,json}',
     ],
   }),
-  complexity: z
-    .strictObject({
-      enabled: z.boolean().default(true),
-      languages: z
-        .array(
-          z.strictObject({
-            match: name,
-            syntax: z.enum(syntaxes),
-          }),
-        )
-        .default([
-          { match: '**/*.{js,mjs,cjs,jsx}', syntax: 'jsx' },
-          { match: '**/*.{ts,mts,cts}', syntax: 'ts' },
-          { match: '**/*.tsx', syntax: 'tsx' },
-          { match: '**/*.py', syntax: 'python' },
-          { match: '**/*.go', syntax: 'go' },
-        ]),
-      exclude: patterns.default(['**/*.d.ts', '**/*.min.js']),
-      batchFiles: positive.max(1000).default(32),
-      warnIncrease: positive.default(5),
-      longMethodLines: positive.default(50),
-      maxParameters: z.int().nonnegative().default(5),
-      documentation: z.enum(['off', 'exports', 'named']).default('exports'),
-      switchCases: positive.default(5),
-      nestedConditions: positive.default(3),
-      cascadeBranches: positive.default(2),
-      maxBytes: positive.default(1000000),
-    })
-    .prefault({}),
+  complexity: complexitySchema.prefault({}),
   tooling: patterns.default([
     '**/.github/**',
     '**/.gitlab-ci*',
@@ -151,11 +155,13 @@ export const analysisSchema = z.strictObject({
     })
     .prefault({}),
 })
+export type AnalysisSettings = z.infer<typeof analysisSchema>
 export const gitSchema = z.strictObject({
   executable: name.default('git'),
   context: z.int().nonnegative().default(2),
   maxBuffer: positive.default(128 * 1024 * 1024),
 })
+export type GitSettings = z.infer<typeof gitSchema>
 const profileSchema = z.strictObject({
   url: z
     .url()

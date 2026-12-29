@@ -1,7 +1,7 @@
 /** @file Identify repository automation and compare secret metadata without reading values. */
 
 import { Minimatch } from 'minimatch'
-import type { Automation, Settings } from '@commit-fit/domain'
+import type { Automation, GitHubSettings } from '@commit-fit/domain'
 /**
  * Match tracked files against configured automation markers.
  * @param files - Repository tree entries.
@@ -10,7 +10,7 @@ import type { Automation, Settings } from '@commit-fit/domain'
  */
 export function automationInventory(
   files: { path: string }[],
-  config: Settings['github'],
+  config: GitHubSettings,
 ): Automation {
   /**
    * Filter the tracked tree using dotfile-aware globs.

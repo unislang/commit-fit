@@ -6,11 +6,10 @@ import type { Locate } from '@commit-fit/analysis/tree-sitter'
 import type { GrammarSnapshot } from '@commit-fit/analysis'
 import {
   isScriptSyntax,
+  type ComplexitySettings,
+  type DocumentationMode,
   type GrammarSyntax,
-  type Settings,
 } from '@commit-fit/domain'
-
-type Policy = Settings['analysis']['complexity']
 
 /** The part of the tree-sitter loader that scans use. */
 export type GrammarLoad = (options: {
@@ -20,7 +19,7 @@ export type GrammarLoad = (options: {
   snapshot: (
     source: string,
     syntax: GrammarSyntax,
-    mode: Policy['documentation'],
+    mode: DocumentationMode,
   ) => ReturnType<GrammarSnapshot>
 }>
 
@@ -60,7 +59,7 @@ export function grammarLoader(load: GrammarLoad) {
    * is off or no grammar language is configured.
    * @throws When the runtime or a grammar cannot be loaded.
    */
-  return async (policy: Policy) => {
+  return async (policy: ComplexitySettings) => {
     const syntaxes = [...new Set(policy.languages.map((rule) => rule.syntax))]
       .filter((syntax) => !isScriptSyntax(syntax))
       .sort()

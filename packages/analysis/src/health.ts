@@ -5,8 +5,8 @@ import {
   defaults,
   observationSchema,
   type Check,
+  type HealthSettings,
   type ObservationResult,
-  type Settings,
   type Report,
 } from '@commit-fit/domain'
 
@@ -148,7 +148,7 @@ export const diagnostics: readonly Diagnostic[] = [
  */
 export async function evaluateHealth(
   report: Report,
-  policy: Settings['health'] = defaults.health,
+  policy: HealthSettings = defaults.health,
   extensions: readonly Diagnostic[] = [],
 ): Promise<Check[]> {
   const registry = new Map<string, Diagnostic>()

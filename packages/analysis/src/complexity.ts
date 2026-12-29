@@ -11,18 +11,16 @@ import {
   isScriptSyntax,
   patternEntries,
   patternIds,
-  type SourcePair,
-  type Complexity,
   type Commit,
-  type Settings,
+  type Complexity,
+  type ComplexitySettings,
   type GrammarSyntax,
   type PatternId,
   type ScriptSyntax,
+  type SourcePair,
+  type Syntax,
 } from '@commit-fit/domain'
 
-type Policy = Settings['analysis']['complexity']
-type Syntax = ScriptSyntax
-type AnySyntax = Policy['languages'][number]['syntax']
 const decisions = new Set<string>([
   'IfStatement',
   'ConditionalExpression',
@@ -43,7 +41,7 @@ const decisions = new Set<string>([
  * @returns Babel syntax tree for structural and import analysis.
  * @throws If the source is invalid for this dialect.
  */
-export function parseModule(source: string, syntax: Syntax) {
+export function parseModule(source: string, syntax: ScriptSyntax) {
   return parse(source, {
     sourceType: 'unambiguous',
     allowReturnOutsideFunction: true,
@@ -62,7 +60,11 @@ export function parseModule(source: string, syntax: Syntax) {
  * @returns Function scores and structural measurements.
  * @throws If parsing or tree traversal fails.
  */
-function snapshot(source: string, syntax: Syntax, policy: Policy) {
+function snapshot(
+  source: string,
+  syntax: ScriptSyntax,
+  policy: ComplexitySettings,
+) {
   const tree = parseModule(source, syntax)
   const shape = structure(babelAdapter(policy.documentation), patternEntries)
   const scores = new Map<string, number>()
@@ -114,7 +116,7 @@ export type Snapshot = {
 export type GrammarSnapshot = (
   source: string,
   syntax: GrammarSyntax,
-  policy: Policy,
+  policy: ComplexitySettings,
 ) => Snapshot
 
 /**
@@ -127,8 +129,8 @@ export type GrammarSnapshot = (
  */
 export function compareComplexity(
   pair: SourcePair,
-  syntax: Syntax,
-  policy: Policy = defaults.analysis.complexity,
+  syntax: ScriptSyntax,
+  policy: ComplexitySettings = defaults.analysis.complexity,
 ): Complexity {
   return compareSnapshots(
     snapshot(pair.before, syntax, policy),
@@ -147,7 +149,7 @@ export function compareComplexity(
 export function compareSnapshots(
   left: Snapshot,
   right: Snapshot,
-  policy: Policy,
+  policy: ComplexitySettings,
 ): Complexity {
   /**
    * Sum the complexity contributions for one file revision.
@@ -185,8 +187,8 @@ const measurementRules = new Set<string>(['Complexity increase', ...patternIds])
  * @returns A comparison, or undefined when no parser is available.
  */
 function comparerFor(
-  syntax: AnySyntax,
-  policy: Policy,
+  syntax: Syntax,
+  policy: ComplexitySettings,
   grammars: GrammarSnapshot | undefined,
 ): ((pair: SourcePair) => Complexity) | undefined {
   if (isScriptSyntax(syntax))
@@ -209,7 +211,7 @@ function comparerFor(
  */
 function selectFiles(
   files: Commit['files'],
-  policy: Policy,
+  policy: ComplexitySettings,
   grammars: GrammarSnapshot | undefined,
 ) {
   const selected = new Map<string, (pair: SourcePair) => Complexity>()
@@ -259,7 +261,7 @@ function selectFiles(
 export function measureComplexity(
   input: Readonly<Commit>,
   load: (paths: string[]) => Map<string, SourcePair>,
-  policy: Policy = defaults.analysis.complexity,
+  policy: ComplexitySettings = defaults.analysis.complexity,
   grammars?: GrammarSnapshot,
 ) {
   const files = input.files.map((original) => {

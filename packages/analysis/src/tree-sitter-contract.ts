@@ -1,10 +1,8 @@
 /** @file Read JSDoc contracts from tree-sitter nodes with the same rules as the Babel contract. */
 
 import type { Node } from 'web-tree-sitter'
-import type { Settings, SyntaxRole } from '@commit-fit/domain'
+import type { DocumentationMode, SyntaxRole } from '@commit-fit/domain'
 import type { FunctionContract } from './structure.js'
-
-type Mode = Settings['analysis']['complexity']['documentation']
 
 const declarations = new Set([
   'function_declaration',
@@ -74,7 +72,7 @@ function namedOwner(fn: Node) {
  * @param mode - Selected documentation policy.
  * @returns The node carrying the comment, or nothing for excluded implementations.
  */
-function owner(fn: Node, mode: Mode) {
+function owner(fn: Node, mode: DocumentationMode) {
   if (mode === 'off') return undefined
   const parent = parentOf(fn)
   const declarator = parent?.type === 'variable_declarator' ? parent : undefined
@@ -152,7 +150,7 @@ function returnsValue(node: Node) {
 export function treeSitterContract(
   fn: Node,
   params: readonly Node[],
-  mode: Mode,
+  mode: DocumentationMode,
 ): FunctionContract<Node> {
   const target = owner(fn, mode)
   const text = target ? description(target) || description(fn) : ''

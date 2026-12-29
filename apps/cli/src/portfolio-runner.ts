@@ -9,6 +9,7 @@ import {
   repositoryName,
   type GithubInventory,
   type GithubRepository,
+  type GitHubSettings,
   type Portfolio,
   type PortfolioIssue,
   type Settings,
@@ -35,7 +36,7 @@ export interface PortfolioOptions {
 }
 
 type Discovery = {
-  connection: Settings['github']
+  connection: GitHubSettings
   inventory?: GithubInventory | undefined
   remote?: ReturnType<typeof github>
 }
@@ -48,7 +49,7 @@ type Discovery = {
  */
 function exclusion(
   entry: GithubRepository | undefined,
-  connection: Settings['github'] | undefined,
+  connection: GitHubSettings | undefined,
 ) {
   if (!entry || !connection) return undefined
   if (entry.disabled) return 'disabled'
@@ -100,7 +101,7 @@ async function validateTargets(
 function targetStorage(
   base: string,
   target: ScanTarget,
-  connection: Settings['github'] | undefined,
+  connection: GitHubSettings | undefined,
   account: string | undefined,
 ) {
   const { entry } = target
