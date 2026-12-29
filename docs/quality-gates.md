@@ -33,7 +33,7 @@ The standard CI matrix runs `pnpm check` on Windows and Linux. Ubuntu with Node 
 
 [CI](../.github/workflows/ci.yml) runs on pull requests to `main`, merge groups, manual dispatch and pushes to `main`. The **CI gate** job runs after the verification matrix and integration job. It fails unless both report success. When adding a new job, add it to the gate's dependencies and check its result. The Linux Node 24 job attaches the tested package and checksum to main builds. Distribute artifacts only from successful runs.
 
-The [main branch ruleset](../.github/rulesets/main.json) requires a pull request and a successful, up-to-date **CI gate** check from GitHub Actions. The repository must support private repository rulesets for GitHub to enforce it. Committing this file alone does not activate merge protection. An administrator can inspect existing rulesets and apply the definition once if absent.
+The [main branch ruleset](../.github/rulesets/main.json) blocks deletion and force pushes, and requires a pull request and a successful, up-to-date **CI gate** check from GitHub Actions. It is active on GitHub. Committing a change to this file alone does not change enforcement. An administrator inspects the active rulesets and updates the ruleset to match.
 
 ```sh
 gh api repos/unislang/commit-fit/rulesets
