@@ -1,5 +1,5 @@
 /** @file Stream one Git patch into bounded review text, exact changed ranges and candidate signals. */
-import type { Commit, Patch } from '@commit-fit/domain'
+import type { ChangedFile, ChangedRange, PatchFile } from '@commit-fit/domain'
 import { collectSignal, type Candidates } from './patch-signals.js'
 
 /** Retain the cursor only for the lifetime of one patch. */
@@ -11,14 +11,12 @@ class PatchCursor {
   private before = 0
   private after = 0
   private inHunk = false
-  private range: Commit['files'][number]['ranges'][number] | undefined
+  private range: ChangedRange | undefined
   /**
    * Attach the cursor to the result rows.
    * @param files - Files in patch order.
    */
-  constructor(
-    private readonly files: Pick<Commit['files'][number], 'path' | 'ranges'>[],
-  ) {}
+  constructor(private readonly files: Pick<ChangedFile, 'path' | 'ranges'>[]) {}
   /**
    * Update hunk offsets, symbol hints and rule evidence.
    * @param row - One unified diff line without the line break.
@@ -90,10 +88,11 @@ class PatchCursor {
  * @param limit - Maximum review characters before the truncation sentinel.
  * @returns A streaming line consumer and its result accessor.
  */
-export function patchReader(raw: Patch['files'], limit: number) {
-  const files: Pick<Commit['files'][number], 'path' | 'ranges'>[] = raw.map(
-    (f) => ({ path: f.path, ranges: [] }),
-  )
+export function patchReader(raw: PatchFile[], limit: number) {
+  const files: Pick<ChangedFile, 'path' | 'ranges'>[] = raw.map((f) => ({
+    path: f.path,
+    ranges: [],
+  }))
   let diff = ''
 
   const cursor = new PatchCursor(files)

@@ -1,11 +1,11 @@
 /** @file Verify paired guidance comparisons count failed costs and suppress misleading gains. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
-import type { Experiment } from '@commit-fit/domain'
+import type { TaskResult } from '@commit-fit/domain'
 import { replayOutcomes } from './replay-outcomes.js'
 
 describe('replay-outcomes.ts', () => {
-  type Task = Experiment['results'][number]
+  type Task = TaskResult
 
   const trial = {
     variant: 'baseline' as const,

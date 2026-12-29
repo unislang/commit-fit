@@ -4,9 +4,10 @@ import {
   outcomePolicySchema,
   type Commit,
   type Reporting,
+  type ChangedFile,
+  type OutcomePolicy,
 } from '@commit-fit/domain'
 import { historical, type Metric } from './outcome-metrics.js'
-type File = Commit['files'][number]
 
 /**
  * Count parent additions removed by the child using two sorted sets of hunk intervals.
@@ -14,7 +15,7 @@ type File = Commit['files'][number]
  * @param next - File in the child change.
  * @returns Overlapping lines, or null if either side lacks complete hunk coverage.
  */
-export function replaced(old: File, next: File) {
+export function replaced(old: ChangedFile, next: ChangedFile) {
   const added = old.ranges.filter((r) => r.added)
   const deleted = next.ranges.filter((r) => r.deleted)
   if (
@@ -46,7 +47,7 @@ export function replaced(old: File, next: File) {
  * @param files - Current non-artifact text changes.
  * @returns Percentage or null without complete evidence.
  */
-function quickEdits(prior: File[], files: File[]) {
+function quickEdits(prior: ChangedFile[], files: ChangedFile[]) {
   const changed = new Map(files.map((f) => [f.path, f]))
   let added = 0,
     deleted = 0
@@ -75,7 +76,7 @@ const rate = (n: number, total: number) => (total ? (100 * n) / total : null)
  * @param threshold - Inclusive complexity review threshold.
  * @returns Normalized rates for measured lines and surviving functions.
  */
-function complexityRates(files: File[], threshold: number) {
+function complexityRates(files: ChangedFile[], threshold: number) {
   let measured = 0,
     growth = 0,
     crossings = 0,
@@ -118,10 +119,10 @@ function measure(
 ) {
   /**
    * Accept only authored text paths on both sides of a comparison.
-   * @param file - A changed path.
+   * @param f - A changed path.
    * @returns Whether the path belongs to the comparison population.
    */
-  const eligible = (file: File) => !file.binary && !artifacts.has(file.path)
+  const eligible = (f: ChangedFile) => !f.binary && !artifacts.has(f.path)
   const files = c.files.filter(eligible)
   const prior =
     parent?.parents.length === 1 ? parent.files.filter(eligible) : []
@@ -205,7 +206,7 @@ const metrics: Record<keyof ReturnType<typeof measure>['rates'], Metric> = {
 function ancestry(
   selected: Commit[],
   lookup: ReadonlyMap<string, Commit>,
-  settings: NonNullable<Reporting['outcomes']>,
+  settings: OutcomePolicy,
   threshold: number,
 ) {
   const artifacts = new Set(settings.artifactPaths)

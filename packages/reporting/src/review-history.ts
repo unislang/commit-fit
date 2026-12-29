@@ -5,6 +5,7 @@ import {
   findPattern,
   type Commit,
   type Finding,
+  type Complexity,
 } from '@commit-fit/domain'
 
 export const priorities = ['High', 'Elevated', 'Review', 'Context'] as const
@@ -219,7 +220,7 @@ type Reductions = Map<string, { id: string; after: number }>
 function compareFile(
   id: string,
   path: string,
-  measured: NonNullable<Commit['files'][number]['complexity']>,
+  measured: Complexity,
   next: Map<string, Change>,
   later: Reductions,
 ) {

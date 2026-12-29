@@ -4,7 +4,7 @@ import { expect, test } from 'playwright/test'
 import { writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { dashboard } from '../index.js'
-import type { Commit, Report } from '@commit-fit/domain'
+import type { Commit, Report, ChangedFile } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
 
 test.describe('history.ts', () => {
@@ -13,7 +13,7 @@ test.describe('history.ts', () => {
    * @param added - Number of isolated additions in the revision.
    * @returns One source file with the requested ranges.
    */
-  function itemFile(added: number): Commit['files'][number] {
+  function itemFile(added: number): ChangedFile {
     return {
       path: 'src/item.ts',
       role: 'source',

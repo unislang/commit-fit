@@ -24,6 +24,7 @@ import {
   bucket,
   type Commit,
   type Report,
+  type RangeBuckets,
 } from '@commit-fit/domain'
 import { init, use } from 'echarts/core'
 import { BarChart } from 'echarts/charts'
@@ -71,7 +72,6 @@ function complexitySummary(measured: number, total: number) {
 type Filter = (dimension: string, label: string) => void
 type Table = ReturnType<typeof chartTable>
 type Summary = ReturnType<typeof selectionSummary>
-type Ranges = NonNullable<Report['ranges']>
 /**
  * Create one scalable chart in a known container.
  * @param selector - Target plot id.
@@ -233,7 +233,7 @@ function diffRenderer(
 function distribution(
   view: { chart: Charts.ECharts; table: Table },
   dimension: 'Files' | 'Lines',
-  ranges: Ranges,
+  ranges: RangeBuckets,
   diffs: Commit[],
 ) {
   const files = dimension === 'Files'
@@ -329,7 +329,7 @@ function complexity(chart: Charts.ECharts, table: Table, diffs: Commit[]) {
 function chartRenderer(
   filter: Filter,
   openDiff: (id: string) => void,
-  ranges: Ranges,
+  ranges: RangeBuckets,
 ) {
   const charts = chartsFor(filter)
   const tables = tablesFor(filter, openDiff)

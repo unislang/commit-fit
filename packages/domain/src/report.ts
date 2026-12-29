@@ -46,8 +46,9 @@ const metadata = z.object({
   committedAt: text.optional(),
   subject: text,
 })
+export type PatchFile = z.infer<typeof file>
 export type Patch = z.infer<typeof metadata> & {
-  files: z.infer<typeof file>[]
+  files: PatchFile[]
   message: string
   diff: string
 }
@@ -78,42 +79,52 @@ const observation = z.object({
   advice: text,
 })
 export type Observation = z.infer<typeof observation>
+const functionComplexity = change.extend({ name: text })
+export type FunctionComplexity = z.infer<typeof functionComplexity>
 const complexity = change.extend({
   observations: z.array(observation).optional(),
-  functions: z.array(change.extend({ name: text })),
+  functions: z.array(functionComplexity),
 })
 export type Complexity = z.infer<typeof complexity>
 export type SourcePair = { before: string; after: string }
 export type Finding = z.infer<typeof finding>
+const changedRange = z.object({
+  oldStart: count,
+  newStart: count,
+  added: count,
+  deleted: count,
+})
+export type ChangedRange = z.infer<typeof changedRange>
+const fileRole = z.enum(['source', 'test', 'docs', 'other'])
+export type FileRole = z.infer<typeof fileRole>
+const changedFile = file.extend({
+  complexity: complexity.optional(),
+  unmeasured: text.optional(),
+  ranges: z.array(changedRange).default([]),
+  folder: text,
+  area: text,
+  role: fileRole.optional(),
+  project: text.optional(),
+  language: text.optional(),
+})
+export type ChangedFile = z.infer<typeof changedFile>
+const commitType = z.enum(types)
+export type CommitType = z.infer<typeof commitType>
+const link = z.object({ kind, target: text })
+export type CommitLink = z.infer<typeof link>
+const reviewDepth = z.enum(['partial', 'full', 'rules'])
+export type ReviewDepth = z.infer<typeof reviewDepth>
+const commitComplexity = change.extend({ measured: count })
+export type CommitComplexity = z.infer<typeof commitComplexity>
 const commit = metadata.extend({
   coauthored: z.boolean().optional(),
   baseline: z.object({ findings: z.array(finding) }).optional(),
-  complexity: change.extend({ measured: count }).optional(),
-  files: z.array(
-    file.extend({
-      complexity: complexity.optional(),
-      unmeasured: text.optional(),
-      ranges: z
-        .array(
-          z.object({
-            oldStart: count,
-            newStart: count,
-            added: count,
-            deleted: count,
-          }),
-        )
-        .default([]),
-      folder: text,
-      area: text,
-      role: z.enum(['source', 'test', 'docs', 'other']).optional(),
-      project: text.optional(),
-      language: text.optional(),
-    }),
-  ),
+  complexity: commitComplexity.optional(),
+  files: z.array(changedFile),
   author: text,
   added: count,
   deleted: count,
-  type: z.enum(types),
+  type: commitType,
   tags: z.array(text).optional(),
   managers: z.array(text).optional(),
   tools: z.array(text).optional(),
@@ -124,9 +135,11 @@ const commit = metadata.extend({
   title: text,
   summary: text,
   findings: z.array(finding),
-  links: z.array(z.object({ kind, target: text })),
-  reviewed: z.enum(['partial', 'full', 'rules']),
+  links: z.array(link),
+  reviewed: reviewDepth,
 })
+const signal = z.object({ id: text, source: text, date: text, kind })
+export type ProfileSignal = z.infer<typeof signal>
 const profile = z.object({
   author: text,
   name: text,
@@ -134,18 +147,20 @@ const profile = z.object({
   churn: count,
   patterns: z.record(text, count),
   review: z.boolean(),
-  signals: z.array(z.object({ id: text, source: text, date: text, kind })),
+  signals: z.array(signal),
 })
 import { sbomSchema } from './sbom.js'
+const reuse = z.object({
+  commits: count,
+  reviews: count,
+  analyzed: count,
+  requests: count,
+})
+export type Reuse = z.infer<typeof reuse>
+const revision = z.object({ name: text, commit: text })
+export type RevisionMarker = z.infer<typeof revision>
 export const reportSchema = z.object({
-  reuse: z
-    .object({
-      commits: count,
-      reviews: count,
-      analyzed: count,
-      requests: count,
-    })
-    .optional(),
+  reuse: reuse.optional(),
   automation: automationSchema.optional(),
   health: z.array(checkSchema).optional(),
   healthChange: healthChangeSchema.optional(),
@@ -159,7 +174,7 @@ export const reportSchema = z.object({
   reporting: reportingSchema.optional(),
   evidence: evidenceSchema.optional(),
   experiments: z.array(experimentSchema).optional(),
-  revisions: z.array(z.object({ name: text, commit: text })).optional(),
+  revisions: z.array(revision).optional(),
   provider: text,
   ranges: rangesSchema.optional(),
   model: text.optional(),

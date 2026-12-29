@@ -1,16 +1,18 @@
 /** @file Compare one guidance experiment at a time, charging failures to accepted work. */
 
-import { verifyPairs, type Experiment } from '@commit-fit/domain'
+import {
+  verifyPairs,
+  type TaskResult,
+  type TrialRecord,
+} from '@commit-fit/domain'
 import { assess, type Metric } from './outcome-metrics.js'
-type Task = Experiment['results'][number]
-type Trial = Task['trials'][number]
 
 /**
  * Summarize all attempts of one variant, including failed attempts in resource totals.
  * @param attempts - Trials for the same task, model, guidance and acceptance check.
  * @returns Pass counts, costs per successful attempt and failed work share.
  */
-function usage(attempts: Trial[]) {
+function usage(attempts: TrialRecord[]) {
   const accepted = attempts.filter((t) => t.acceptance === 1).length
   const calls = attempts.reduce((n, t) => n + t.toolCalls, 0)
   const failed = attempts.reduce(
@@ -95,7 +97,7 @@ const measures = {
  * @param minimum - Minimum attempts per variant for a directional comparison.
  * @returns Aggregate cost and acceptance observations plus paired complexity evidence.
  */
-export function replayOutcomes(task: Task, minimum: number) {
+export function replayOutcomes(task: TaskResult, minimum: number) {
   const baseline = usage(task.trials.filter((t) => t.variant === 'baseline'))
   const candidate = usage(task.trials.filter((t) => t.variant === 'candidate'))
   const samples = Math.min(baseline.attempts, candidate.attempts)
