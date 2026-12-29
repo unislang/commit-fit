@@ -14,7 +14,7 @@ flowchart LR
   I[Browser · performance · mutation] --> G
 ```
 
-[self-scan.yml](self-scan.yml) runs on pushes to main, manual dispatch and PRs that change it. It scans the full history offline, runs `verify` against Git and saves the dashboard as the **commit-fit-self-report** artifact for 30 days. A verify difference fails the run. It is not a merge check.
+[self-scan.yml](self-scan.yml) runs on pushes to main, manual dispatch and PRs that change it. It scans the full history offline, runs `verify` against Git and saves the dashboard as the **commit-fit-self-report** artifact for 30 days. On main it then publishes the dashboard to [GitHub Pages](https://unislang.github.io/commit-fit/). A verify difference fails the run before anything is published. It is not a merge check. Only the deploy job may write to Pages.
 
 ## Expectations
 
