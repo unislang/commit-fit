@@ -298,7 +298,13 @@ describe('documentation.ts', () => {
 
   describe('collect', () => {
     it('should document each domain and its checks', () => {
-      expect(Array.from(domains).flatMap(guideGaps)).toEqual([])
+      const guided = Array.from(domains).filter((dir) => dir !== '.github')
+      expect(guided.flatMap(guideGaps)).toEqual([])
+    })
+    it('should leave the repository front page to the root README', () => {
+      // GitHub shows .github/README.md in place of the root README.
+      expect(existsSync(join('.github', 'README.md'))).toBe(false)
+      expect(existsSync('README.md')).toBe(true)
     })
     it('should resolve guide and reference links locally', () => {
       const documents = new Set([
@@ -308,7 +314,10 @@ describe('documentation.ts', () => {
         'apps/AGENTS.md',
         'scripts/AGENTS.md',
         'packages/AGENTS.md',
-        ...Array.from(domains, (dir) => join(dir, 'README.md')),
+        '.husky/README.md',
+        ...Array.from(domains)
+          .filter((dir) => dir !== '.github')
+          .map((dir) => join(dir, 'README.md')),
         ...readdirSync('docs')
           .filter((name) => name.endsWith('.md'))
           .map((name) => join('docs', name)),
