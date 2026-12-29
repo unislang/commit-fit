@@ -1,4 +1,8 @@
 /** @file Compute adjacent page retention without reading or changing the DOM. */
+
+/** How a new window joins the rows already shown. */
+export type WindowMode = 'prepend' | 'append' | 'replace'
+
 /** Half-open commit interval measured from the most recent end of the selected history. */
 export interface WindowBounds {
   readonly start: number

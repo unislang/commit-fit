@@ -1,6 +1,10 @@
 /** @file Switch between Git and replay evidence, with drill-down to the underlying revisions. */
 
-import type { Comparison as Results } from '@commit-fit/reporting'
+import type {
+  ChangeOutcomes,
+  Comparison as Results,
+  ExperimentRun,
+} from '@commit-fit/reporting'
 import { el } from './element.js'
 import { paginate } from './pagination.js'
 import { comparisons } from './outcome-comparison.js'
@@ -63,7 +67,7 @@ function methodology(panel: HTMLElement, trials: boolean) {
  */
 function trialsView(
   content: HTMLElement,
-  experiments: Results['experiments'],
+  experiments: ExperimentRun[],
   open: Inspect,
 ) {
   if (!experiments.length) {
@@ -127,7 +131,7 @@ function trialsView(
  */
 function historyView(
   content: HTMLElement,
-  outcomes: Results['outcomes'],
+  outcomes: ChangeOutcomes,
   open: Inspect,
 ) {
   const latest = outcomes.samples[0]

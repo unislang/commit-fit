@@ -6,8 +6,8 @@ import {
   patternEntries,
   printQuery,
   syntaxes,
+  type DocumentationMode,
   type NodeQuery,
-  type Settings,
   type Syntax,
 } from '@commit-fit/domain'
 import { structure, type Catalog } from './structure.js'
@@ -17,7 +17,6 @@ import { pythonLanguage } from './tree-sitter-python.js'
 import { goLanguage } from './tree-sitter-go.js'
 import { functionNames } from './function-names.js'
 
-type Policy = Settings['analysis']['complexity']
 type Visitor = { enter(node: Node): void; exit(node: Node): void }
 
 /** Resolve a file shipped in a package to a path the runtime can read. */
@@ -70,7 +69,7 @@ export function walk(node: Node, visitor: Visitor) {
 export function snapshotTree<Id extends string>(
   root: Node,
   language: GrammarLanguage,
-  mode: Policy['documentation'],
+  mode: DocumentationMode,
   catalog: Catalog<Id>,
 ) {
   const reader = grammarReader(language)
@@ -205,11 +204,7 @@ function treeSitterParsers(loaded: ReadonlyMap<Syntax, Language>) {
    * @returns Cyclomatic scores and pattern measurements.
    * @throws When the source cannot be parsed.
    */
-  function snapshot(
-    source: string,
-    syntax: Syntax,
-    mode: Policy['documentation'],
-  ) {
+  function snapshot(source: string, syntax: Syntax, mode: DocumentationMode) {
     const tree = parse(source, syntax)
     try {
       const language = grammarLanguages[syntax]
@@ -229,7 +224,7 @@ function treeSitterParsers(loaded: ReadonlyMap<Syntax, Language>) {
      * @returns Measurements keyed like the Babel evaluation.
      * @throws When the source cannot be parsed.
      */
-    measure: (source: string, syntax: Syntax, mode: Policy['documentation']) =>
+    measure: (source: string, syntax: Syntax, mode: DocumentationMode) =>
       snapshot(source, syntax, mode).shape.measurements,
     /**
      * Compile a pattern query against the grammar for a language.

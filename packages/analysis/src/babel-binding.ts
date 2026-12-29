@@ -3,7 +3,7 @@
 import * as ast from '@babel/types'
 import {
   syntaxRoles,
-  type Settings,
+  type DocumentationMode,
   type SyntaxBinding,
   type SyntaxRole,
 } from '@commit-fit/domain'
@@ -13,8 +13,6 @@ import {
   type Parents,
 } from './function-contract.js'
 import type { FunctionContract, SyntaxAdapter } from './structure.js'
-
-type Mode = Settings['analysis']['complexity']['documentation']
 
 /**
  * Babel node types for each role that Babel represents as a node. The adapter
@@ -133,7 +131,7 @@ export function functionLabel(fn: ast.Function, parent?: ast.Node) {
 function babelContract(
   fn: ast.Function,
   parents: Parents,
-  mode: Mode,
+  mode: DocumentationMode,
 ): FunctionContract<ast.Node> {
   const contract = functionContract(fn, parents, mode)
   return {
@@ -157,7 +155,9 @@ function babelContract(
  * @param mode - Which function declarations require JSDoc.
  * @returns Role, child count, line span and contract readers for Babel nodes.
  */
-export function babelAdapter(mode: Mode): SyntaxAdapter<ast.Node, Parents> {
+export function babelAdapter(
+  mode: DocumentationMode,
+): SyntaxAdapter<ast.Node, Parents> {
   return {
     roleOf,
     childrenOf,

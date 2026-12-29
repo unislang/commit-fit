@@ -9,13 +9,16 @@ import {
   repositoryName,
   type GithubInventory,
   type GithubRepository,
+  type GitHubSettings,
+  type IssueStage,
   type Portfolio,
   type PortfolioIssue,
+  type SkippedRepository,
   type Settings,
 } from '@commit-fit/domain'
 import { github } from './github.js'
 import { fingerprint } from './fingerprint.js'
-import { previousSnapshot } from './health-snapshot.js'
+import { previousSnapshot, type HistoryStore } from './health-snapshot.js'
 import { logger, LogLevel } from './logger.js'
 import { output } from './output.js'
 import { runScan } from './repository-scan.js'
@@ -35,7 +38,7 @@ export interface PortfolioOptions {
 }
 
 type Discovery = {
-  connection: Settings['github']
+  connection: GitHubSettings
   inventory?: GithubInventory | undefined
   remote?: ReturnType<typeof github>
 }
@@ -48,7 +51,7 @@ type Discovery = {
  */
 function exclusion(
   entry: GithubRepository | undefined,
-  connection: Settings['github'] | undefined,
+  connection: GitHubSettings | undefined,
 ) {
   if (!entry || !connection) return undefined
   if (entry.disabled) return 'disabled'
@@ -100,7 +103,7 @@ async function validateTargets(
 function targetStorage(
   base: string,
   target: ScanTarget,
-  connection: Settings['github'] | undefined,
+  connection: GitHubSettings | undefined,
   account: string | undefined,
 ) {
   const { entry } = target
@@ -145,7 +148,7 @@ export async function publishPortfolio(
     discovery,
   )
   const failures: PortfolioIssue[] = []
-  const skipped: NonNullable<Portfolio['skipped']> = []
+  const skipped: SkippedRepository[] = []
   const portfolio: Portfolio = {
     schemaVersion: 2,
     generated: new Date().toISOString(),
@@ -174,7 +177,7 @@ export async function publishPortfolio(
       connection,
       account,
     )
-    let stage: PortfolioIssue['stage'] = 'identity'
+    let stage: IssueStage = 'identity'
     try {
       if (entry) await remote?.verify(entry)
       stage = 'metadata'
@@ -231,7 +234,7 @@ export async function publishPortfolio(
  */
 function attachPrevious(
   issue: PortfolioIssue,
-  history: ReturnType<typeof targetStorage>['history'],
+  history: HistoryStore,
   base: string,
 ) {
   const prior = previousSnapshot(history)

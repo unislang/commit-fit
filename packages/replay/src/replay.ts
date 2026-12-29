@@ -7,7 +7,7 @@ import {
   type ReviewOptions,
 } from '@commit-fit/domain'
 import { acceptance } from './acceptance.js'
-import { prepare, digest } from './manifest.js'
+import { prepare, digest, type PreparedTask } from './manifest.js'
 import { compare, summarize, evaluateComplexity } from './evaluate.js'
 import { createReplayRuntime } from './mastra/index.js'
 import type { Trial } from './mastra/workflows/pr-replay/trial.schema.js'
@@ -19,10 +19,7 @@ import type { Trial } from './mastra/workflows/pr-replay/trial.schema.js'
  * @returns Task with its expected complete control snapshot.
  * @throws If unauthorized or if the check cannot distinguish the base and reference.
  */
-function preflight(
-  entry: ReturnType<typeof prepare>['tasks'][number],
-  allowDocker: boolean,
-) {
+function preflight(entry: PreparedTask, allowDocker: boolean) {
   const { task, initial, reference } = entry
   const control = new Map(initial)
   for (const path of task.files) {

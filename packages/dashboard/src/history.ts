@@ -5,6 +5,8 @@ import {
   type Commit,
   type Report,
   type Portfolio,
+  type ChangedFile,
+  type ChangedRange,
 } from '@commit-fit/domain'
 import { z } from 'zod'
 
@@ -15,10 +17,9 @@ const header = reportSchema.extend({
 const commit = reportSchema.shape.commits.element
 const file = commit.shape.files.element
 const rangeList = file.shape.ranges
-type FileChange = Commit['files'][number]
 const packedSchema = file.extend({ ranges: z.union([z.string(), rangeList]) })
 export type PackedFile = z.infer<typeof packedSchema>
-const originals = new WeakMap<FileChange, PackedFile>()
+const originals = new WeakMap<ChangedFile, PackedFile>()
 
 /**
  * Reuse a validated file record when posting to a worker. Structured cloning a
@@ -26,7 +27,7 @@ const originals = new WeakMap<FileChange, PackedFile>()
  * @param change - File change from the report.
  * @returns Transferable file data with long hunk lists still encoded.
  */
-export function packed(change: FileChange): PackedFile {
+export function packed(change: ChangedFile): PackedFile {
   return originals.get(change) ?? change
 }
 
@@ -36,9 +37,8 @@ export function packed(change: FileChange): PackedFile {
  * @returns A reader that restores lazy access to transferred or validated file changes.
  */
 export function fileReader() {
-  let last:
-    { text: string; ranges: Commit['files'][number]['ranges'] } | undefined
-  return (entry: PackedFile): FileChange => {
+  let last: { text: string; ranges: ChangedRange[] } | undefined
+  return (entry: PackedFile): ChangedFile => {
     const encoded = entry.ranges
     if (typeof encoded !== 'string') return { ...entry, ranges: encoded }
     const decoded = {

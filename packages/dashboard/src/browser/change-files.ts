@@ -3,20 +3,19 @@
 import { pages } from './pagination.js'
 import { el } from './element.js'
 import { showDiagram } from './diagram.js'
-import type { Commit } from '@commit-fit/domain'
+import type { Commit, ChangedFile } from '@commit-fit/domain'
 /**
  * Localize change counts.
  * @param value - Numeric value.
  * @returns Display text.
  */
 const fmt = (value: number) => value.toLocaleString()
-type FileChange = Commit['files'][number]
 /**
  * Measure total changed lines.
  * @param f - Changed file.
  * @returns Sum of added and removed lines.
  */
-const volume = (f: FileChange) => f.added + f.deleted
+const volume = (f: ChangedFile) => f.added + f.deleted
 const size = 20
 /**
  * Show changed line volume by folder with a scoped filter.
@@ -26,7 +25,7 @@ const size = 20
  */
 function footprint(
   root: HTMLElement,
-  files: FileChange[],
+  files: ChangedFile[],
   select: (folder: string) => void,
 ) {
   const groups = new Map<

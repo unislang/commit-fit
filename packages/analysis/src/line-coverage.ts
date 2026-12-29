@@ -1,7 +1,7 @@
 /** @file Join Istanbul statement-start lines to Git paths and exact added ranges. */
 import { relative, resolve, isAbsolute, sep } from 'node:path'
 import { z } from 'zod'
-import type { Commit } from '@commit-fit/domain'
+import type { ChangedRange } from '@commit-fit/domain'
 
 /** Stable values used by the impact JSON output and its renderers. */
 export enum CoverageStatus {
@@ -78,7 +78,7 @@ function measuredStatus(covered: number, total: number) {
  */
 export function lineEvidence(
   lines: ReadonlyMap<number, number> | undefined,
-  ranges: Commit['files'][number]['ranges'],
+  ranges: ChangedRange[],
 ): LineEvidence {
   if (!lines?.size) return { status: CoverageStatus.Unknown }
   const missedAdded: number[] = []

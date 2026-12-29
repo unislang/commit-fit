@@ -4,14 +4,12 @@ import * as ast from '@babel/types'
 import { z } from 'zod'
 import {
   isScriptSyntax,
+  type AnalysisSettings,
   type ScriptSyntax,
-  type Settings,
 } from '@commit-fit/domain'
 import { parseModule } from './complexity.js'
 import { matchRules } from './analyze-commit.js'
 
-type Policy = Settings['analysis']
-type Syntax = ScriptSyntax
 type Blob = { path: string; bytes: number }
 type Reader = (paths: string[]) => ReadonlyMap<string, { after: string }>
 const manifest = z.object({
@@ -100,7 +98,7 @@ function staticDependency(node: ast.Node) {
  * @returns Unique imports and count of computed requests.
  * @throws For unsupported syntax or excessive nesting.
  */
-function references(body: string, syntax: Syntax) {
+function references(body: string, syntax: ScriptSyntax) {
   const imports: Requests = { import: new Set(), require: new Set() }
   let computed = 0
   ast.traverseFast(parseModule(body, syntax), (node) => {
@@ -125,7 +123,7 @@ function references(body: string, syntax: Syntax) {
  * @param sources - Selected source paths and dialects.
  * @returns Matching path or undefined if no supported target exists.
  */
-function locate(path: string, sources: ReadonlyMap<string, Syntax>) {
+function locate(path: string, sources: ReadonlyMap<string, ScriptSyntax>) {
   if (sources.has(path)) return path
   const base = path.replace(/\.([mc]?)jsx?$/, '.$1ts')
   if (sources.has(base)) return base
@@ -146,7 +144,7 @@ function locate(path: string, sources: ReadonlyMap<string, Syntax>) {
 function packageTargets(
   pkg: Manifest,
   root: string,
-  sources: ReadonlyMap<string, Syntax>,
+  sources: ReadonlyMap<string, ScriptSyntax>,
   inferred: Set<string>,
 ): Targets {
   /**
@@ -184,7 +182,7 @@ function packageTargets(
  */
 function workspace(
   packages: Map<string, z.infer<typeof manifest>>,
-  sources: ReadonlyMap<string, Syntax>,
+  sources: ReadonlyMap<string, ScriptSyntax>,
 ) {
   const targets = new Map<string, Targets | undefined>()
   const inferred = new Set<string>()
@@ -203,10 +201,10 @@ function workspace(
  * @param policy - Source dialects and resource limits.
  * @returns Candidate paths and files excluded by policy.
  */
-function selectSources(tree: readonly Blob[], policy: Policy) {
+function selectSources(tree: readonly Blob[], policy: AnalysisSettings) {
   const { maxBytes, exclude, languages } = policy.complexity
   const matches = matchRules()
-  const modules = new Map<string, Syntax>()
+  const modules = new Map<string, ScriptSyntax>()
   const skipped: string[] = []
   const files: string[] = []
   for (const { path, bytes } of tree) {
@@ -231,7 +229,7 @@ function selectSources(tree: readonly Blob[], policy: Policy) {
  * @returns Parsed declarations or undefined for unavailable or invalid input.
  * @throws For unexpected internal parser failures.
  */
-function parseBlob(body: string | undefined, syntax: Syntax | undefined) {
+function parseBlob(body: string | undefined, syntax: ScriptSyntax | undefined) {
   if (body === undefined) return
   try {
     if (syntax) return references(body, syntax)
@@ -258,7 +256,7 @@ function parseBlob(body: string | undefined, syntax: Syntax | undefined) {
 function parseSources(
   selection: ReturnType<typeof selectSources>,
   read: Reader,
-  policy: Policy,
+  policy: AnalysisSettings,
 ) {
   const { files } = selection
   const { batchFiles } = policy.complexity
@@ -307,7 +305,7 @@ function* requests(refs: Requests) {
 function connect(
   pending: ReadonlyMap<string, Requests>,
   targets: ReadonlyMap<string, Targets | undefined>,
-  modules: ReadonlyMap<string, Syntax>,
+  modules: ReadonlyMap<string, ScriptSyntax>,
 ) {
   const dependencies = new Map<string, Set<string>>()
   const consumers = new Map<string, Set<string>>()
@@ -341,8 +339,8 @@ function connect(
  */
 function addAliases(
   targets: Map<string, Targets | undefined>,
-  aliases: Policy['importAliases'],
-  modules: ReadonlyMap<string, Syntax>,
+  aliases: Readonly<Record<string, string>>,
+  modules: ReadonlyMap<string, ScriptSyntax>,
 ) {
   for (const [name, path] of Object.entries(aliases)) {
     const target = locate(posix.normalize(path), modules)
@@ -361,7 +359,7 @@ function addAliases(
 export function importGraph(
   tree: readonly Blob[],
   read: Reader,
-  policy: Policy,
+  policy: AnalysisSettings,
 ) {
   const { batchFiles } = policy.complexity
   if (!Number.isSafeInteger(batchFiles) || batchFiles < 1)

@@ -1,9 +1,11 @@
 /** @file Turn measured changes into review questions with explicit evidence and verification criteria. */
+import type { Outcome } from './outcome-metrics.js'
 import type {
   Commit,
   Evidence,
-  Experiment,
   Reporting,
+  TaskResult,
+  QualityMeasurements,
 } from '@commit-fit/domain'
 import type { replayOutcomes } from './replay-outcomes.js'
 
@@ -45,7 +47,7 @@ type Family = keyof typeof guidance
 type Confidence = 'Measured' | 'Review signal'
 type TrialResult = {
   pr: string
-  task: Experiment['results'][number]
+  task: TaskResult
   outcomes: ReturnType<typeof replayOutcomes>
 }
 
@@ -165,11 +167,7 @@ function transition(name: string, values: Counts) {
  * @param ids - Matching revision IDs.
  * @returns Test integrity observations.
  */
-function testChecks(
-  m: NonNullable<Evidence['measurements']>,
-  prefix: string,
-  ids: string[],
-) {
+function testChecks(m: QualityMeasurements, prefix: string, ids: string[]) {
   const { coverage, mutationScore, assertions } = m
   if (!coverage || coverage.after <= coverage.before) return []
   const lead = `${prefix}${transition('coverage %', coverage)} · `
@@ -217,7 +215,7 @@ const counters = [
  * @returns Counter changes meriting investigation.
  */
 function structureChecks(
-  m: NonNullable<Evidence['measurements']>,
+  m: QualityMeasurements,
   prefix: string,
   ids: string[],
 ) {
@@ -346,7 +344,7 @@ function corrections(run: TrialResult, minimum: number) {
  * @param guard - Whether acceptance dropped.
  * @returns The resources moving in opposing directions, or null.
  */
-function costShift(rows: TrialResult['outcomes']['rows'], guard: boolean) {
+function costShift(rows: Outcome[], guard: boolean) {
   const costs = rows.filter((r) => r.unit !== '%' && !r.paired)
   const improved = costs.filter(
     (r) => r.status === 'Above norm' || r.status === 'Trade-off',

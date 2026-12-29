@@ -3,16 +3,13 @@
 import * as ast from '@babel/types'
 import {
   patternEntries,
-  type Settings,
+  type DocumentationMode,
   type ScriptSyntax,
 } from '@commit-fit/domain'
 import { babelAdapter, functionLabel } from './babel-binding.js'
 import { parseModule } from './complexity.js'
 import { functionNames } from './function-names.js'
 import { structure } from './structure.js'
-
-type Policy = Settings['analysis']['complexity']
-type Syntax = ScriptSyntax
 
 /**
  * Measure every structural pattern in one source version, naming functions
@@ -25,8 +22,8 @@ type Syntax = ScriptSyntax
  */
 export function measureStructure(
   source: string,
-  syntax: Syntax,
-  mode: Policy['documentation'],
+  syntax: ScriptSyntax,
+  mode: DocumentationMode,
 ) {
   const shape = structure(babelAdapter(mode), patternEntries)
   const names = functionNames()

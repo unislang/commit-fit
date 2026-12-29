@@ -5,9 +5,26 @@ import { locatedPaths } from './file-scope.js'
 import type {
   Commit,
   GithubRepository,
-  Portfolio,
   Report,
+  PortfolioRepository,
 } from '@commit-fit/domain'
+
+/** Commits and flagged commits counted for one month or group. */
+export type GroupCounts = { total: number; flags: number }
+
+/**
+ * Add one change to a summary bucket.
+ * @param target - Monthly or dimension accumulator.
+ * @param label - Bucket key.
+ * @param flags - One for a flagged change and zero otherwise.
+ */
+function count(target: Map<string, GroupCounts>, label: string, flags: number) {
+  const prior = target.get(label)
+  target.set(label, {
+    total: (prior?.total ?? 0) + 1,
+    flags: (prior?.flags ?? 0) + flags,
+  })
+}
 
 /**
  * Compute summary counters, monthly activity and hotspot groups without changing source order.
@@ -21,27 +38,13 @@ export function selectionSummary(
   labels: (commit: Commit) => readonly string[],
   byPath = false,
 ) {
-  type Counts = { total: number; flags: number }
-  const months = new Map<string, Counts>(),
-    groups = new Map<string, Counts>()
+  const months = new Map<string, GroupCounts>(),
+    groups = new Map<string, GroupCounts>()
   const authors = new Set<string>(),
     files = new Set<string>()
   let added = 0,
     deleted = 0,
     flagged = 0
-  /**
-   * Add one change to a local summary bucket.
-   * @param target - Monthly or dimension accumulator.
-   * @param label - Bucket key.
-   * @param flags - One for a flagged change and zero otherwise.
-   */
-  function count(target: Map<string, Counts>, label: string, flags: number) {
-    const prior = target.get(label)
-    target.set(label, {
-      total: (prior?.total ?? 0) + 1,
-      flags: (prior?.flags ?? 0) + flags,
-    })
-  }
   for (const commit of rows) {
     authors.add(commit.author)
     for (const file of commit.files) files.add(file.path)
@@ -86,7 +89,7 @@ export function portfolioEntry(
   label: { owner: string; name: string },
   key: string,
   entry?: GithubRepository,
-): Portfolio['repositories'][number] {
+): PortfolioRepository {
   const { current, policy } = repositoryGrade(report)
   return {
     grade: {

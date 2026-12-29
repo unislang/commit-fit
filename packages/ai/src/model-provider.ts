@@ -2,11 +2,11 @@
 
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { presets, type ReviewOptions } from '@commit-fit/domain'
-import type { wrapLanguageModel } from 'ai'
+import type { LanguageModelV3 } from '@ai-sdk/provider'
 
 export type ModelFactory = (
   options: ReviewOptions & { model: string },
-) => Parameters<typeof wrapLanguageModel>[0]['model']
+) => LanguageModelV3
 /**
  * Validate the trust boundary before constructing a chat model.
  * @param options - Provider, endpoint, model ID, key variable and explicit remote permission.

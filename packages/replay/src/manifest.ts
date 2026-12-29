@@ -20,18 +20,18 @@ export const replayPathSchema = z
         .every((part) => part !== '' && !/^(?:\.{1,2}|\.git)$/i.test(part)),
     'Expected a relative Git path',
   )
+const taskCheck = z.strictObject({
+  image: text.regex(/^[\w][\w./:@-]*$/),
+  argv: z.array(text).min(1),
+  timeoutMs: z.int().positive().default(60000),
+})
+export type TaskCheck = z.infer<typeof taskCheck>
 const taskSchema = z.strictObject({
   id: text,
   prompt: text,
   files: z.array(replayPathSchema).min(1),
   context: z.array(replayPathSchema).default([]),
-  check: z
-    .strictObject({
-      image: text.regex(/^[\w][\w./:@-]*$/),
-      argv: z.array(text).min(1),
-      timeoutMs: z.int().positive().default(60000),
-    })
-    .optional(),
+  check: taskCheck.optional(),
 })
 export const manifestSchema = z
   .strictObject({
@@ -51,6 +51,13 @@ export const manifestSchema = z
 
 export type Task = z.infer<typeof taskSchema>
 export type Files = Map<string, string>
+/** A task with its base snapshot, reference snapshot and mapped commits. */
+export type PreparedTask = {
+  task: Task
+  initial: Files
+  reference: Files
+  commits: string[]
+}
 /**
  * Fingerprint guidance or source text reproducibly.
  * @param s - Text to hash.
@@ -163,7 +170,7 @@ export function prepare(repo: string, file: string, settings: Settings) {
     }
     return files
   }
-  const tasks = manifest.tasks.map((task) => {
+  const tasks = manifest.tasks.map((task): PreparedTask => {
     const all = [...task.files, ...task.context]
     if (
       new Set(all).size !== all.length ||

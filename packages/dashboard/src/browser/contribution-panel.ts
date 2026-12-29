@@ -8,6 +8,7 @@ import {
   measures,
   type ContributorRow,
   type Measure,
+  type Example,
 } from '@commit-fit/reporting'
 import type { Report, Commit } from '@commit-fit/domain'
 import { el } from './element.js'
@@ -78,7 +79,7 @@ function contributionTotals(body: HTMLElement, row: ContributorRow) {
  * @param open - Open the original or corrective revision.
  * @returns An escaped evidence row with independent actions.
  */
-function revision(evidence: ContributorRow['examples'][number], open: Open) {
+function revision(evidence: Example, open: Open) {
   const { id, match, date, source, detail } = evidence
   return html`<div class="contribution-example">
     <button

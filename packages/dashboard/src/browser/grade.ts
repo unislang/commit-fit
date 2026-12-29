@@ -2,13 +2,13 @@
 import {
   gradeAreas,
   type Area,
+  type GradePeriod,
   type RepositoryGrade,
 } from '@commit-fit/reporting'
 import { html, nothing, render } from 'lit-html'
 import { styleMap } from 'lit-html/directives/style-map.js'
 import { text, percent, date } from './locale.js'
 
-type Period = RepositoryGrade['current']
 type Open = (label: string, ids: string[]) => void
 
 /**
@@ -17,7 +17,7 @@ type Open = (label: string, ids: string[]) => void
  * @param key - Dimension identifier.
  * @returns Localized counts or a statement of missing evidence.
  */
-function signal(period: Period, key: Area) {
+function signal(period: GradePeriod, key: Area) {
   const value = period.areas[key]
   return text('signals', {
     flagged: value.flagged.length,
@@ -31,7 +31,7 @@ function signal(period: Period, key: Area) {
  * @param period - Current window.
  * @returns Collapsed explanation.
  */
-function drivers(period: Period) {
+function drivers(period: GradePeriod) {
   if (period.critical.length)
     return text('critical', { count: period.critical.length })
   if (period.incomplete) return text('limited')
@@ -70,7 +70,7 @@ function link(label: string, ids: string[], open: Open) {
  * @param key - Dimension identifier.
  * @returns Rate and proportion track when available.
  */
-function track(period: Period, key: Area) {
+function track(period: GradePeriod, key: Area) {
   const { rate } = period.areas[key]
   if (rate === null) return nothing
   const label = text('signalRate', {
