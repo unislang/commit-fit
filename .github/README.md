@@ -24,7 +24,7 @@ Keep the **CI gate** check name aligned with the branch ruleset. Confirm enforce
 
 ## Example
 
-From the [source build](../README.md#run-from-source), run these commands in the workspace root. Open `.commit-fit/index.html` for the dashboard.
+From the [source build](../README.md#build-from-source), run these commands in the workspace root. Open `.commit-fit/index.html` for the dashboard.
 
 ```sh
 node apps/cli/dist/index.js scan --limit 100
