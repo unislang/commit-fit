@@ -7,12 +7,20 @@ import {
   parseSbom,
   type Diagnostic,
 } from '@commit-fit/analysis'
-import type { Automation, Report, Settings } from '@commit-fit/domain'
+import type {
+  HealthSettings,
+  Check,
+  Report,
+  SecretComparison,
+} from '@commit-fit/domain'
+
+/** A report whose health checks have been evaluated. */
+export type AssessedReport = Report & { health: Check[] }
 
 /** Optional snapshot evidence for this repository. Missing inputs leave dependent checks unknown. */
 export interface ScanInputs {
   sbom?: { data: unknown; captured: string; source: string } | undefined
-  comparison?: Automation['comparison']
+  comparison?: SecretComparison | undefined
   diagnostics?: readonly Diagnostic[]
 }
 
@@ -28,7 +36,7 @@ export interface ScanInputs {
  */
 export async function attachHealth(
   input: Readonly<Report>,
-  policy: Settings['health'],
+  policy: HealthSettings,
   metadata?: ScanInputs,
   sbomFile?: string,
   checkpoint?: { store: HistoryStore; policy: string },
@@ -58,7 +66,7 @@ export async function attachHealth(
       ...hydrated,
       health,
     })
-  const report = {
+  const report: AssessedReport = {
     ...hydrated,
     health,
     healthChange: snapshot?.change,

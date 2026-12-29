@@ -1,6 +1,6 @@
 /** @file Compare cyclomatic complexity and structural observations across source revisions. */
 
-import { structure, growth } from './structure.js'
+import { structure, growth, type Measurement } from './structure.js'
 import { babelAdapter, functionLabel } from './babel-binding.js'
 import { functionNames } from './function-names.js'
 import { parse } from '@babel/parser'
@@ -11,18 +11,18 @@ import {
   isScriptSyntax,
   patternEntries,
   patternIds,
-  type SourcePair,
-  type Complexity,
   type Commit,
-  type Settings,
+  type Complexity,
+  type ComplexitySettings,
   type GrammarSyntax,
   type PatternId,
   type ScriptSyntax,
+  type SourcePair,
+  type Syntax,
+  type ChangedFile,
+  type FunctionComplexity,
 } from '@commit-fit/domain'
 
-type Policy = Settings['analysis']['complexity']
-type Syntax = ScriptSyntax
-type AnySyntax = Policy['languages'][number]['syntax']
 const decisions = new Set<string>([
   'IfStatement',
   'ConditionalExpression',
@@ -43,7 +43,7 @@ const decisions = new Set<string>([
  * @returns Babel syntax tree for structural and import analysis.
  * @throws If the source is invalid for this dialect.
  */
-export function parseModule(source: string, syntax: Syntax) {
+export function parseModule(source: string, syntax: ScriptSyntax) {
   return parse(source, {
     sourceType: 'unambiguous',
     allowReturnOutsideFunction: true,
@@ -62,7 +62,11 @@ export function parseModule(source: string, syntax: Syntax) {
  * @returns Function scores and structural measurements.
  * @throws If parsing or tree traversal fails.
  */
-function snapshot(source: string, syntax: Syntax, policy: Policy) {
+function snapshot(
+  source: string,
+  syntax: ScriptSyntax,
+  policy: ComplexitySettings,
+) {
   const tree = parseModule(source, syntax)
   const shape = structure(babelAdapter(policy.documentation), patternEntries)
   const scores = new Map<string, number>()
@@ -107,14 +111,14 @@ function snapshot(source: string, syntax: Syntax, policy: Policy) {
 /** Function scores and pattern measurements of one source version. */
 export type Snapshot = {
   scores: ReadonlyMap<string, number>
-  shape: Parameters<typeof growth<PatternId>>[0]
+  shape: { measurements: ReadonlyMap<string, Measurement<PatternId>> }
 }
 
 /** Score and measure one source version of a language Babel does not parse. */
 export type GrammarSnapshot = (
   source: string,
   syntax: GrammarSyntax,
-  policy: Policy,
+  policy: ComplexitySettings,
 ) => Snapshot
 
 /**
@@ -127,8 +131,8 @@ export type GrammarSnapshot = (
  */
 export function compareComplexity(
   pair: SourcePair,
-  syntax: Syntax,
-  policy: Policy = defaults.analysis.complexity,
+  syntax: ScriptSyntax,
+  policy: ComplexitySettings = defaults.analysis.complexity,
 ): Complexity {
   return compareSnapshots(
     snapshot(pair.before, syntax, policy),
@@ -147,7 +151,7 @@ export function compareComplexity(
 export function compareSnapshots(
   left: Snapshot,
   right: Snapshot,
-  policy: Policy,
+  policy: ComplexitySettings,
 ): Complexity {
   /**
    * Sum the complexity contributions for one file revision.
@@ -158,7 +162,7 @@ export function compareSnapshots(
     [...values.values()].reduce((a, b) => a + b, 0)
   const before = total(left.scores)
   const after = total(right.scores)
-  const functions: Complexity['functions'] = []
+  const functions: FunctionComplexity[] = []
   for (const name of new Set([...left.scores.keys(), ...right.scores.keys()])) {
     const from = left.scores.get(name) ?? 0
     const to = right.scores.get(name) ?? 0
@@ -185,8 +189,8 @@ const measurementRules = new Set<string>(['Complexity increase', ...patternIds])
  * @returns A comparison, or undefined when no parser is available.
  */
 function comparerFor(
-  syntax: AnySyntax,
-  policy: Policy,
+  syntax: Syntax,
+  policy: ComplexitySettings,
   grammars: GrammarSnapshot | undefined,
 ): ((pair: SourcePair) => Complexity) | undefined {
   if (isScriptSyntax(syntax))
@@ -208,8 +212,8 @@ function comparerFor(
  * @returns A comparison for each selected path, in file order.
  */
 function selectFiles(
-  files: Commit['files'],
-  policy: Policy,
+  files: ChangedFile[],
+  policy: ComplexitySettings,
   grammars: GrammarSnapshot | undefined,
 ) {
   const selected = new Map<string, (pair: SourcePair) => Complexity>()
@@ -259,7 +263,7 @@ function selectFiles(
 export function measureComplexity(
   input: Readonly<Commit>,
   load: (paths: string[]) => Map<string, SourcePair>,
-  policy: Policy = defaults.analysis.complexity,
+  policy: ComplexitySettings = defaults.analysis.complexity,
   grammars?: GrammarSnapshot,
 ) {
   const files = input.files.map((original) => {

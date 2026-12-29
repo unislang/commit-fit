@@ -1,6 +1,6 @@
 /** @file Recompute the dashboard overview figures from Git and list where a saved report differs. */
 
-import { keys, type Report } from '@commit-fit/domain'
+import { keys, type Report, type Commit } from '@commit-fit/domain'
 import { selectionSummary } from '@commit-fit/reporting'
 
 /** Totals and per-group commit counts that the dashboard overview shows. */
@@ -189,7 +189,7 @@ export function reportFigures(report: Pick<Report, 'commits'>): Figures {
  * @param commits - Report commits.
  * @returns Lines by month and by folder group.
  */
-function lineGroups(commits: Report['commits']) {
+function lineGroups(commits: Commit[]) {
   const { monthLines, folderLines } = empty(0)
   for (const commit of commits) {
     for (const month of keys(commit, 'Month'))

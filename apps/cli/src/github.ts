@@ -6,12 +6,13 @@ import { z } from 'zod'
 import { githubRest, type GithubRest } from './github-rest.js'
 import { cloneTransport } from './github-clone.js'
 import {
-  repositoryName,
-  githubRepositorySchema,
   githubInventorySchema,
   githubOwner,
+  githubRepositorySchema,
+  repositoryName,
+  type CacheSettings,
   type GithubRepository,
-  type Settings,
+  type GitHubSettings,
 } from '@commit-fit/domain'
 import { githubEnvironment } from './github-environment.js'
 import { downloadSbom, downloadKeyDates } from './github-metadata.js'
@@ -22,7 +23,7 @@ import { downloadSbom, downloadKeyDates } from './github-metadata.js'
  * @param cache - Optional local transfer and coordination policy.
  * @returns Operations for one sequential portfolio run.
  */
-export function github(config: Settings['github'], cache?: Settings['cache']) {
+export function github(config: GitHubSettings, cache?: CacheSettings) {
   const { hostname: server, executable } = config
   let session: GithubRest | undefined
   let accountLogin: string | undefined

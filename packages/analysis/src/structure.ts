@@ -3,14 +3,12 @@
 import {
   resolveCapture,
   thresholdOf,
+  type ComplexitySettings,
   type Measure,
   type Observation,
   type Pattern,
-  type Settings,
   type SyntaxRole,
 } from '@commit-fit/domain'
-
-type Policy = Settings['analysis']['complexity']
 
 /** First and last source lines of a node, as most parsers report them. */
 export type Span = { start: { line: number }; end: { line: number } }
@@ -58,7 +56,7 @@ type Compiled<Id extends string> = {
   required: readonly SyntaxRole[]
 }
 type Anchor<Id extends string> = Compiled<Id> & { name: string; line: number }
-type Measurement<Id extends string> = Anchor<Id> & {
+export type Measurement<Id extends string> = Anchor<Id> & {
   value: number
   missing?: Set<string>
 }
@@ -276,7 +274,7 @@ export function structure<Id extends string, Node, Context>(
 export function growth<Id extends string>(
   old: { measurements: ReadonlyMap<string, Measurement<Id>> },
   current: { measurements: ReadonlyMap<string, Measurement<Id>> },
-  policy: Policy,
+  policy: ComplexitySettings,
 ) {
   const observations: (Omit<Observation, 'kind'> & { kind: Id })[] = []
   for (const [key, entry] of current.measurements) {

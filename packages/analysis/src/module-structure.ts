@@ -1,7 +1,22 @@
 /** @file Identify cyclic dependency groups, fan-in and folder coupling in a resolved module graph. */
 import { posix } from 'node:path'
 
-type Links = ReadonlyMap<string, ReadonlySet<string>>
+/** Imports keyed by module path. */
+export type ModuleLinks = ReadonlyMap<string, ReadonlySet<string>>
+/** Inbound, outbound and cross-folder import counts of one module. */
+export type ModuleCoupling = {
+  fanIn: number
+  fanOut: number
+  crossFolder: number
+}
+/** Production import topology at one revision. */
+export type ModuleStructure = {
+  files: Record<string, ModuleCoupling>
+  edges: number
+  crossFolderEdges: number
+  cycles: string[][]
+  folderLocality: number | null
+}
 type Frame = { name: string; targets: Iterator<string> }
 
 /**
@@ -9,7 +24,7 @@ type Frame = { name: string; targets: Iterator<string> }
  * @param links - Distinct outgoing production imports.
  * @returns Module names in reverse finish order for the transpose traversal.
  */
-function finishOrder(links: Links) {
+function finishOrder(links: ModuleLinks) {
   const seen = new Set<string>()
   const order: string[] = []
   const stack: Frame[] = []
@@ -43,7 +58,11 @@ function finishOrder(links: Links) {
  * @param assigned - Traversal-local set of modules already grouped.
  * @returns Members of a single component, without implying a particular cycle path.
  */
-function component(start: string, incoming: Links, assigned: Set<string>) {
+function component(
+  start: string,
+  incoming: ModuleLinks,
+  assigned: Set<string>,
+) {
   const group = [start]
   assigned.add(start)
   for (const name of group) {
@@ -61,7 +80,7 @@ function component(start: string, incoming: Links, assigned: Set<string>) {
  * @param links - Production dependency adjacency by module.
  * @returns Disjoint strongly connected groups containing at least one cycle.
  */
-export function cyclicComponents(links: Links) {
+export function cyclicComponents(links: ModuleLinks) {
   const incoming = new Map<string, Set<string>>()
   for (const [source, targets] of links) {
     for (const name of targets) {
@@ -85,7 +104,7 @@ export function cyclicComponents(links: Links) {
  * @param links - Production imports, excluding unresolved targets and tests.
  * @returns Per-file coupling, total edges and outgoing folder crossings.
  */
-function coupling(links: Links) {
+function coupling(links: ModuleLinks) {
   const counts = new Map(
     Array.from(links, ([path, targets]) => [
       path,
@@ -124,9 +143,9 @@ function coupling(links: Links) {
  * @returns Cyclic groups, structural coupling and the fraction of edges staying within a folder.
  */
 export function moduleStructure(
-  dependencies: Links,
+  dependencies: ModuleLinks,
   tests: ReadonlySet<string>,
-) {
+): ModuleStructure {
   const links = new Map<string, Set<string>>()
   for (const [source, targets] of dependencies) {
     if (tests.has(source)) continue

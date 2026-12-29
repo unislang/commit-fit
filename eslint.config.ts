@@ -3,9 +3,10 @@
 import { readFileSync } from 'node:fs'
 import { z } from 'zod'
 import js from '@eslint/js'
-import type { Linter } from 'eslint'
+import type { Linter, Rule } from 'eslint'
 import { defineConfig } from 'eslint/config'
 import tseslint from 'typescript-eslint'
+import zeroTolerance from '@coderrob/eslint-plugin-zero-tolerance'
 
 // Enforce the strict limit by default. The integration gate also checks every
 // individual legacy function, so a file ceiling cannot be reused by another function.
@@ -24,6 +25,33 @@ for (const { key, score } of limits) {
   const path = key.slice(0, key.indexOf(' · '))
   ceilings.set(path, Math.max(ceilings.get(path) ?? 35, score))
 }
+/**
+ * Tell an ESLint rule module from other plugin exports.
+ * @param value - Candidate rule.
+ * @returns Whether the value has a `create` function.
+ */
+function isRule(value: unknown): value is Rule.RuleModule {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'create' in value &&
+    typeof value.create === 'function'
+  )
+}
+
+/**
+ * Keep the rule modules of a plugin whose rules are typed as unknown.
+ * @param rules - Plugin rules by name.
+ * @returns Rule modules by name.
+ */
+function ruleModules(rules: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(rules).filter((entry): entry is [string, Rule.RuleModule] =>
+      isRule(entry[1]),
+    ),
+  )
+}
+
 export default defineConfig(
   {
     ignores: [
@@ -50,6 +78,14 @@ export default defineConfig(
       '@typescript-eslint/no-unsafe-type-assertion': 'error',
       '@typescript-eslint/no-unnecessary-condition': 'error',
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
+    },
+  },
+  {
+    // Name types where they are defined instead of deriving them by index.
+    files: ['**/*.{ts,tsx,mts,cts}'],
+    plugins: { 'zero-tolerance': { rules: ruleModules(zeroTolerance.rules) } },
+    rules: {
+      'zero-tolerance/no-indexed-access-types': 'error',
     },
   },
   {

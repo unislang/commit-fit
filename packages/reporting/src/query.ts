@@ -1,8 +1,8 @@
 /** @file Share an immutable repository index and lazily compute just the requested role panels. */
 import { scopeCommit, type FileScope } from './file-scope.js'
 import { diagnostics } from './diagnostics.js'
-import { changeOutcomes } from './change-outcomes.js'
-import { replayOutcomes } from './replay-outcomes.js'
+import { changeOutcomes, type ChangeOutcomes } from './change-outcomes.js'
+import { replayOutcomes, type ReplayOutcomes } from './replay-outcomes.js'
 import { reviewHistory } from './review-history.js'
 import {
   defaults,
@@ -10,6 +10,7 @@ import {
   type Panel,
   type Report,
   type View,
+  type TaskResult,
 } from '@commit-fit/domain'
 import { repositoryGrade } from './grade.js'
 import { coupling, inventory } from './signals.js'
@@ -25,6 +26,20 @@ function memo<T>(compute: () => T) {
   return () => (value ??= compute())
 }
 
+/** A replay task linked to the selection, with its recomputed assessment. */
+export type ExperimentRun = {
+  pr: string
+  model: string
+  provider: string
+  baselineHash: string
+  candidateHash: string
+  generated: string
+  task: TaskResult
+  outcomes: ReplayOutcomes
+}
+/** Panel rows keyed by panel. */
+export type PanelEntries = Partial<Record<Panel, Entry[]>>
+
 /**
  * Prepare replay results only for linked tasks within a selection.
  * @param report - Immutable snapshot.
@@ -35,8 +50,8 @@ function memo<T>(compute: () => T) {
 function relatedExperiments(
   report: Report,
   selectedIds: ReadonlySet<string>,
-  outcomes: () => ReturnType<typeof changeOutcomes>,
-) {
+  outcomes: () => ChangeOutcomes,
+): ExperimentRun[] {
   return (report.experiments ?? []).flatMap((run) =>
     run.results
       .filter((task) => task.commits.some((id) => selectedIds.has(id)))
@@ -240,7 +255,7 @@ export type RoleResult = Pick<
   'policy' | 'nonMerge' | 'measured' | 'skipped' | 'budgetSkipped' | 'hubs'
 > & {
   paths: number | null
-  panels: Partial<Record<Panel, Entry[]>>
+  panels: PanelEntries
   comparison: Comparison | null
 }
 
@@ -318,7 +333,7 @@ export function roleQuery(
  * @returns Independent serializable role output.
  */
 function project(q: ReturnType<typeof selection>, view: View): RoleResult {
-  const panels: RoleResult['panels'] = {}
+  const panels: PanelEntries = {}
   for (const key of new Set(view.panels)) panels[key] = q.read(key)
   const files = view.panels.some((k) =>
     ['ownership', 'impact', 'matrix'].includes(k),

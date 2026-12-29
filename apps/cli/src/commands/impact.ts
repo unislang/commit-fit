@@ -8,7 +8,7 @@ import {
   lineCoverage,
   patchReader,
 } from '@commit-fit/analysis'
-import type { Settings } from '@commit-fit/domain'
+import type { AnalysisSettings } from '@commit-fit/domain'
 import { repository } from '@commit-fit/git'
 import { paths } from '../options.js'
 import { describeImpact, diagram } from '../impact-view.js'
@@ -58,7 +58,7 @@ function coverageFor(opts: Options, id: string, repo: string) {
 function graphAt(
   git: ReturnType<typeof repository>,
   id: string,
-  policy: Settings['analysis'],
+  policy: AnalysisSettings,
 ) {
   return importGraph(
     git.tree(id),

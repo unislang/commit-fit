@@ -3,14 +3,12 @@
 import type { Node } from 'web-tree-sitter'
 import {
   syntaxRoles,
-  type Settings,
+  type DocumentationMode,
   type SyntaxBinding,
   type SyntaxLayout,
   type SyntaxRole,
 } from '@commit-fit/domain'
 import type { FunctionContract, SyntaxAdapter } from './structure.js'
-
-type Mode = Settings['analysis']['complexity']['documentation']
 
 /** Everything the evaluator and scorer need to know about one grammar. */
 export type GrammarLanguage = {
@@ -28,7 +26,7 @@ export type GrammarLanguage = {
   contract?: (
     fn: Node,
     parameters: readonly Node[],
-    mode: Mode,
+    mode: DocumentationMode,
   ) => FunctionContract<Node> | undefined
   /** Node types that each add one path, such as `if_statement`. */
   decisions: readonly string[]
@@ -142,7 +140,7 @@ export function grammarReader(language: GrammarLanguage) {
    * @param mode - Which functions require documentation.
    * @returns Role, child count, line span and contract readers.
    */
-  function adapter(mode: Mode): SyntaxAdapter<Node, undefined> {
+  function adapter(mode: DocumentationMode): SyntaxAdapter<Node, undefined> {
     return {
       roleOf,
       childrenOf,

@@ -1,5 +1,6 @@
 /** @file Register each structural code pattern under its persisted identifier, in traversal order. */
 
+import { z } from 'zod'
 import type { Pattern, PatternText } from './pattern-schema.js'
 import { longMethod } from './patterns/long-method.js'
 import { longParameterList } from './patterns/long-parameter-list.js'
@@ -8,9 +9,7 @@ import { missingFunctionDocumentation } from './patterns/missing-function-docume
 import { nestedConditionals } from './patterns/nested-conditionals.js'
 import { switchStatements } from './patterns/switch-statements.js'
 import { conditionalCascade } from './patterns/conditional-cascade.js'
-import type { Settings } from './settings.js'
-
-type Policy = Settings['analysis']['complexity']
+import type { ComplexitySettings } from './settings.js'
 
 /**
  * Persisted pattern identifiers, stored in reports as observation kinds and
@@ -26,7 +25,8 @@ export const patternIds = [
   'Switch Statements',
   'Conditional cascade',
 ] as const
-export type PatternId = (typeof patternIds)[number]
+export const patternIdSchema = z.enum(patternIds)
+export type PatternId = z.infer<typeof patternIdSchema>
 
 const definitions = {
   'Long Parameter List': longParameterList,
@@ -63,7 +63,7 @@ export function findPattern(id: string): Pattern | undefined {
  * @param policy - Configured complexity settings.
  * @returns Minimum measured value that reports the pattern.
  */
-export function thresholdOf(pattern: Pattern, policy: Policy) {
+export function thresholdOf(pattern: Pattern, policy: ComplexitySettings) {
   const { threshold } = pattern
   if ('value' in threshold) return threshold.value
   return policy[threshold.setting] + (threshold.offset ?? 0)

@@ -1,16 +1,25 @@
 /** @file Compile ordered step and workflow definitions into validated Mastra graphs. */
 
-import type { DynamicWorkflowGraph } from '@mastra/core/workflows'
-import { definitionsSchema, type Definition } from './definition.schema.js'
+import type {
+  DynamicWorkflowGraph,
+  ValidatableStepFlowEntry,
+} from '@mastra/core/workflows'
+import {
+  definitionsSchema,
+  type Definition,
+  type DefinitionKind,
+} from './definition.schema.js'
 import type { Contract, Word } from './word.js'
 
+type BlockKind = DefinitionKind | 'word'
+
 interface Block {
-  kind: Definition['kind'] | 'word'
+  kind: BlockKind
   inputSchema: Contract
   outputSchema: Contract
 }
 
-const allowed: Record<Definition['kind'], readonly Block['kind'][]> = {
+const allowed: Record<DefinitionKind, readonly BlockKind[]> = {
   paragraph: ['word'],
   page: ['word', 'paragraph', 'page'],
   story: ['page', 'story'],
@@ -31,7 +40,7 @@ type Source = {
  * @throws For incompatible nesting, unresolved bindings or invalid sequences.
  */
 function compileOne(def: Definition, catalog: Map<string, Block>) {
-  const graph: DynamicWorkflowGraph['graph'] = []
+  const graph: ValidatableStepFlowEntry[] = []
   const sources: Source[] = []
   const used = new Set<string>()
   let first: Contract | undefined

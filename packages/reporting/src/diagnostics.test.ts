@@ -5,7 +5,7 @@ import {
   defaults,
   eventSchema,
   type Commit,
-  type Experiment,
+  type TaskResult,
 } from '@commit-fit/domain'
 import { diagnostics } from './diagnostics.js'
 import { replayOutcomes } from './replay-outcomes.js'
@@ -74,7 +74,7 @@ describe('diagnostics.ts', () => {
     toolCalls: 4,
   }
 
-  const task: Experiment['results'][number] = {
+  const task: TaskResult = {
     id: 'change',
     commits: ['c'],
     oracle: 'docker',

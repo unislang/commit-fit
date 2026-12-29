@@ -13,10 +13,21 @@ export {
 } from './complexity.js'
 export { inventory } from './inventory.js'
 export { importGraph } from './import-graph.js'
-export { changeImpact } from './impact.js'
+export {
+  changeImpact,
+  type ImpactModule,
+  type ImpactStep,
+  type LinkedTest,
+} from './impact.js'
 export {
   CoverageStatus,
   lineCoverage,
   type LineEvidence,
 } from './line-coverage.js'
-export { cyclicComponents, moduleStructure } from './module-structure.js'
+export {
+  cyclicComponents,
+  moduleStructure,
+  type ModuleCoupling,
+  type ModuleLinks,
+  type ModuleStructure,
+} from './module-structure.js'

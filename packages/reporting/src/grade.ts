@@ -25,8 +25,15 @@ export const gradeAreas = [
   'security',
   'documentation',
 ] as const satisfies readonly Area[]
-const ranks = ['A', 'B', 'C', 'D', 'F', 'Unrated'] as const
-export type Grade = (typeof ranks)[number]
+export type Grade = 'A' | 'B' | 'C' | 'D' | 'F' | 'Unrated'
+const ranks = [
+  'A',
+  'B',
+  'C',
+  'D',
+  'F',
+  'Unrated',
+] as const satisfies readonly Grade[]
 const core: Area[] = ['safety', 'verification', 'maintainability']
 type Sample = {
   possible: number
@@ -238,7 +245,8 @@ function period(
     ...combine(areas, incomplete),
   }
 }
-type Period = ReturnType<typeof period>
+/** One dated assessment of the repository and its areas. */
+export type GradePeriod = ReturnType<typeof period>
 
 /**
  * Suppress apparent movement driven by a change of evidence scope.
@@ -247,8 +255,8 @@ type Period = ReturnType<typeof period>
  * @returns Direction only when both assessments have the same rated areas.
  */
 function movement(
-  current: Period,
-  previous: Period,
+  current: GradePeriod,
+  previous: GradePeriod,
 ): 'No comparison' | 'Improved' | 'Declined' | 'Steady' {
   if (
     current.confidence === 'Low' ||

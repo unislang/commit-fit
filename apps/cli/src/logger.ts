@@ -30,15 +30,22 @@ type LogContext = Readonly<{
   stage?: string
 }>
 
+/**
+ * Emit a diagnostic at the requested severity.
+ * @param level - Severity of this event.
+ * @param message - Human-readable description without credentials.
+ * @param context - Structured event metadata for supporting sinks.
+ */
+export type LogMethod = (
+  level: LogLevel,
+  message: string,
+  context?: LogContext,
+) => void
+
 /** One signature for every CLI diagnostic, independent of its destination. */
 export interface ILogger {
-  /**
-   * Emit a diagnostic at the requested severity.
-   * @param level - Severity of this event.
-   * @param message - Human-readable description without credentials.
-   * @param context - Structured event metadata for supporting sinks.
-   */
-  log(level: LogLevel, message: string, context?: LogContext): void
+  /** Emit a diagnostic at the requested severity. */
+  log: LogMethod
 }
 
 /** Keep normal terminal sessions quiet and reserve stdout for command results. */
@@ -56,7 +63,7 @@ export class ConsoleLogger implements ILogger {
    * @param level - Diagnostic severity.
    * @param message - Standalone description of the event.
    */
-  readonly log: ILogger['log'] = (level, message) => {
+  readonly log: LogMethod = (level, message) => {
     if (level === LogLevel.Debug) return
     if (level === LogLevel.Warn) this.sink.warn(clean(message))
     else this.sink.error(clean(message))

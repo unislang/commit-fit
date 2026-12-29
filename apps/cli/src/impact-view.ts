@@ -2,7 +2,10 @@
 import {
   CoverageStatus,
   type changeImpact,
+  type ImpactModule,
   type LineEvidence,
+  type LinkedTest,
+  type ModuleStructure,
 } from '@commit-fit/analysis'
 
 import {
@@ -15,9 +18,21 @@ import {
 } from './presentation.js'
 
 type Impact = ReturnType<typeof changeImpact>
-type Row = Impact['modules'][number]
-type Test = Impact['tests'][number]
-type Samples = { concerns: Row[]; unlinked: Row[]; others: Row[] }
+/** Counters for affected modules, their tests and their added-line coverage. */
+type ImpactCounts = {
+  changed: number
+  direct: number
+  unknown: number
+  withoutTest: number
+  gaps: number
+  added: number
+  missed: number
+}
+type Samples = {
+  concerns: ImpactModule[]
+  unlinked: ImpactModule[]
+  others: ImpactModule[]
+}
 const sampleLimit = 10
 const diagramLimit = 30
 
@@ -38,7 +53,7 @@ function hasCoverageGap(coverage: LineEvidence) {
  * @param row - One source or downstream consumer.
  * @returns Review cue with measured lines or explicit uncertainty.
  */
-function cue({ coverage, testVia }: Row) {
+function cue({ coverage, testVia }: ImpactModule) {
   const test = testVia ? 'Test path' : 'No test path found'
   if (coverage.status === CoverageStatus.Unknown)
     return summaryRow(test, 'coverage unknown')
@@ -57,7 +72,7 @@ function cue({ coverage, testVia }: Row) {
  * @param row - Affected module in traversal order.
  * @param gap - Whether the module has a measured coverage gap.
  */
-function sampleModule(samples: Samples, row: Row, gap: boolean) {
+function sampleModule(samples: Samples, row: ImpactModule, gap: boolean) {
   const group = gap
     ? samples.concerns
     : row.testVia
@@ -71,8 +86,8 @@ function sampleModule(samples: Samples, row: Row, gap: boolean) {
  * @param modules - Unique affected modules in traversal order.
  * @returns Exact totals and examples ordered by coverage gaps, missing tests and other changes.
  */
-function summarize(modules: readonly Row[]) {
-  const counts = {
+function summarize(modules: readonly ImpactModule[]) {
+  const counts: ImpactCounts = {
     changed: 0,
     direct: 0,
     unknown: 0,
@@ -121,7 +136,7 @@ function describeScope({ diagnostics: d, unassessed }: Impact) {
  * @param row - One sampled module or test.
  * @returns A safe terminal line.
  */
-function describePath(row: Row | Test) {
+function describePath(row: ImpactModule | LinkedTest) {
   const evidence = 'coverage' in row ? cue(row) : 'Candidate test'
   const path = row.via ? transition(row.via, row.path) : row.path
   return summaryRow(evidence, path)
@@ -133,10 +148,7 @@ function describePath(row: Row | Test) {
  * @param total - Number of affected modules.
  * @returns A coverage line for the selected scope.
  */
-function describeCoverage(
-  counts: ReturnType<typeof summarize>['counts'],
-  total: number,
-) {
+function describeCoverage(counts: ImpactCounts, total: number) {
   if (counts.unknown === total) return 'No line coverage matched this scope.'
   const executed = counts.added - counts.missed
   return summaryRow(
@@ -150,7 +162,7 @@ function describeCoverage(
  * @param graph - Production import measurements for the selected revision.
  * @returns Cycle count, folder crossings and the measured grouping proxy.
  */
-function topology(graph: Impact['architecture']) {
+function topology(graph: ModuleStructure) {
   const { edges, crossFolderEdges, folderLocality, cycles } = graph
   const locality =
     folderLocality === null
@@ -206,7 +218,7 @@ export function describeImpact(impact: Impact) {
  * @param row - Module or test reached by traversal.
  * @returns A role and path suitable for a quoted Mermaid label.
  */
-function nodeLabel(row: Row | Test) {
+function nodeLabel(row: ImpactModule | LinkedTest) {
   const role =
     'coverage' in row
       ? summaryRow(row.distance ? 'Consumer' : 'Changed', cue(row))

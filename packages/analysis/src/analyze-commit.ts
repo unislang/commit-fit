@@ -1,9 +1,21 @@
 /** @file Convert raw Git patches and optional model reviews into normalized commit records. */
 
-import { types, type Commit, type Patch } from '@commit-fit/domain'
+import {
+  types,
+  type Commit,
+  type Patch,
+  type ChangedFile,
+  type Finding,
+  type CommitType,
+  type CommitLink,
+  type PatchFile,
+  type AnalysisSettings,
+  type Severity,
+} from '@commit-fit/domain'
 import { defaults, inferenceDefaults, type Review } from '@commit-fit/domain'
 import { patchSignals, type ReadSources } from './patch-signals.js'
-import { patchReader } from './patch-reader.js'
+import { patchReader, type PatchScan } from './patch-reader.js'
+import { fitTitle } from './commit-title.js'
 import { Minimatch } from 'minimatch'
 /**
  * Cache compiled globs for one commit.
@@ -40,7 +52,7 @@ const prefix = /^([a-z]+)(?:\(([\w.-]+)\))?(!)?:\s+/i
  * @param files - Classified paths.
  * @returns The best matching change type or chore.
  */
-function classify(s: string, files: Commit['files']): Commit['type'] {
+function classify(s: string, files: ChangedFile[]): CommitType {
   for (const [t, re] of [
     ['revert', /^revert/i],
     ['regression', /\bregress(ion|ed)?\b/i],
@@ -67,9 +79,14 @@ export const clean = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-type Policy = typeof defaults.analysis
 type Matches = ReturnType<typeof matchRules>
-type Scanned = ReturnType<ReturnType<typeof patchReader>['result']>
+/**
+ * Append a rule finding to the current analysis.
+ * @param rule - Stable rule label.
+ * @param detail - Evidence and recommended action.
+ * @param severity - Priority assigned to the finding.
+ */
+type FlagFinding = (rule: string, detail: string, severity?: Severity) => void
 
 /**
  * Apply the configured role and component precedence to one path.
@@ -79,10 +96,10 @@ type Scanned = ReturnType<ReturnType<typeof patchReader>['result']>
  * @returns File with its classified role and area.
  */
 function classifyPath(
-  f: Patch['files'][number],
+  f: PatchFile,
   matches: Matches,
-  policy: Policy,
-): Commit['files'][number] {
+  policy: AnalysisSettings,
+): ChangedFile {
   const directories = f.path.split('/').slice(0, -1)
   const override = policy.components.find((rule) =>
     matches(f.path, [rule.match]),
@@ -116,7 +133,11 @@ function classifyPath(
  * @param policy - Path and tagging conventions.
  * @returns Classified files, their paths and distinct tags.
  */
-function classifyFiles(raw: Patch['files'], matches: Matches, policy: Policy) {
+function classifyFiles(
+  raw: PatchFile[],
+  matches: Matches,
+  policy: AnalysisSettings,
+) {
   const files = raw.map((f) => classifyPath(f, matches, policy))
   const paths = files.map((f) => f.path)
   const tags = new Set<string>()
@@ -139,7 +160,11 @@ function classifyFiles(raw: Patch['files'], matches: Matches, policy: Policy) {
  * @param policy - Component and feature conventions.
  * @returns A scope and optional feature shared by the changed paths.
  */
-function commonScope(paths: string[], matches: Matches, policy: Policy) {
+function commonScope(
+  paths: string[],
+  matches: Matches,
+  policy: AnalysisSettings,
+) {
   const components = new Set(
     paths.map((path) =>
       policy.components.find((rule) => matches(path, [rule.match])),
@@ -207,36 +232,6 @@ function subjectParts(input: Patch) {
 }
 
 /**
- * Fit a title into the 72-unit convention, preserving its last words where possible.
- * @param heading - Conventional type, scope, marker and separator.
- * @param description - Nonempty normalized subject without its prefix.
- * @returns An unmodified short title or a visibly abbreviated one with intact UTF-16 pairs.
- */
-function fitTitle(heading: string, description: string) {
-  const available = 72 - heading.length
-  if (description.length <= available) return heading + description
-  const suffix = description
-    .slice(-Math.floor(available / 3))
-    .replace(/^\S*\s?/, '')
-  const separator = suffix ? ' … ' : '…'
-  const first = description.slice(
-    0,
-    available - suffix.length - separator.length,
-  )
-  const boundary = first.lastIndexOf(' ')
-  if (boundary > 0)
-    return heading + first.slice(0, boundary) + separator + suffix
-  return (
-    heading +
-    description
-      .slice(0, available - 1)
-      .replace(/[\uD800-\uDBFF]$/, '')
-      .trimEnd() +
-    '…'
-  )
-}
-
-/**
  * Select the model description or a cleaned Git subject, falling back to the scope.
  * @param text - Original description with any recognized prefix removed.
  * @param scope - Validated title scope.
@@ -257,7 +252,7 @@ function descriptionFor(text: string, scope: string, ai?: Review | null) {
  */
 function describe(
   input: Patch,
-  files: Commit['files'],
+  files: ChangedFile[],
   shared: ReturnType<typeof commonScope>,
   ai?: Review | null,
 ) {
@@ -306,7 +301,11 @@ function summarize(c: Commit, symbols: string[]) {
  * @param policy - File classifications and volume threshold.
  * @returns Whether a reviewer should verify existing coverage.
  */
-function needsTestReview(commit: Commit, matches: Matches, policy: Policy) {
+function needsTestReview(
+  commit: Commit,
+  matches: Matches,
+  policy: AnalysisSettings,
+) {
   const substantive =
     ['fix', 'regression', 'defect', 'feat'].includes(commit.type) ||
     commit.added + commit.deleted >= policy.testGap
@@ -318,7 +317,7 @@ function needsTestReview(commit: Commit, matches: Matches, policy: Policy) {
 }
 
 type PatchEvidence = {
-  readonly scanned: Scanned
+  readonly scanned: PatchScan
   readonly load?: ReadSources | undefined
 }
 
@@ -327,18 +326,14 @@ type PatchEvidence = {
  * @returns A fresh list and its append operation.
  */
 function findingList() {
-  const findings: Commit['findings'] = []
+  const findings: Finding[] = []
   /**
    * Append a rule finding to the new commit.
    * @param rule - Stable rule label.
    * @param detail - Evidence and recommended action.
    * @param severity - Priority assigned to the finding.
    */
-  function flag(
-    rule: string,
-    detail: string,
-    severity: 'medium' | 'high' = 'medium',
-  ) {
+  function flag(rule: string, detail: string, severity: Severity = 'medium') {
     findings.push({ rule, detail, severity })
   }
 
@@ -349,10 +344,7 @@ function findingList() {
  * @param flag - Append a finding to the current analysis.
  * @param ai - Optional model review.
  */
-function appendReview(
-  flag: ReturnType<typeof findingList>['flag'],
-  ai?: Review | null,
-) {
+function appendReview(flag: FlagFinding, ai?: Review | null) {
   for (const f of ai?.findings || [])
     flag(
       f.category === 'defect' ? 'DIFF defect signal' : 'AI review',
@@ -372,7 +364,7 @@ function appendReview(
 function changeFindings(
   c: Commit,
   matches: Matches,
-  policy: Policy,
+  policy: AnalysisSettings,
   evidence: PatchEvidence,
   ai?: Review | null,
 ) {
@@ -411,7 +403,7 @@ function changeFindings(
  * @returns Validated scan with matching paths.
  * @throws For mismatched file counts or paths.
  */
-function readRanges(c: Commit, input: Patch, prior?: Scanned) {
+function readRanges(c: Commit, input: Patch, prior?: PatchScan) {
   let scanned = prior
   if (!scanned) {
     const reader = patchReader(input.files, 0)
@@ -433,7 +425,7 @@ function readRanges(c: Commit, input: Patch, prior?: Scanned) {
  * @param message - Original commit message.
  * @returns Fix and revert targets in message order.
  */
-function linkedRevisions(message: string): Commit['links'] {
+function linkedRevisions(message: string): CommitLink[] {
   return Array.from(
     message.matchAll(
       /^(This reverts commit|Fixes:|Reverts:)\s+([a-f0-9]{7,64})\b/gim,

@@ -1,7 +1,12 @@
 /** @file Build the grouped monthly activity data behind the interactive explorer. */
 
 import { locatedPaths } from '@commit-fit/reporting'
-import { keys, type Report, type Commit } from '@commit-fit/domain'
+import {
+  keys,
+  type Report,
+  type Commit,
+  type ChangedFile,
+} from '@commit-fit/domain'
 
 export enum Group {
   Folder = 'Folder',
@@ -72,7 +77,6 @@ export function totals(rows: Commit[]) {
     new Set(rows.map((c) => c.author)).size,
   ]
 }
-type ChangedFile = Commit['files'][number]
 const fileGroups = new Map<string, (file: ChangedFile) => string | undefined>([
   [Group.Folder, (file) => file.folder],
   [Group.File, (file) => file.path],

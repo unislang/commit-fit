@@ -17,6 +17,7 @@ import {
   patterns,
   type Pattern,
   type SyntaxRole,
+  type Signature,
 } from '@commit-fit/domain'
 import { compareComplexity, measureComplexity } from './complexity.js'
 import { analyze } from './analyze-commit.js'
@@ -67,7 +68,7 @@ describe('structure.ts', () => {
    * @param value - Fixed reporting threshold.
    * @returns Pattern with placeholder guidance.
    */
-  function custom(signature: Pattern['signature'], value = 1): Pattern {
+  function custom(signature: Signature, value = 1): Pattern {
     return {
       summary: 'Test pattern.',
       signature,
@@ -87,13 +88,14 @@ describe('structure.ts', () => {
    */
   const key = (kind: string) => JSON.stringify(['scope', kind])
 
+  type PlainKind = 'fn' | 'loop' | 'block'
   type Plain = {
-    kind: 'fn' | 'loop' | 'block'
+    kind: PlainKind
     from: number
     to: number
     body: Plain[]
   }
-  const plainRoles = new Map<Plain['kind'], SyntaxRole>([
+  const plainRoles = new Map<PlainKind, SyntaxRole>([
     ['fn', 'function'],
     ['loop', 'loop'],
   ])

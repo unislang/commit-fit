@@ -1,6 +1,11 @@
 /** @file Link explicit corrective references to unambiguous ancestors and aggregate review signals. */
 
-import { defaults, type Commit, type Profile } from '@commit-fit/domain'
+import {
+  defaults,
+  type Commit,
+  type Profile,
+  type Finding,
+} from '@commit-fit/domain'
 
 // Only index prefix lengths actually used by follow-ups. Null marks ambiguity.
 /**
@@ -152,8 +157,8 @@ export function compile(
  */
 export function baseline(commit: Commit): Commit {
   if (commit.parents.length || commit.baseline) return commit
-  const inventory: Commit['findings'] = []
-  const findings: Commit['findings'] = []
+  const inventory: Finding[] = []
+  const findings: Finding[] = []
   for (const finding of commit.findings) {
     if (
       finding.location?.basis === 'measurement' ||

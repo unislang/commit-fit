@@ -4,15 +4,14 @@ import { parse } from '@babel/parser'
 import * as ast from '@babel/types'
 import {
   isScriptSyntax,
-  type Commit,
+  type AnalysisSettings,
+  type LanguageRule,
   type ScriptSyntax,
-  type Settings,
   type SourcePair,
+  type ChangedFile,
+  type Finding,
 } from '@commit-fit/domain'
 
-type Policy = Settings['analysis']
-type Syntax = ScriptSyntax
-type File = Commit['files'][number]
 type Evidence = { call?: number; html?: number; skip?: number }
 export type Candidates = Map<string, Evidence>
 export type ReadSources = (paths: string[]) => Map<string, SourcePair>
@@ -66,7 +65,7 @@ function operation(node: ast.Node): [keyof Evidence, number] | undefined {
  * @returns Matched operation and the line containing its identifier, if recognized.
  */
 function callEvidence(
-  callee: ast.CallExpression['callee'] | ast.OptionalCallExpression['callee'],
+  callee: ast.Expression | ast.Super | ast.V8IntrinsicIdentifier,
 ): [keyof Evidence, number] | undefined {
   const member =
     ast.isMemberExpression(callee) || ast.isOptionalMemberExpression(callee)
@@ -86,7 +85,7 @@ function callEvidence(
  * @returns Confirmed observations or undefined when parsing is unavailable.
  * @throws For unexpected parser errors.
  */
-function executable(source: string, syntax: Syntax, file: File) {
+function executable(source: string, syntax: ScriptSyntax, file: ChangedFile) {
   try {
     const tree = parse(source, {
       sourceType: 'unambiguous',
@@ -125,11 +124,7 @@ type Matcher = (path: string, patterns: string[]) => boolean
  * @param matches - Shared path glob matcher.
  * @returns The dialect of the first matching rule, if Babel parses it.
  */
-function dialectOf(
-  path: string,
-  languages: Policy['complexity']['languages'],
-  matches: Matcher,
-) {
+function dialectOf(path: string, languages: LanguageRule[], matches: Matcher) {
   const rule = languages.find((l) => matches(path, [l.match]))
   return rule && isScriptSyntax(rule.syntax) ? rule.syntax : undefined
 }
@@ -144,9 +139,9 @@ function dialectOf(
  * @throws If an unexpected parser error occurs.
  */
 function verify(
-  file: File,
+  file: ChangedFile,
   candidate: Evidence,
-  syntax: Syntax | undefined,
+  syntax: ScriptSyntax | undefined,
   source: string | undefined,
 ) {
   const checked =
@@ -167,11 +162,11 @@ function verify(
 function findingsFor(
   path: string,
   test: boolean,
-  policy: Policy,
+  policy: AnalysisSettings,
   result: ReturnType<typeof verify>,
 ) {
   const { evidence, verified } = result
-  const results: Commit['findings'] = []
+  const results: Finding[] = []
   /**
    * Preserve the matched location and the method used to verify it.
    * @param rule - Human-readable review rule.
@@ -236,13 +231,13 @@ function findingsFor(
  * @throws For an invalid batch size or unexpected source or parser failures.
  */
 export function patchSignals(
-  files: File[],
+  files: ChangedFile[],
   candidates: Candidates,
-  policy: Policy,
+  policy: AnalysisSettings,
   matches: Matcher,
   load?: ReadSources,
 ) {
-  const results: Commit['findings'] = []
+  const results: Finding[] = []
   const { batchFiles, languages } = policy.complexity
   const selected = files.flatMap((file) => {
     const candidate = candidates.get(file.path)

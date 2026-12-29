@@ -3,9 +3,8 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseEnv } from 'node:util'
-import type { Settings } from '@commit-fit/domain'
+import type { GitHubSettings } from '@commit-fit/domain'
 
-type Connection = Settings['github']
 const cloud = ['GH_TOKEN', 'GITHUB_TOKEN']
 const enterprise = ['GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN']
 
@@ -17,7 +16,11 @@ const enterprise = ['GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN']
  * @returns The first nonempty credential if present.
  * @throws If a required file is unreadable.
  */
-function readToken(config: Connection, keys: string[], env: NodeJS.ProcessEnv) {
+function readToken(
+  config: GitHubSettings,
+  keys: string[],
+  env: NodeJS.ProcessEnv,
+) {
   /**
    * Select the first nonblank token in configured order.
    * @param vars - One environment source.
@@ -49,7 +52,7 @@ function readToken(config: Connection, keys: string[], env: NodeJS.ProcessEnv) {
  * @throws For unreadable files, invalid token format or missing required credentials.
  */
 export function githubEnvironment(
-  config: Connection,
+  config: GitHubSettings,
   interactive = false,
   env: NodeJS.ProcessEnv = process.env,
 ): NodeJS.ProcessEnv {

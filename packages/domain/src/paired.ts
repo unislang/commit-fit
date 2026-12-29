@@ -1,10 +1,8 @@
 /** @file Rebuild paired statistics from whitelisted observations at evaluation and import time. */
-import type { Experiment } from './reporting.schema.js'
+import type { TaskResult, TrialRecord } from './reporting.schema.js'
 import { matchedRounds } from './matched-rounds.js'
 export { matchedRounds } from './matched-rounds.js'
-type Task = Experiment['results'][number]
-type Trial = Task['trials'][number]
-type Reading = Omit<Trial, 'acceptance'> & { acceptance: number }
+type Reading = Omit<TrialRecord, 'acceptance'> & { acceptance: number }
 
 /**
  * Check for the same nonempty measurement population without duplicate paths.
@@ -112,7 +110,7 @@ export function summarize(pairs: readonly ReturnType<typeof compare>[]) {
  * @param task - Sanitized replay measurements and the publisher's claims.
  * @returns Reconstructed summaries and the names of rejected metrics.
  */
-export function verifyPairs(task: Task) {
+export function verifyPairs(task: TaskResult) {
   const pairs = []
   if (matchedRounds(task.trials))
     for (let i = 0; i < task.trials.length; i += 2) {

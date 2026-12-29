@@ -1,5 +1,14 @@
 /** @file Project immutable selection indexes into drill-down rows on demand. */
-import { keys, type Report, type Commit, type Panel } from '@commit-fit/domain'
+import {
+  keys,
+  type Report,
+  type Commit,
+  type Panel,
+  type RevisionMarker,
+  type TaskResult,
+  type Reporting,
+  type Evidence,
+} from '@commit-fit/domain'
 import { dispersion, type inventory, type coupling } from './signals.js'
 /** One panel row with supporting revision IDs. File counts distinguish located evidence from shared commits. */
 export interface Entry {
@@ -66,19 +75,19 @@ function group(commits: Commit[], extract: (c: Commit) => string[]) {
 type Source = {
   report: Report
   commits: Commit[]
-  policy: NonNullable<Report['reporting']>
+  policy: Reporting
   ids: ReadonlySet<string>
   flagged: () => Commit[]
   files: () => ReturnType<typeof inventory>
   fileRows: () => Entry[]
   connections: () => ReturnType<typeof coupling>
   observed: () => ReturnType<typeof inventory>
-  evidence: () => NonNullable<Report['evidence']>
-  markers: () => NonNullable<Report['revisions']>
+  evidence: () => Evidence[]
+  markers: () => RevisionMarker[]
   experiments: () => {
     pr: string
     model: string
-    task: NonNullable<Report['experiments']>[number]['results'][number]
+    task: TaskResult
   }[]
 }
 /**
