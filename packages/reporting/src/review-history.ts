@@ -8,8 +8,13 @@ import {
   type Complexity,
 } from '@commit-fit/domain'
 
-export const priorities = ['High', 'Elevated', 'Review', 'Context'] as const
-type Priority = (typeof priorities)[number]
+export type Priority = 'High' | 'Elevated' | 'Review' | 'Context'
+export const priorities = [
+  'High',
+  'Elevated',
+  'Review',
+  'Context',
+] as const satisfies readonly Priority[]
 type Occurrence = { id: string; count: number }
 export type ReviewItem = Finding & {
   id: string
@@ -19,7 +24,7 @@ export type ReviewItem = Finding & {
   later?: { id: string; after: number }
   occurrences: number
 }
-type Reduction = {
+export type Reduction = {
   id: string
   fileDelta: number
   path: string

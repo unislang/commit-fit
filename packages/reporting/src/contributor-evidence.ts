@@ -12,6 +12,8 @@ import {
 import { named } from './review-history.js'
 import { acceptedQualityStatuses } from './diagnostics.js'
 
+export type Measure =
+  'tests' | 'docs' | 'simpler' | 'growth' | 'gains' | 'losses' | 'followups'
 export const measures = [
   'tests',
   'docs',
@@ -20,8 +22,7 @@ export const measures = [
   'gains',
   'losses',
   'followups',
-] as const
-export type Measure = (typeof measures)[number]
+] as const satisfies readonly Measure[]
 export const measureLabels: Record<Measure, string> = defaultMeasureLabels
 type Observation = { match: boolean; detail: string; source?: string }
 type Observations = Partial<Record<Measure, Observation>>

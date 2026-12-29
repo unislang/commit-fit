@@ -44,7 +44,7 @@
     "score": 94
   },
   {
-    "key": "apps/cli/src/github.ts · export function github(config: Settings['github'], cache?: Settings['cache']) { · max-lines-per-function",
+    "key": "apps/cli/src/github.ts · export function github(config: GitHubSettings, cache?: CacheSettings) { · max-lines-per-function",
     "score": 144
   },
   {
@@ -268,11 +268,11 @@
     "score": 40
   },
   {
-    "key": "packages/dashboard/src/browser/portfolio.ts · function healthSummary( · max-lines-per-function",
-    "score": 62
+    "key": "packages/dashboard/src/browser/portfolio.ts · function healthSummary(card: HTMLElement, row: PortfolioRepository) { · max-lines-per-function",
+    "score": 59
   },
   {
-    "key": "packages/dashboard/src/browser/portfolio.ts · function repositoryCard(row: Portfolio['repositories'][number]) { · max-lines-per-function",
+    "key": "packages/dashboard/src/browser/portfolio.ts · function repositoryCard(row: PortfolioRepository) { · max-lines-per-function",
     "score": 37
   },
   {
@@ -336,7 +336,7 @@
     "score": 36
   },
   {
-    "key": "packages/replay/src/acceptance.ts · export function acceptance(files: Files, check: NonNullable<Task['check']>) { · max-lines-per-function",
+    "key": "packages/replay/src/acceptance.ts · export function acceptance(files: Files, check: TaskCheck) { · max-lines-per-function",
     "score": 50
   },
   {
@@ -368,7 +368,7 @@
     "score": 81
   },
   {
-    "key": "packages/reporting/src/replay-outcomes.ts · export function replayOutcomes(task: Task, minimum: number) { · max-lines-per-function",
+    "key": "packages/reporting/src/replay-outcomes.ts · export function replayOutcomes(task: TaskResult, minimum: number) { · max-lines-per-function",
     "score": 76
   },
   {

@@ -38,6 +38,7 @@
     "test:replay": "pnpm build && vitest run --config vitest.replay.config.ts"
   },
   "devDependencies": {
+    "@coderrob/eslint-plugin-zero-tolerance": "1.2.9",
     "@commit-fit/ai": "workspace:*",
     "@commit-fit/analysis": "workspace:*",
     "@commit-fit/dashboard": "workspace:*",

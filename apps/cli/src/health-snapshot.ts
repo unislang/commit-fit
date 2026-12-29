@@ -7,6 +7,7 @@ import {
   type Report,
   type Snapshot,
   type HealthChange,
+  type StatusChange,
 } from '@commit-fit/domain'
 import { logger, LogLevel } from './logger.js'
 import { save } from './report-store.js'
@@ -83,7 +84,7 @@ export function prepareSnapshot(
  */
 function compare(prior: Snapshot, current: Snapshot): HealthChange {
   const status = new Map(prior.checks.map((check) => [check.id, check.status]))
-  const changes: HealthChange['changes'] = []
+  const changes: StatusChange[] = []
   for (const { id, title, status: to } of current.checks) {
     const from = status.get(id)
     if (from && from !== to) changes.push({ id, title, from, to })

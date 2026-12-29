@@ -2,9 +2,19 @@
 
 export type { Outcome } from './outcome-metrics.js'
 
-export { reviewHistory, priorities, type ReviewItem } from './review-history.js'
+export {
+  reviewHistory,
+  priorities,
+  type Reduction,
+  type Priority,
+  type ReviewItem,
+} from './review-history.js'
 export * from './quality.js'
-export { selectionSummary, portfolioEntry } from './summary.js'
+export {
+  selectionSummary,
+  portfolioEntry,
+  type GroupCounts,
+} from './summary.js'
 
 export { locatedPaths, scopeCommit, type FileScope } from './file-scope.js'
 export { sinceRevision } from './signals.js'
@@ -16,13 +26,18 @@ export {
   type RoleResult,
   type Comparison,
   type Entry,
+  type ExperimentRun,
+  type PanelEntries,
 } from './query.js'
+export type { ChangeOutcomes } from './change-outcomes.js'
+export type { ReplayOutcomes } from './replay-outcomes.js'
 export { diagnostics, type Diagnostic } from './diagnostics.js'
 export {
   repositoryGrade,
   gradeLabels,
   gradeAreas,
   type Grade,
+  type GradePeriod,
   type RepositoryGrade,
   type Area,
 } from './grade.js'
@@ -37,4 +52,5 @@ export {
   contributorQuery,
   comparisonNote,
   type ContributorRow,
+  type Example,
 } from './contributor-comparison.js'

@@ -51,7 +51,7 @@ function owner(fn: ast.Function, parents: Parents, mode: DocumentationMode) {
  * @param param - One declared function input.
  * @returns A name when the underlying binding is a simple identifier.
  */
-function bindingName(param: ast.Function['params'][number]) {
+function bindingName(param: ast.FunctionParameter | ast.TSParameterProperty) {
   const p = ast.isAssignmentPattern(param)
     ? param.left
     : ast.isRestElement(param)

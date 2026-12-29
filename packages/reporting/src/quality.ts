@@ -2,13 +2,17 @@
 
 import type { Commit } from '@commit-fit/domain'
 
+export type QualityMeasure =
+  | 'Cyclomatic complexity'
+  | 'DIFF defect signals'
+  | 'Review findings'
+  | 'Corrective changes'
 export const qualityMeasures = [
   'Cyclomatic complexity',
   'DIFF defect signals',
   'Review findings',
   'Corrective changes',
-] as const
-export type QualityMeasure = (typeof qualityMeasures)[number]
+] as const satisfies readonly QualityMeasure[]
 /** One UTC interval with contributing commits and the eligible denominator for the chosen metric. */
 export interface Period {
   date: string

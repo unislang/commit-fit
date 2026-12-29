@@ -11,6 +11,7 @@ import {
   type Patch,
   type Report,
   type Commit,
+  type GitSettings,
 } from '@commit-fit/domain'
 /**
  * Bind Git operations to a directory and resolve its initial HEAD.
@@ -36,13 +37,23 @@ export function repository(cwd: string, options = defaults.git) {
   }
 }
 /**
+ * Run Git and return its standard output.
+ * @param args - Git arguments after the global options.
+ * @param input - Optional standard input.
+ * @returns Standard output bytes.
+ */
+type GitRawRun = (args: string[], input?: Buffer) => Buffer
+/** Run Git and return its standard output decoded as UTF-8. */
+type GitRun = (args: string[], input?: Buffer) => string
+
+/**
  * Bind process options and resolve the immutable history head.
  * @param cwd - Local repository path.
  * @param options - Configured executable and limits.
  * @returns Git operations with their bound working directory.
  * @throws For process errors or an invalid HEAD.
  */
-function connection(cwd: string, options: typeof defaults.git) {
+function connection(cwd: string, options: GitSettings) {
   /**
    * Run Git with replacement objects disabled and bounded output.
    * @param args - Git argument vector.
@@ -50,7 +61,7 @@ function connection(cwd: string, options: typeof defaults.git) {
    * @returns Unmodified standard output.
    * @throws If Git fails, is interrupted or exceeds the output buffer.
    */
-  function gitRaw(args: string[], input?: Buffer) {
+  function gitRaw(args: string[], input?: Buffer): Buffer {
     const result = spawnSync(
       options.executable,
       ['--no-replace-objects', ...args],
@@ -95,7 +106,7 @@ function patchArgs(patch: Pick<Patch, 'id' | 'parents'>, context: number) {
  * @returns Revision identity and its direct parents.
  * @throws For an invalid metadata record.
  */
-function metadata(git: Connection['git'], id: string) {
+function metadata(git: GitRun, id: string) {
   const [parentList, name, email, date, committedAt, subject, message] = git([
     'show',
     '-s',
@@ -352,7 +363,7 @@ function sources(
  * @throws If batch output is malformed.
  */
 function fetchPairs(
-  gitRaw: Connection['gitRaw'],
+  gitRaw: GitRawRun,
   requests: string[],
   paths: string[],
   paired: boolean,

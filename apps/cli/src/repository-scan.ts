@@ -3,7 +3,11 @@
 import { checkSchema, type Reuse } from '@commit-fit/domain'
 import { fingerprint } from './fingerprint.js'
 import type { HistoryStore } from './health-snapshot.js'
-import { attachHealth, type ScanInputs } from './repository-health.js'
+import {
+  attachHealth,
+  type AssessedReport,
+  type ScanInputs,
+} from './repository-health.js'
 import { logger, LogLevel } from './logger.js'
 import { output } from './output.js'
 import { count, ratio, row, words } from './presentation.js'
@@ -24,6 +28,7 @@ import {
   findingsCsv,
   gradeCsv,
   fileEvidenceCsv,
+  type RepositoryGrade,
 } from '@commit-fit/reporting'
 import { attachEvidence } from './evidence.js'
 
@@ -271,7 +276,7 @@ function resolveGates(opts: ScanOptions, settings: Settings) {
  * @param out - Publication directory.
  */
 function printSummary(
-  grade: ReturnType<typeof insights>['repositoryGrade'],
+  grade: RepositoryGrade,
   commits: number,
   issues: number,
   out: string,
@@ -322,7 +327,7 @@ function triggersGate(
  * @param gates - Independent thresholds for health and findings.
  */
 function reportResults(
-  report: Awaited<ReturnType<typeof attachHealth>>['report'],
+  report: AssessedReport,
   result: ReturnType<typeof insights>,
   issues: ReturnType<typeof alerts>,
   gates: ReturnType<typeof resolveGates>,

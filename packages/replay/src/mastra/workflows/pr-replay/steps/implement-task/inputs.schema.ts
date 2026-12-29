@@ -2,8 +2,7 @@
 
 import { z } from 'zod'
 
-export const implementTaskInputsSchema = z.strictObject({
-  variant: z.enum(['baseline', 'candidate']),
-})
+const variant = z.enum(['baseline', 'candidate'])
+export type Variant = z.infer<typeof variant>
 
-export type Variant = z.infer<typeof implementTaskInputsSchema>['variant']
+export const implementTaskInputsSchema = z.strictObject({ variant })

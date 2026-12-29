@@ -82,6 +82,14 @@ class PatchCursor {
     }
   }
 }
+/** Changed line ranges, signal candidates and the bounded diff of one patch. */
+export type PatchScan = {
+  symbols: string[]
+  candidates: Candidates
+  files: Pick<ChangedFile, 'path' | 'ranges'>[]
+  diff: string
+}
+
 /**
  * Track changed line ranges independently of the model context limit.
  * @param raw - File records in Git patch order.
@@ -111,7 +119,7 @@ export function patchReader(raw: PatchFile[], limit: number) {
      * Read the accumulated evidence and bounded diff.
      * @returns One result in input file order.
      */
-    result: () => ({
+    result: (): PatchScan => ({
       symbols: cursor.symbols,
       candidates: cursor.candidates,
       files,

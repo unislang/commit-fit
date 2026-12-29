@@ -151,7 +151,16 @@ function measure(
     },
   }
 }
-const metrics: Record<keyof ReturnType<typeof measure>['rates'], Metric> = {
+/** Comparison measures derived from each change and its direct parent. */
+type ChangeRate =
+  | 'edits'
+  | 'repeat'
+  | 'flagged'
+  | 'growth'
+  | 'crossings'
+  | 'offset'
+  | 'generated'
+const metrics: Record<ChangeRate, Metric> = {
   edits: {
     name: 'Immediate re-edits',
     unit: '%',
@@ -265,3 +274,5 @@ export function changeOutcomes(
   }
   return { settings, samples, rows }
 }
+/** Change outcome settings, samples and assessed rows for a selection. */
+export type ChangeOutcomes = ReturnType<typeof changeOutcomes>

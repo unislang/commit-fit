@@ -1,7 +1,7 @@
 /** @file Identify repository automation and compare secret metadata without reading values. */
 
 import { Minimatch } from 'minimatch'
-import type { Automation, GitHubSettings } from '@commit-fit/domain'
+import type { Automation, GitHubSettings, SecretKey } from '@commit-fit/domain'
 /**
  * Match tracked files against configured automation markers.
  * @param files - Repository tree entries.
@@ -49,22 +49,18 @@ export function compareSecretDates(actions: Key[], dependabot: Key[]) {
     d = index(dependabot)
   return [...new Set([...a.keys(), ...d.keys()])]
     .sort()
-    .map(
-      (
-        name,
-      ): NonNullable<NonNullable<Automation['comparison']>['keys']>[number] => {
-        const actions = a.get(name),
-          dependabot = d.get(name)
-        const state = !actions
-          ? 'Dependabot only'
-          : !dependabot
-            ? 'Actions only'
-            : Date.parse(actions) > Date.parse(dependabot)
-              ? 'Dependabot older'
-              : Date.parse(actions) < Date.parse(dependabot)
-                ? 'Actions older'
-                : 'Same date'
-        return { name, actions, dependabot, state }
-      },
-    )
+    .map((name): SecretKey => {
+      const actions = a.get(name),
+        dependabot = d.get(name)
+      const state = !actions
+        ? 'Dependabot only'
+        : !dependabot
+          ? 'Actions only'
+          : Date.parse(actions) > Date.parse(dependabot)
+            ? 'Dependabot older'
+            : Date.parse(actions) < Date.parse(dependabot)
+              ? 'Actions older'
+              : 'Same date'
+      return { name, actions, dependabot, state }
+    })
 }

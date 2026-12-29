@@ -18,7 +18,8 @@ export const syntaxRoles = [
   'case',
   'documentation',
 ] as const
-export type SyntaxRole = (typeof syntaxRoles)[number]
+export const syntaxRoleSchema = z.enum(syntaxRoles)
+export type SyntaxRole = z.infer<typeof syntaxRoleSchema>
 
 /** Parser node type names for each role that the parser represents as a node. */
 export type SyntaxBinding = Partial<Record<SyntaxRole, readonly string[]>>
@@ -75,13 +76,15 @@ export const measureSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('missing'), capture }),
 ])
 export type Measure = z.infer<typeof measureSchema>
+/** The ways a measure reduces a capture to a number. */
+export type MeasureKind = 'span' | 'depth' | 'count' | 'missing'
 
 const placement = {
   span: 'root',
   depth: 'root',
   count: 'child',
   missing: 'child',
-} as const satisfies Record<Measure['kind'], 'root' | 'child'>
+} as const satisfies Record<MeasureKind, 'root' | 'child'>
 
 /**
  * Find where a capture name sits in a query.

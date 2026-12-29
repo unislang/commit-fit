@@ -52,6 +52,8 @@ export type Patch = z.infer<typeof metadata> & {
   message: string
   diff: string
 }
+const severity = z.enum(['medium', 'high'])
+export type Severity = z.infer<typeof severity>
 const finding = z.object({
   location: z
     .object({
@@ -66,7 +68,7 @@ const finding = z.object({
     .optional(),
   rule: text,
   detail: text,
-  severity: z.enum(['medium', 'high']),
+  severity: severity,
 })
 const kind = z.enum(['fix', 'revert'])
 const change = z.object({ before: count, after: count, delta: z.int() })

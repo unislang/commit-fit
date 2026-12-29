@@ -1,5 +1,7 @@
 /** @file Name the source languages that complexity analysis can parse, and which parser reads each. */
 
+import { z } from 'zod'
+
 /** Dialects Babel parses: JavaScript and TypeScript, with or without JSX. */
 export const scriptSyntaxes = ['js', 'jsx', 'ts', 'tsx'] as const
 
@@ -9,9 +11,12 @@ export const grammarSyntaxes = ['go', 'python'] as const
 /** Every language a complexity rule may select. */
 export const syntaxes = [...scriptSyntaxes, ...grammarSyntaxes] as const
 
-export type Syntax = (typeof syntaxes)[number]
-export type ScriptSyntax = (typeof scriptSyntaxes)[number]
-export type GrammarSyntax = (typeof grammarSyntaxes)[number]
+export const syntaxSchema = z.enum(syntaxes)
+export const scriptSyntaxSchema = z.enum(scriptSyntaxes)
+export const grammarSyntaxSchema = z.enum(grammarSyntaxes)
+export type Syntax = z.infer<typeof syntaxSchema>
+export type ScriptSyntax = z.infer<typeof scriptSyntaxSchema>
+export type GrammarSyntax = z.infer<typeof grammarSyntaxSchema>
 
 const scripts = new Set<string>(scriptSyntaxes)
 

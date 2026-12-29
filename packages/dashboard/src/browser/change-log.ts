@@ -3,7 +3,7 @@
 import { keys, type Commit, type Evidence } from '@commit-fit/domain'
 import { changeFiles } from './change-files.js'
 import { pageNumber, pages } from './pagination.js'
-import { commitWindow } from './shared/commit-window.js'
+import { commitWindow, type WindowMode } from './shared/commit-window.js'
 import { el } from './element.js'
 import { text } from './locale.js'
 import {
@@ -140,7 +140,7 @@ function append(state: Log, c: Commit, expand: boolean) {
  * @param mode - Relationship between previous and target page.
  * @param pageSize - Commits per page.
  */
-function evict(log: HTMLElement, mode: Bounds['mode'], pageSize: number) {
+function evict(log: HTMLElement, mode: WindowMode, pageSize: number) {
   if (mode === 'replace') log.replaceChildren()
   else
     while (log.childElementCount > pageSize) {

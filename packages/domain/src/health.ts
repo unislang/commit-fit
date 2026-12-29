@@ -106,8 +106,12 @@ export const observationSchema = z.object({
     .array(z.object({ label: text, commit: z.string().optional() }))
     .default([]),
 })
+export type HealthObservation = z.infer<typeof observationSchema>
+export type HealthObservations = Record<string, HealthObservation>
+const checkStatus = z.enum(['review', 'clear', 'unknown'])
+export type CheckStatus = z.infer<typeof checkStatus>
 export const checkSchema = rule.extend({
-  status: z.enum(['review', 'clear', 'unknown']),
+  status: checkStatus,
   observations: z.record(id, observationSchema),
 })
 export type Check = z.infer<typeof checkSchema>
@@ -117,17 +121,17 @@ export const checkSummary = checkSchema.pick({
   status: true,
   severity: true,
 })
+const statusChange = z.object({
+  id,
+  title: text,
+  from: checkStatus,
+  to: checkStatus,
+})
+export type StatusChange = z.infer<typeof statusChange>
 export const healthChangeSchema = z.object({
   previousHead: text,
   previousScan: text,
-  changes: z.array(
-    z.object({
-      id,
-      title: text,
-      from: checkSchema.shape.status,
-      to: checkSchema.shape.status,
-    }),
-  ),
+  changes: z.array(statusChange),
 })
 export type HealthChange = z.infer<typeof healthChangeSchema>
 export type ObservationResult = z.input<typeof observationSchema>

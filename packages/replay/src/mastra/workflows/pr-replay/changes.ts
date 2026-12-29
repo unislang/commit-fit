@@ -2,12 +2,13 @@
 
 import { z } from 'zod'
 
-export const editInputsSchema = z.strictObject({
-  edits: z.array(
-    z.strictObject({ path: z.string().min(1), content: z.string().nullable() }),
-  ),
+const edit = z.strictObject({
+  path: z.string().min(1),
+  content: z.string().nullable(),
 })
-export type Edits = z.infer<typeof editInputsSchema>['edits']
+export type Edit = z.infer<typeof edit>
+export const editInputsSchema = z.strictObject({ edits: z.array(edit) })
+export type Edits = Edit[]
 
 /**
  * Validate every proposed path before returning the reconstructed solution.

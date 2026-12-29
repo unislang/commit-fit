@@ -2,11 +2,13 @@
 import type { Commit, Report, View } from '@commit-fit/domain'
 import { fileReader, type PackedFile } from '../history.js'
 import { roleQuery, type FileScope } from '@commit-fit/reporting'
+/** A commit whose file list is packed for transfer to the worker. */
+export type PackedCommit = Omit<Commit, 'files'> & { files: PackedFile[] }
 export type RoleMessage =
   | { kind: 'open'; report: Report }
   | {
       kind: 'append'
-      rows: (Omit<Commit, 'files'> & { files: PackedFile[] })[]
+      rows: PackedCommit[]
     }
   | { kind: 'files'; id: string; files: PackedFile[] }
   | { kind: 'read'; ids: string[]; view: View; scope?: FileScope | undefined }

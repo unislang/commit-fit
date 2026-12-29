@@ -1,6 +1,6 @@
 /** @file Compare cyclomatic complexity and structural observations across source revisions. */
 
-import { structure, growth } from './structure.js'
+import { structure, growth, type Measurement } from './structure.js'
 import { babelAdapter, functionLabel } from './babel-binding.js'
 import { functionNames } from './function-names.js'
 import { parse } from '@babel/parser'
@@ -111,7 +111,7 @@ function snapshot(
 /** Function scores and pattern measurements of one source version. */
 export type Snapshot = {
   scores: ReadonlyMap<string, number>
-  shape: Parameters<typeof growth<PatternId>>[0]
+  shape: { measurements: ReadonlyMap<string, Measurement<PatternId>> }
 }
 
 /** Score and measure one source version of a language Babel does not parse. */

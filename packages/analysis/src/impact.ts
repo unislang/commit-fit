@@ -1,12 +1,20 @@
 /** @file Trace the nearest changed source and distinguish structural test links from execution. */
-import { moduleStructure } from './module-structure.js'
-import type { ChangedFile } from '@commit-fit/domain'
+import { moduleStructure, type ModuleLinks } from './module-structure.js'
+import type { ChangedFile, ChangedRange } from '@commit-fit/domain'
 import type { importGraph } from './import-graph.js'
-import { lineEvidence } from './line-coverage.js'
+import { lineEvidence, type LineEvidence } from './line-coverage.js'
 
 type Graph = ReturnType<typeof importGraph>
 type Files = Pick<ChangedFile, 'path' | 'ranges'>[]
-type Step = { path: string; distance: number; via: string | null }
+/** A path reached from a change, its distance and the path it came from. */
+export type ImpactStep = { path: string; distance: number; via: string | null }
+/** An affected production module, its next step toward a test and its coverage. */
+export type ImpactModule = ImpactStep & {
+  testVia: string | null
+  coverage: LineEvidence
+}
+/** A test reached from a change, and whether the change touched it. */
+export type LinkedTest = ImpactStep & { changed: boolean }
 
 /**
  * Traverse each reachable vertex once, retaining a shortest predecessor for display.
@@ -17,11 +25,15 @@ type Step = { path: string; distance: number; via: string | null }
  */
 function walk(
   seeds: string[],
-  edges: Graph['consumers'],
+  edges: ModuleLinks,
   allowed?: ReadonlySet<string>,
 ) {
   const seen = new Set(seeds)
-  const queue: Step[] = seeds.map((path) => ({ path, distance: 0, via: null }))
+  const queue: ImpactStep[] = seeds.map((path) => ({
+    path,
+    distance: 0,
+    via: null,
+  }))
   for (const current of queue) {
     for (const path of edges.get(current.path) ?? []) {
       if (seen.has(path) || (allowed && !allowed.has(path))) continue
@@ -41,12 +53,12 @@ function walk(
  */
 function testConnections(
   graph: Graph,
-  steps: readonly Step[],
-  changes: ReadonlyMap<string, Files[number]['ranges']>,
+  steps: readonly ImpactStep[],
+  changes: ReadonlyMap<string, ChangedRange[]>,
 ) {
   const { dependencies, tests } = graph
   const reached = new Set(steps.map((s) => s.path))
-  const linked = steps
+  const linked: LinkedTest[] = steps
     .filter((s) => tests.has(s.path))
     .map((s) => ({ ...s, changed: changes.has(s.path) }))
   const connections = new Map(
@@ -105,7 +117,7 @@ export function changeImpact(
     steps,
     changes,
   )
-  const modules = steps
+  const modules: ImpactModule[] = steps
     .filter((s) => !tests.has(s.path))
     .map((s) => ({
       ...s,
