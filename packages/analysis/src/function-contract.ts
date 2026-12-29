@@ -1,8 +1,7 @@
 /** @file Read callable signatures and JSDoc from the existing syntax traversal. */
 import * as ast from '@babel/types'
-import type { Settings } from '@commit-fit/domain'
+import type { DocumentationMode } from '@commit-fit/domain'
 
-type Mode = Settings['analysis']['complexity']['documentation']
 export type Parents = readonly { node: ast.Node }[]
 
 /**
@@ -25,7 +24,7 @@ function description(owner: ast.Node) {
  * @param mode - Selected documentation policy.
  * @returns The declaration carrying the comment, or undefined for excluded implementations.
  */
-function owner(fn: ast.Function, parents: Parents, mode: Mode) {
+function owner(fn: ast.Function, parents: Parents, mode: DocumentationMode) {
   if (mode === 'off') return
   const parent = parents.at(-1)?.node
   const variable = ast.isVariableDeclarator(parent)
@@ -80,7 +79,7 @@ export function runtimeParameters(fn: ast.Function) {
 export function functionContract(
   fn: ast.Function,
   parents: Parents,
-  mode: Mode,
+  mode: DocumentationMode,
 ) {
   const params = runtimeParameters(fn)
   const target = owner(fn, parents, mode)

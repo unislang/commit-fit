@@ -7,7 +7,11 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { repositoryName, type Settings } from '@commit-fit/domain'
+import {
+  repositoryName,
+  type CacheSettings,
+  type GitHubSettings,
+} from '@commit-fit/domain'
 import { quota } from './cache/quota.js'
 import { managedClone, refreshArgs } from './cache/clone.js'
 import { githubEnvironment } from './github-environment.js'
@@ -20,9 +24,9 @@ import { githubEnvironment } from './github-environment.js'
  * @returns A scoped clone operation that invokes the visitor once on success.
  */
 export function cloneTransport(
-  config: Settings['github'],
+  config: GitHubSettings,
   wait: (ms: number) => Promise<void> = sleep,
-  cache?: Settings['cache'],
+  cache?: CacheSettings,
 ) {
   const {
     hostname,

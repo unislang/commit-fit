@@ -99,6 +99,7 @@ export const healthPolicy = z.strictObject({
       ),
     ]),
 })
+export type HealthSettings = z.infer<typeof healthPolicy>
 export const observationSchema = z.object({
   value: z.number().nullable(),
   examples: z
