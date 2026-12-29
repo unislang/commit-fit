@@ -2,7 +2,7 @@
 
 Explore Git history in an offline dashboard. Follow a review finding from a trend to a commit, file and line range.
 
-[Agent guide](llm.txt) · [Documentation](docs/README.md) · [Package map](packages/README.md) · [Dashboard preview](examples/dashboard-overview.png)
+[Agent guide](llm.txt) · [Documentation](docs/README.md) · [Package map](packages/README.md) · [Dashboard preview](examples/dashboard-overview.png) · [Live dashboard of this repository](https://unislang.github.io/commit-fit/)
 
 ## Quick start
 
