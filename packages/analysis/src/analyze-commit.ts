@@ -1,6 +1,15 @@
 /** @file Convert raw Git patches and optional model reviews into normalized commit records. */
 
-import { types, type Commit, type Patch } from '@commit-fit/domain'
+import {
+  types,
+  type Commit,
+  type Patch,
+  type ChangedFile,
+  type Finding,
+  type CommitType,
+  type CommitLink,
+  type PatchFile,
+} from '@commit-fit/domain'
 import { defaults, inferenceDefaults, type Review } from '@commit-fit/domain'
 import { patchSignals, type ReadSources } from './patch-signals.js'
 import { patchReader } from './patch-reader.js'
@@ -40,7 +49,7 @@ const prefix = /^([a-z]+)(?:\(([\w.-]+)\))?(!)?:\s+/i
  * @param files - Classified paths.
  * @returns The best matching change type or chore.
  */
-function classify(s: string, files: Commit['files']): Commit['type'] {
+function classify(s: string, files: ChangedFile[]): CommitType {
   for (const [t, re] of [
     ['revert', /^revert/i],
     ['regression', /\bregress(ion|ed)?\b/i],
@@ -79,10 +88,10 @@ type Scanned = ReturnType<ReturnType<typeof patchReader>['result']>
  * @returns File with its classified role and area.
  */
 function classifyPath(
-  f: Patch['files'][number],
+  f: PatchFile,
   matches: Matches,
   policy: Policy,
-): Commit['files'][number] {
+): ChangedFile {
   const directories = f.path.split('/').slice(0, -1)
   const override = policy.components.find((rule) =>
     matches(f.path, [rule.match]),
@@ -116,7 +125,7 @@ function classifyPath(
  * @param policy - Path and tagging conventions.
  * @returns Classified files, their paths and distinct tags.
  */
-function classifyFiles(raw: Patch['files'], matches: Matches, policy: Policy) {
+function classifyFiles(raw: PatchFile[], matches: Matches, policy: Policy) {
   const files = raw.map((f) => classifyPath(f, matches, policy))
   const paths = files.map((f) => f.path)
   const tags = new Set<string>()
@@ -257,7 +266,7 @@ function descriptionFor(text: string, scope: string, ai?: Review | null) {
  */
 function describe(
   input: Patch,
-  files: Commit['files'],
+  files: ChangedFile[],
   shared: ReturnType<typeof commonScope>,
   ai?: Review | null,
 ) {
@@ -327,7 +336,7 @@ type PatchEvidence = {
  * @returns A fresh list and its append operation.
  */
 function findingList() {
-  const findings: Commit['findings'] = []
+  const findings: Finding[] = []
   /**
    * Append a rule finding to the new commit.
    * @param rule - Stable rule label.
@@ -433,7 +442,7 @@ function readRanges(c: Commit, input: Patch, prior?: Scanned) {
  * @param message - Original commit message.
  * @returns Fix and revert targets in message order.
  */
-function linkedRevisions(message: string): Commit['links'] {
+function linkedRevisions(message: string): CommitLink[] {
   return Array.from(
     message.matchAll(
       /^(This reverts commit|Fixes:|Reverts:)\s+([a-f0-9]{7,64})\b/gim,

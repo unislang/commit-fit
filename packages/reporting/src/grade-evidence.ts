@@ -5,6 +5,7 @@ import {
   type Evidence,
   type GradingPolicy,
   type Report,
+  type ChangedFile,
 } from '@commit-fit/domain'
 import { acceptedQualityStatuses } from './diagnostics.js'
 
@@ -178,7 +179,7 @@ export function lateFailures(
  * @param limit - Function complexity review level.
  * @returns An observation when at least one production file was measured.
  */
-function growth(files: Commit['files'], limit: number): Observation {
+function growth(files: ChangedFile[], limit: number): Observation {
   let measured = false
   for (const file of files) {
     // The analyzer stores function deltas only. An empty list can be a stable measurement.

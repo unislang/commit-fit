@@ -129,6 +129,7 @@ export const eventSchema = z.strictObject({
   date: z.iso.datetime({ offset: true }),
 })
 export type Evidence = z.infer<typeof eventSchema>
+export type QualityMeasurements = z.infer<typeof qualityMeasurements>
 export const evidenceSchema = z.array(eventSchema)
 // Whitelist metrics. Replay reports also contain source code and proposed edits.
 export const writesSchema = z.array(
@@ -154,6 +155,31 @@ const trial = z.object({
   tools: z.record(z.string(), count),
   failures: z.array(name),
 })
+export type TrialRecord = z.infer<typeof trial>
+const taskSummary = z.object({
+  metric: name,
+  pairs: count,
+  wins: count,
+  losses: count,
+  medianSaved: z.number().nullable(),
+  medianPercent: z.number().nullable(),
+})
+const taskResult = z.object({
+  id: name,
+  commits: z.array(name).min(1),
+  promptHash: name.optional(),
+  checkHash: name.optional(),
+  oracle: z.enum(['docker', 'exact-reference']),
+  trials: z
+    .array(trial)
+    .min(2)
+    .refine(
+      matchedRounds,
+      'Each replay round must have one baseline and one candidate',
+    ),
+  summary: z.array(taskSummary),
+})
+export type TaskResult = z.infer<typeof taskResult>
 /**
  * Compare the reported score with the available inputs of the acceptance scorer.
  * Legacy records can omit checks, so only conclusive contradictions invalidate a trial.
@@ -162,7 +188,7 @@ const trial = z.object({
  * @returns Whether the supplied evidence permits the reported score.
  */
 function consistentTrial(
-  record: z.infer<typeof trial>,
+  record: TrialRecord,
   oracle: 'docker' | 'exact-reference',
 ) {
   const passed =
@@ -182,34 +208,7 @@ export const experimentSchema = z
     generated: name,
     baselineHash: name,
     candidateHash: name,
-    results: z
-      .array(
-        z.object({
-          id: name,
-          commits: z.array(name).min(1),
-          promptHash: name.optional(),
-          checkHash: name.optional(),
-          oracle: z.enum(['docker', 'exact-reference']),
-          trials: z
-            .array(trial)
-            .min(2)
-            .refine(
-              matchedRounds,
-              'Each replay round must have one baseline and one candidate',
-            ),
-          summary: z.array(
-            z.object({
-              metric: name,
-              pairs: count,
-              wins: count,
-              losses: count,
-              medianSaved: z.number().nullable(),
-              medianPercent: z.number().nullable(),
-            }),
-          ),
-        }),
-      )
-      .min(1),
+    results: z.array(taskResult).min(1),
   })
   .superRefine(({ results }, context) => {
     for (const [index, task] of results.entries()) {

@@ -1,11 +1,10 @@
 /** @file Search a repository inventory and drill into one project without mounting every card. */
-import type { Report } from '@commit-fit/domain'
+import type { Report, Project } from '@commit-fit/domain'
 import { el as add } from './element.js'
 import { paginate } from './pagination.js'
 import { jump } from './personas.js'
 import { projectTree } from './project-tree.js'
 import { number as n } from './locale.js'
-type Projects = NonNullable<Report['projects']>
 type Select = (project: string) => void
 /**
  * Create the search controls and project tree.
@@ -19,7 +18,7 @@ function projectView(root: HTMLElement, report: Report) {
     'p',
     'Snapshot at ' +
       report.head.slice(0, 9) +
-      ' · Projects use their nearest manifest.',
+      ' · Project[] use their nearest manifest.',
   )
   const notice = add(root, 'div', '', 'empty-state')
   notice.hidden = true
@@ -50,7 +49,7 @@ type View = ReturnType<typeof projectView>
  */
 function cards(
   view: View,
-  matches: Projects,
+  matches: Project[],
   counts: ReadonlyMap<string, number>,
   select: Select,
 ) {
@@ -72,7 +71,7 @@ function cards(
  */
 function projectCard(
   grid: HTMLElement,
-  p: Projects[number],
+  p: Project[][number],
   count: number,
   select: Select,
 ) {
@@ -133,7 +132,7 @@ function projectNotice(view: View, report: Report, draw: () => void) {
  * @param term - Normalized search query.
  * @returns Matching inventory entries.
  */
-function matching(projects: Projects, term: string) {
+function matching(projects: Project[], term: string) {
   return projects.filter(
     (p) =>
       !term ||

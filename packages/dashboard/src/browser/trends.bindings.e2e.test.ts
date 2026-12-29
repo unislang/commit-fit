@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { test, expect, type Page } from 'playwright/test'
-import { reportSchema, type Commit } from '@commit-fit/domain'
+import { reportSchema, type Commit, type ReviewDepth } from '@commit-fit/domain'
 import { dashboard } from '../index.js'
 
 test.describe('main.ts', () => {
@@ -53,7 +53,7 @@ test.describe('main.ts', () => {
     date: string,
     author: string,
     delta: number | null,
-    review: { reviewed: Commit['reviewed']; signals?: number },
+    review: { reviewed: ReviewDepth; signals?: number },
   ): Commit {
     const { reviewed, signals = 0 } = review
     return {

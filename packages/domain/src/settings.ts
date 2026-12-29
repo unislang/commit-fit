@@ -52,6 +52,7 @@ export const rangesSchema = z.strictObject({
     0, 10, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 50000, 100000,
   ]),
 })
+export type RangeBuckets = z.infer<typeof rangesSchema>
 /** Which functions must carry documentation. */
 export const documentationModeSchema = z.enum(['off', 'exports', 'named'])
 export type DocumentationMode = z.infer<typeof documentationModeSchema>

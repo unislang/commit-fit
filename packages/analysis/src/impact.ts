@@ -1,11 +1,11 @@
 /** @file Trace the nearest changed source and distinguish structural test links from execution. */
 import { moduleStructure } from './module-structure.js'
-import type { Commit } from '@commit-fit/domain'
+import type { ChangedFile } from '@commit-fit/domain'
 import type { importGraph } from './import-graph.js'
 import { lineEvidence } from './line-coverage.js'
 
 type Graph = ReturnType<typeof importGraph>
-type Files = Pick<Commit['files'][number], 'path' | 'ranges'>[]
+type Files = Pick<ChangedFile, 'path' | 'ranges'>[]
 type Step = { path: string; distance: number; via: string | null }
 
 /**

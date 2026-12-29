@@ -1,6 +1,6 @@
 /** @file Display contribution history, finding patterns and evidence for linked follow-ups. */
 
-import type { Profile } from '@commit-fit/domain'
+import type { Profile, ProfileSignal } from '@commit-fit/domain'
 import { html, render } from 'lit-html'
 import { text as message, number } from './locale.js'
 import { evidenceBrowser } from './evidence-browser.js'
@@ -89,11 +89,7 @@ function followups(root: HTMLElement, p: Profile, open: Select) {
  * @param rows - Visible correction links.
  * @param open - Revision selection.
  */
-function linkedRows(
-  target: HTMLElement,
-  rows: Profile['signals'],
-  open: Select,
-) {
+function linkedRows(target: HTMLElement, rows: ProfileSignal[], open: Select) {
   const body = table(target, message('links'), [
     message('date'),
     message('Type'),

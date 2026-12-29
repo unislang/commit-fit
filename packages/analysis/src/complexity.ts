@@ -19,6 +19,8 @@ import {
   type ScriptSyntax,
   type SourcePair,
   type Syntax,
+  type ChangedFile,
+  type FunctionComplexity,
 } from '@commit-fit/domain'
 
 const decisions = new Set<string>([
@@ -160,7 +162,7 @@ export function compareSnapshots(
     [...values.values()].reduce((a, b) => a + b, 0)
   const before = total(left.scores)
   const after = total(right.scores)
-  const functions: Complexity['functions'] = []
+  const functions: FunctionComplexity[] = []
   for (const name of new Set([...left.scores.keys(), ...right.scores.keys()])) {
     const from = left.scores.get(name) ?? 0
     const to = right.scores.get(name) ?? 0
@@ -210,7 +212,7 @@ function comparerFor(
  * @returns A comparison for each selected path, in file order.
  */
 function selectFiles(
-  files: Commit['files'],
+  files: ChangedFile[],
   policy: ComplexitySettings,
   grammars: GrammarSnapshot | undefined,
 ) {

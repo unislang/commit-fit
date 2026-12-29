@@ -5,6 +5,9 @@ import {
   contributorDefaults,
   type Report,
   type Commit,
+  type ChangedFile,
+  type FunctionComplexity,
+  type FileRole,
 } from '@commit-fit/domain'
 import { named } from './review-history.js'
 import { acceptedQualityStatuses } from './diagnostics.js'
@@ -22,7 +25,6 @@ export type Measure = (typeof measures)[number]
 export const measureLabels: Record<Measure, string> = defaultMeasureLabels
 type Observation = { match: boolean; detail: string; source?: string }
 type Observations = Partial<Record<Measure, Observation>>
-type File = Commit['files'][number]
 
 /**
  * Index accepted before/after comparisons per revision, keeping conflicting directions visible.
@@ -74,10 +76,7 @@ function qualityIndex(report: Report) {
  * @param threshold - Review threshold on either side of the diff.
  * @returns Whether both scores describe a persistent named function.
  */
-function comparable(
-  fn: NonNullable<File['complexity']>['functions'][number],
-  threshold: number,
-) {
+function comparable(fn: FunctionComplexity, threshold: number) {
   return (
     fn.before > 0 &&
     fn.after > 0 &&
@@ -92,7 +91,7 @@ function comparable(
  * @param threshold - Configured complexity review level.
  * @returns Independent evidence in each direction, or no opportunity for comparison.
  */
-function complexity(sources: File[], threshold: number): Observations {
+function complexity(sources: ChangedFile[], threshold: number): Observations {
   let up = '',
     down = ''
   for (const file of sources) {
@@ -163,7 +162,7 @@ function followupIndex(report: Report, days: number) {
  * @param role - Path role from the scan policy.
  * @returns First qualifying path, if any.
  */
-function addition(files: File[], role: File['role']) {
+function addition(files: ChangedFile[], role: FileRole | undefined) {
   return files.find((f) => f.role === role && !f.binary && f.added > 0)?.path
 }
 

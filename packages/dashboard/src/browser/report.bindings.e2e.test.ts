@@ -11,6 +11,9 @@ import {
   reportSchema,
   type Report,
   type Commit,
+  type ChangedFile,
+  type Check,
+  type SbomPackage,
 } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
 
@@ -384,7 +387,7 @@ test.describe('main.ts', () => {
    * @param file - Changed file from the report.
    * @returns Full text of the diff summary line.
    */
-  function fileLabel(file: Commit['files'][number]) {
+  function fileLabel(file: ChangedFile) {
     const size = file.binary
       ? 'binary'
       : `+${fmt(file.added)} −${fmt(file.deleted)}`
@@ -481,14 +484,12 @@ test.describe('main.ts', () => {
     })
   })
 
-  type HealthCheck = NonNullable<Report['health']>[number]
-
   /**
    * Read the configured predicates from either supported logical operator.
    * @param check - Health check attached to this row.
    * @returns Predicates in display order.
    */
-  function criteria(check: HealthCheck) {
+  function criteria(check: Check) {
     return 'all' in check.conditions
       ? check.conditions.all
       : check.conditions.any
@@ -500,7 +501,7 @@ test.describe('main.ts', () => {
    * @param check - Diagnostic backing that row.
    * @returns Completion of any required action assertion.
    */
-  async function verifyRecommendation(row: Locator, check: HealthCheck) {
+  async function verifyRecommendation(row: Locator, check: Check) {
     if (check.status === 'review')
       await expect(row.locator('.check-body p')).toHaveText(check.action)
   }
@@ -872,7 +873,7 @@ test.describe('main.ts', () => {
    * @param p - One inventory record.
    * @returns Expected values in one row.
    */
-  function packageRow(p: NonNullable<Report['sbom']>['packages'][number]) {
+  function packageRow(p: SbomPackage) {
     return [
       p.name,
       p.ecosystem,

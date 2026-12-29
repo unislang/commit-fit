@@ -2,8 +2,9 @@
 import type {
   Commit,
   Evidence,
-  Experiment,
   Reporting,
+  TaskResult,
+  QualityMeasurements,
 } from '@commit-fit/domain'
 import type { replayOutcomes } from './replay-outcomes.js'
 
@@ -45,7 +46,7 @@ type Family = keyof typeof guidance
 type Confidence = 'Measured' | 'Review signal'
 type TrialResult = {
   pr: string
-  task: Experiment['results'][number]
+  task: TaskResult
   outcomes: ReturnType<typeof replayOutcomes>
 }
 
@@ -165,11 +166,7 @@ function transition(name: string, values: Counts) {
  * @param ids - Matching revision IDs.
  * @returns Test integrity observations.
  */
-function testChecks(
-  m: NonNullable<Evidence['measurements']>,
-  prefix: string,
-  ids: string[],
-) {
+function testChecks(m: QualityMeasurements, prefix: string, ids: string[]) {
   const { coverage, mutationScore, assertions } = m
   if (!coverage || coverage.after <= coverage.before) return []
   const lead = `${prefix}${transition('coverage %', coverage)} · `
@@ -217,7 +214,7 @@ const counters = [
  * @returns Counter changes meriting investigation.
  */
 function structureChecks(
-  m: NonNullable<Evidence['measurements']>,
+  m: QualityMeasurements,
   prefix: string,
   ids: string[],
 ) {

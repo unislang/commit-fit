@@ -5,13 +5,13 @@ import * as ast from '@babel/types'
 import {
   isScriptSyntax,
   type AnalysisSettings,
-  type Commit,
   type LanguageRule,
   type ScriptSyntax,
   type SourcePair,
+  type ChangedFile,
+  type Finding,
 } from '@commit-fit/domain'
 
-type File = Commit['files'][number]
 type Evidence = { call?: number; html?: number; skip?: number }
 export type Candidates = Map<string, Evidence>
 export type ReadSources = (paths: string[]) => Map<string, SourcePair>
@@ -85,7 +85,7 @@ function callEvidence(
  * @returns Confirmed observations or undefined when parsing is unavailable.
  * @throws For unexpected parser errors.
  */
-function executable(source: string, syntax: ScriptSyntax, file: File) {
+function executable(source: string, syntax: ScriptSyntax, file: ChangedFile) {
   try {
     const tree = parse(source, {
       sourceType: 'unambiguous',
@@ -139,7 +139,7 @@ function dialectOf(path: string, languages: LanguageRule[], matches: Matcher) {
  * @throws If an unexpected parser error occurs.
  */
 function verify(
-  file: File,
+  file: ChangedFile,
   candidate: Evidence,
   syntax: ScriptSyntax | undefined,
   source: string | undefined,
@@ -166,7 +166,7 @@ function findingsFor(
   result: ReturnType<typeof verify>,
 ) {
   const { evidence, verified } = result
-  const results: Commit['findings'] = []
+  const results: Finding[] = []
   /**
    * Preserve the matched location and the method used to verify it.
    * @param rule - Human-readable review rule.
@@ -231,13 +231,13 @@ function findingsFor(
  * @throws For an invalid batch size or unexpected source or parser failures.
  */
 export function patchSignals(
-  files: File[],
+  files: ChangedFile[],
   candidates: Candidates,
   policy: AnalysisSettings,
   matches: Matcher,
   load?: ReadSources,
 ) {
-  const results: Commit['findings'] = []
+  const results: Finding[] = []
   const { batchFiles, languages } = policy.complexity
   const selected = files.flatMap((file) => {
     const candidate = candidates.get(file.path)

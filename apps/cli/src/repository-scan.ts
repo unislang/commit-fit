@@ -1,6 +1,6 @@
 /** @file Coordinate analysis, enrichment, publication and exit policy for one repository. */
 
-import { checkSchema } from '@commit-fit/domain'
+import { checkSchema, type Reuse } from '@commit-fit/domain'
 import { fingerprint } from './fingerprint.js'
 import type { HistoryStore } from './health-snapshot.js'
 import { attachHealth, type ScanInputs } from './repository-health.js'
@@ -86,7 +86,7 @@ function progress(completed: number, total: number, commit: string) {
  * Summarize cached work independently of the number of commits visited.
  * @param reuse - Optional cache counters from this scan.
  */
-function reportReuse(reuse: Report['reuse']) {
+function reportReuse(reuse: Reuse | undefined) {
   if (!reuse) return
   logger.log(
     LogLevel.Info,
