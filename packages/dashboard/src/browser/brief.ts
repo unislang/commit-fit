@@ -7,12 +7,18 @@ import { compact } from './hotspots.js'
 import { pages, paginate } from './pagination.js'
 import { el as add } from './element.js'
 import { showCoupling } from './diagram.js'
-import type { Report, Commit, Panel, View } from '@commit-fit/domain'
+import type {
+  Report,
+  Commit,
+  Panel,
+  View,
+  TaskResult,
+} from '@commit-fit/domain'
 import { roleClient } from './role-client.js'
 import {
   type FileScope,
   type RoleResult as Results,
-  type Comparison,
+  type ExperimentRun,
   labels,
   views,
   type Entry,
@@ -31,7 +37,7 @@ type Select = (entry: Entry) => void
  * @param card - Destination panel.
  * @param run - Selected replay result.
  */
-function experiment(card: HTMLElement, run: Comparison['experiments'][number]) {
+function experiment(card: HTMLElement, run: ExperimentRun) {
   const { task, provider, generated, baselineHash, candidateHash } = run
   add(
     card,
@@ -68,10 +74,7 @@ function experiment(card: HTMLElement, run: Comparison['experiments'][number]) {
  * @param card - Destination experiment panel.
  * @param task - Linked task with trial records.
  */
-function trialCounts(
-  card: HTMLElement,
-  task: Comparison['experiments'][number]['task'],
-) {
+function trialCounts(card: HTMLElement, task: TaskResult) {
   for (const variant of ['baseline', 'candidate']) {
     const trials = task.trials.filter((t) => t.variant === variant)
     const passed = n(trials.filter((t) => t.acceptance).length)

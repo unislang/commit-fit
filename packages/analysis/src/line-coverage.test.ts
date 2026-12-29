@@ -38,7 +38,7 @@ describe('line-coverage.ts', () => {
   describe('lineEvidence', () => {
     it('should limit status to the four public coverage values and keep JSON compatible', () => {
       expectTypeOf(lineEvidence).returns.toEqualTypeOf<LineEvidence>()
-      expectTypeOf<string>().not.toExtend<LineEvidence['status']>()
+      expectTypeOf<string>().not.toExtend<CoverageStatus>()
       expect(CoverageStatus).toEqual({
         Unknown: 'unknown',
         Zero: 'zero',

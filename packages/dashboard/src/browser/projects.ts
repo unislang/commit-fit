@@ -71,7 +71,7 @@ function cards(
  */
 function projectCard(
   grid: HTMLElement,
-  p: Project[][number],
+  p: Project,
   count: number,
   select: Select,
 ) {

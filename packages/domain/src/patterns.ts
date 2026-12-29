@@ -1,5 +1,6 @@
 /** @file Register each structural code pattern under its persisted identifier, in traversal order. */
 
+import { z } from 'zod'
 import type { Pattern, PatternText } from './pattern-schema.js'
 import { longMethod } from './patterns/long-method.js'
 import { longParameterList } from './patterns/long-parameter-list.js'
@@ -24,7 +25,8 @@ export const patternIds = [
   'Switch Statements',
   'Conditional cascade',
 ] as const
-export type PatternId = (typeof patternIds)[number]
+export const patternIdSchema = z.enum(patternIds)
+export type PatternId = z.infer<typeof patternIdSchema>
 
 const definitions = {
   'Long Parameter List': longParameterList,

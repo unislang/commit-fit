@@ -1,10 +1,9 @@
 /** @file Present a single historical observation with a local comparison scale and an explicit review action. */
 
 import { findPattern, type Commit } from '@commit-fit/domain'
-import type { reviewHistory, ReviewItem } from '@commit-fit/reporting'
+import type { Reduction, ReviewItem } from '@commit-fit/reporting'
 import { el } from './element.js'
 
-export type Reduction = ReturnType<typeof reviewHistory>['improved'][number]
 type Evidence = ReviewItem | Reduction
 type Comparison = {
   label: string

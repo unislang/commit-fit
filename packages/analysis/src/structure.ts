@@ -56,7 +56,7 @@ type Compiled<Id extends string> = {
   required: readonly SyntaxRole[]
 }
 type Anchor<Id extends string> = Compiled<Id> & { name: string; line: number }
-type Measurement<Id extends string> = Anchor<Id> & {
+export type Measurement<Id extends string> = Anchor<Id> & {
   value: number
   missing?: Set<string>
 }

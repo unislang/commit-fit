@@ -2,8 +2,8 @@
 /** @file Test revision-level review decisions, chart semantics and keyboard-friendly links. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
-import type { ReviewItem } from '@commit-fit/reporting'
-import { reviewEvidence, type Reduction } from './review-evidence.js'
+import type { ReviewItem, Reduction } from '@commit-fit/reporting'
+import { reviewEvidence } from './review-evidence.js'
 
 describe('review-evidence.ts', () => {
   const reduction: Reduction = {

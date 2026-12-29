@@ -5,12 +5,14 @@ import {
   priorities,
   reviewHistory,
   type ReviewItem,
+  type Reduction,
+  type Priority,
 } from '@commit-fit/reporting'
 import { el } from './element.js'
-import { reviewEvidence, type Reduction } from './review-evidence.js'
+import { reviewEvidence } from './review-evidence.js'
 
 type Entry = ReviewItem | Reduction
-type Tone = ReviewItem['priority'] | 'Above' | 'Below'
+type Tone = Priority | 'Above' | 'Below'
 type Group = {
   name: string
   tone: Tone

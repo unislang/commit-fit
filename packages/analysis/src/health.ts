@@ -5,6 +5,7 @@ import {
   defaults,
   observationSchema,
   type Check,
+  type HealthObservations,
   type HealthSettings,
   type ObservationResult,
   type Report,
@@ -163,7 +164,7 @@ export async function evaluateHealth(
   for (const rule of policy.rules) {
     const terms =
       'all' in rule.conditions ? rule.conditions.all : rule.conditions.any
-    const observations: Check['observations'] = {}
+    const observations: HealthObservations = {}
     let missing = false
     for (const term of terms) {
       const provider = registry.get(term.fact)

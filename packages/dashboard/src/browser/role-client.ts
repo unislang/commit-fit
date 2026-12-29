@@ -6,7 +6,7 @@ import {
   type RoleResult,
 } from '@commit-fit/reporting'
 import { packed } from '../history.js'
-import type { RoleMessage } from './role-worker.js'
+import type { PackedCommit, RoleMessage } from './role-worker.js'
 declare const __ROLE_WORKER__: string
 export type RolePort = Pick<Worker, 'terminate' | 'onmessage' | 'onerror'> & {
   postMessage: (message: RoleMessage) => void
@@ -37,7 +37,7 @@ export function openWorker(): RolePort | null {
  */
 function* batches(commits: Commit[]): Generator<RoleMessage> {
   const limit = 1000
-  let rows: Extract<RoleMessage, { kind: 'append' }>['rows'] = []
+  let rows: PackedCommit[] = []
   let paths = 0
   for (const revision of commits) {
     const { files, id } = revision

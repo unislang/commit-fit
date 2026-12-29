@@ -65,7 +65,7 @@ function operation(node: ast.Node): [keyof Evidence, number] | undefined {
  * @returns Matched operation and the line containing its identifier, if recognized.
  */
 function callEvidence(
-  callee: ast.CallExpression['callee'] | ast.OptionalCallExpression['callee'],
+  callee: ast.Expression | ast.Super | ast.V8IntrinsicIdentifier,
 ): [keyof Evidence, number] | undefined {
   const member =
     ast.isMemberExpression(callee) || ast.isOptionalMemberExpression(callee)

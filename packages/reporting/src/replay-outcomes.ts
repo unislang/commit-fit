@@ -5,7 +5,7 @@ import {
   type TaskResult,
   type TrialRecord,
 } from '@commit-fit/domain'
-import { assess, type Metric } from './outcome-metrics.js'
+import { assess, type Metric, type Outcome } from './outcome-metrics.js'
 
 /**
  * Summarize all attempts of one variant, including failed attempts in resource totals.
@@ -110,7 +110,7 @@ export function replayOutcomes(task: TaskResult, minimum: number) {
   const reportedOnly =
     task.oracle === 'docker' &&
     task.trials.some((t) => t.acceptance === 1 && t.passed === undefined)
-  const rows: ReturnType<typeof assess>[] = []
+  const rows: Outcome[] = []
   for (const key of [
     'pass',
     'tokens',
@@ -173,3 +173,5 @@ export function replayOutcomes(task: TaskResult, minimum: number) {
     discrepancies,
   }
 }
+/** Paired cost and acceptance assessment of one replay task. */
+export type ReplayOutcomes = ReturnType<typeof replayOutcomes>

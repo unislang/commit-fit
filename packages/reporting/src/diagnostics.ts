@@ -1,4 +1,5 @@
 /** @file Turn measured changes into review questions with explicit evidence and verification criteria. */
+import type { Outcome } from './outcome-metrics.js'
 import type {
   Commit,
   Evidence,
@@ -343,7 +344,7 @@ function corrections(run: TrialResult, minimum: number) {
  * @param guard - Whether acceptance dropped.
  * @returns The resources moving in opposing directions, or null.
  */
-function costShift(rows: TrialResult['outcomes']['rows'], guard: boolean) {
+function costShift(rows: Outcome[], guard: boolean) {
   const costs = rows.filter((r) => r.unit !== '%' && !r.paired)
   const improved = costs.filter(
     (r) => r.status === 'Above norm' || r.status === 'Trade-off',

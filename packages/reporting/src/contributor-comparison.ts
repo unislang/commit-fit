@@ -13,7 +13,7 @@ import {
 } from './contributor-evidence.js'
 
 type Count = { hits: number; eligible: number }
-type Example = {
+export type Example = {
   id: string
   date: string
   match: boolean

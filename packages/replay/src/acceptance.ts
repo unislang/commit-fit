@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { replayPathSchema, type Files, type Task } from './manifest.js'
+import { replayPathSchema, type Files, type TaskCheck } from './manifest.js'
 
 // The model cannot choose a command, change the check definition or access the host.
 /**
@@ -15,7 +15,7 @@ import { replayPathSchema, type Files, type Task } from './manifest.js'
  * @returns True for a successful check and false for a test failure.
  * @throws For invalid paths, filesystem failures or an unavailable or timed-out container.
  */
-export function acceptance(files: Files, check: NonNullable<Task['check']>) {
+export function acceptance(files: Files, check: TaskCheck) {
   const dir = mkdtempSync(join(tmpdir(), 'commit-fit-trial-'))
   const name = 'commit-fit-' + randomUUID()
   try {

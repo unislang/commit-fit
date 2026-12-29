@@ -1,5 +1,5 @@
 /** @file Bind overview charts, their table counterparts and contributor drill-down to a selection. */
-import { selectionSummary } from '@commit-fit/reporting'
+import { selectionSummary, type GroupCounts } from '@commit-fit/reporting'
 import { drawMetrics } from './metrics.js'
 import { colors } from '../palette.js'
 import { contributionPanel } from '../contribution-panel.js'
@@ -262,7 +262,7 @@ function distribution(
 function monthly(
   timeline: Charts.ECharts,
   table: Table,
-  months: Summary['months'],
+  months: ReadonlyMap<string, GroupCounts>,
 ) {
   const ordered = [...months.entries()].sort(([a], [b]) => a.localeCompare(b))
   paginate(

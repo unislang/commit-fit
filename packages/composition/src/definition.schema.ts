@@ -13,15 +13,14 @@ const call = z.strictObject({
   as: id.optional(),
   bind: z.record(id, reference).optional(),
 })
-export const definitionsSchema = z
-  .array(
-    z.strictObject({
-      id,
-      kind: z.enum(['paragraph', 'page', 'story']),
-      sequence: z.array(z.union([id, call])).min(1),
-      returns: z.array(id).min(1).optional(),
-    }),
-  )
-  .min(1)
+const definitionKind = z.enum(['paragraph', 'page', 'story'])
+export type DefinitionKind = z.infer<typeof definitionKind>
+const definition = z.strictObject({
+  id,
+  kind: definitionKind,
+  sequence: z.array(z.union([id, call])).min(1),
+  returns: z.array(id).min(1).optional(),
+})
+export const definitionsSchema = z.array(definition).min(1)
 
-export type Definition = z.infer<typeof definitionsSchema>[number]
+export type Definition = z.infer<typeof definition>

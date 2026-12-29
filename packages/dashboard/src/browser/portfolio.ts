@@ -1,7 +1,7 @@
 /** @file Render a sortable multi-repository overview with links to individual dashboards. */
 
 import { portfolioCoverage } from './portfolio-coverage.js'
-import type { Portfolio } from '@commit-fit/domain'
+import type { Portfolio, PortfolioRepository } from '@commit-fit/domain'
 import { paginate } from './pagination.js'
 import { el } from './element.js'
 import { rolePicker } from './personas.js'
@@ -62,7 +62,7 @@ export function showPortfolio(
    * @param row - Repository summary.
    * @returns Fraction of scanned commits carrying findings.
    */
-  const shareOf = (row: (typeof rows)[number]) =>
+  const shareOf = (row: PortfolioRepository) =>
     row.flagged / Math.max(1, row.commits)
   /**
    * Refresh aggregate totals, coverage and visible repository cards.
@@ -111,7 +111,7 @@ export function showPortfolio(
    * Populate one card from the active page.
    * @param row - Repository summary.
    */
-  function repositoryCard(row: Portfolio['repositories'][number]) {
+  function repositoryCard(row: PortfolioRepository) {
     const card = el(grid, 'article')
     const title = el(card, 'h2')
     el(title, 'a', row.owner + '/' + row.name).href =
@@ -158,7 +158,7 @@ export function showPortfolio(
  * @param index - Selected focus option.
  * @returns Whether the repository belongs to this view.
  */
-function focusMatches(row: Portfolio['repositories'][number], index: number) {
+function focusMatches(row: PortfolioRepository, index: number) {
   const checks = row.checks ?? []
   switch (index) {
     case 1:
@@ -182,10 +182,7 @@ function focusMatches(row: Portfolio['repositories'][number], index: number) {
  * @param card - Repository container.
  * @param row - Repository metrics and optional prior comparison.
  */
-function healthSummary(
-  card: HTMLElement,
-  row: Portfolio['repositories'][number],
-) {
+function healthSummary(card: HTMLElement, row: PortfolioRepository) {
   if (row.grade) {
     const { letter, confidence, windowDays } = row.grade
     const grade = el(
