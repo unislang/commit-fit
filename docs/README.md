@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Choose the guide that answers the current question.
+Hold the user and engineering guides: one authoritative page per feature, command or process. READMEs beside the code explain how a folder is built; these guides explain what a feature does and how to use it. Choose the guide that answers the current question.
 
 ## Structure
 
