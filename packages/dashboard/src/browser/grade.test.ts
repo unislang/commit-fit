@@ -68,6 +68,21 @@ describe('grade.ts', () => {
       )
       expect(root.textContent).toContain('Declined from B')
       expect(root.textContent).toContain('1 / 2 defect signals')
+      const chips = [...root.querySelectorAll('summary .grade-areas > span')]
+      expect(chips.map((chip) => chip.getAttribute('data-grade'))).toEqual([
+        'D',
+        'Unrated',
+        'Unrated',
+        'Unrated',
+        'Unrated',
+      ])
+      expect(chips.map((chip) => chip.textContent)).toEqual([
+        'DChange safety',
+        '—Verification',
+        '—Maintainability',
+        '—Security controls',
+        '—Documentation',
+      ])
       root.querySelector('button')?.click()
       expect(open).toHaveBeenCalledExactlyOnceWith('Change safety concerns', [
         'y',

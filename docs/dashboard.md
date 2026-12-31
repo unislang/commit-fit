@@ -1,6 +1,6 @@
 # Explore a report
 
-[All guides](README.md) · [Overview](#follow-a-count) · [Activity map](#read-the-activity-map) · [Prioritize review work](#prioritize-review-work) · [Walk through time](#walk-through-time) · [Repository health](#repository-health) · [Read the commit size charts](#read-the-commit-size-charts)
+[All guides](README.md) · [Overview story](#read-the-overview-story) · [Counts](#follow-a-count) · [Activity map](#read-the-activity-map) · [Prioritize review work](#prioritize-review-work) · [Walk through time](#walk-through-time) · [Repository health](#repository-health) · [Read the commit size charts](#read-the-commit-size-charts)
 
 ### Language
 
@@ -13,6 +13,37 @@ On phones, open **More filters** to choose an author, period or Git tag. Active 
 Change maps fit the panel width by default. Select **Enlarge** to inspect labels, then swipe inside the map or focus it and press the arrow keys. Select **Fit width** to see the connections together.
 
 [Dashboard audit](dashboard-audit.md) covers layout decisions and test cases.
+
+## Read the overview story
+
+The overview reads top to bottom, and one chosen concern runs through its chart and map. Every panel follows the history filters and opens the commits behind its numbers.
+
+1. **Is the work getting riskier?** _Vital signs_ compares the latest window with the equal window before it, ending on the newest commit day. A window is half the selected history, up to 30 days. Each of the five tiles states the value, the difference in words with an arrow, a trend line and a link to the matching commits.
+2. **Follow one concern.** The buttons under the vital signs choose what the trend chart and the codebase map show. The chart draws the running amount above what each period added. The time scale adapts to the history: days up to about three months, months up to about ten years, then years.
+3. **Where does it concentrate, and how did it get there?** The _Codebase map_ sizes each folder or file by lines and colors it by the followed concern, either through the selected period or inside it. Press **Play**, drag the slider or use the arrow buttons to move through time. Select a folder to open it and use the folder trail to go back up. Choose **Ranked files · bottom up** to start from the most affected files under the open folder, then **Show its folder on the map**. The panel beside the map gives the numbers for the selection and opens its commits. **Browse this folder as a list** offers every tile as a button.
+4. **What changed, and who changed it?** The activity map, timeline, size charts, hotspots and contributor history follow.
+
+Select a point on the trend chart to move the map to that period, or use **Show that period on the codebase map** to jump to the heaviest period. Changing the concern keeps the period, folder and selection.
+
+| Concern          | Trend chart counts                                             | Codebase map counts                         |
+| ---------------- | -------------------------------------------------------------- | ------------------------------------------- |
+| Complexity       | Measured complexity added and removed                          | Each file's latest measured complexity      |
+| Review findings  | Findings raised on commits                                     | Findings tied to a file                     |
+| Corrective work  | Commits typed as a fix, revert, regression or defect           | How often such a commit changed each file   |
+| Untested changes | Commits that changed source files without changing a test file | The source files those commits changed      |
+| Change volume    | Lines added plus lines deleted                                 | Lines added plus lines deleted in each file |
+
+**How to read the numbers**
+
+- Every concern replays the commits in the current selection, excluding merges and commits without a diff. Inventory baselines describe existing content, so they count toward no concern.
+- A file's lines are its additions minus deletions in the scan, so a limited or shallow scan undercounts files that existed earlier. Files the scan never saw change are absent.
+- A file's complexity is the latest measured total of its functions. The measured level adds those totals. Baselines and files first seen with existing complexity raise the level without counting as change, so the level can differ from the net change.
+- Map totals for a folder add its files. A corrective or untested commit that touches three files counts three times there and once on the trend chart. Findings without a file appear on the chart only.
+- Untested changes show whether tests moved with the code. They need file roles and cannot show whether the code is covered.
+- Change volume is neutral. Read it beside another concern to see where heavy change meets findings or fixes.
+- These are descriptive measurements of changes. Open the commits before drawing conclusions.
+
+The repository grade above the story shows a letter for each graded dimension, so the weakest one is visible before you open **Grade details**.
 
 ## Follow a count
 

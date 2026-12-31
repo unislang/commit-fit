@@ -210,7 +210,7 @@ describe('main.ts', () => {
       )
       HTMLElement.prototype.scrollIntoView = vi.fn()
       await import('./main.js')
-      expect(chart.resize).toHaveBeenCalledTimes(5)
+      expect(chart.resize).toHaveBeenCalledTimes(8)
       expect(chart.resize).toHaveBeenCalledWith()
       chart.clicks.get('diff-zoom')?.({ componentType: 'datazoom', name: '' })
       expect(node('#diff-summary dd').textContent).toBe('2')

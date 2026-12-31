@@ -106,6 +106,54 @@
           role="group"
           aria-label="Jump to insight"
         ></div>
+        <section id="story" aria-label="Repository story">
+          <p class="chapter"><b>1</b>Is the work getting riskier?</p>
+          <article id="vitalsCard">
+            <div class="row">
+              <h2>Vital signs</h2>
+              <small>Compared with the equal window before</small>
+            </div>
+            <div id="vitals"></div>
+          </article>
+          <div id="lens" role="group" aria-label="Concern to follow"></div>
+          <article id="growth">
+            <div class="row">
+              <h2 id="growth-title">Complexity over time</h2>
+              <button
+                class="link"
+                id="growth-toggle"
+                aria-label="View data for Complexity over time"
+                aria-controls="growth-data"
+                aria-expanded="false"
+              >
+                View data
+              </button>
+            </div>
+            <p class="lede" id="growth-headline"></p>
+            <div class="row growth-note">
+              <small id="growth-detail"></small>
+              <button class="link" id="growth-peak" hidden>
+                Show that period on the codebase map ↓
+              </button>
+            </div>
+            <div class="plot" id="growth-plot"></div>
+            <div class="table" id="growth-data" hidden></div>
+            <small class="method" id="growth-method"></small>
+          </article>
+          <p class="chapter">
+            <b>2</b>Where does it concentrate, and how did it get there?
+          </p>
+          <article id="codebase">
+            <h2>Codebase map</h2>
+            <small
+              >Step through time to watch the codebase change. Open a folder to
+              go deeper, or rank files to start from the most affected and work
+              back up.</small
+            >
+            <div id="codebase-map"></div>
+          </article>
+          <p class="chapter"><b>3</b>What changed, and who changed it?</p>
+        </section>
         <div id="exploreHome"></div>
         <article id="historyCard">
           <div class="row">

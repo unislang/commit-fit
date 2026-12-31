@@ -18,6 +18,7 @@ import { el, requiredElement, button } from './element.js'
 import { overview, signed } from './visualization/overview.js'
 import { selection } from './application/selection.js'
 import { routing } from './application/routing.js'
+import { story } from './story.js'
 /**
  * Parse the embedded snapshot in a short-lived scope so its source and unvalidated
  * object graph can be collected before initializing charts.
@@ -74,6 +75,7 @@ type Views = {
   actions: Actions
   map: ReturnType<typeof explorer>
   drawOverview: ReturnType<typeof overview>
+  drawStory: ReturnType<typeof story>
   drawReport: ReturnType<typeof brief>
   drawLog?: ReturnType<typeof changeLog> | undefined
   trends?: ReturnType<typeof timeExplorer>
@@ -209,7 +211,7 @@ function presentTrends(views: Views, rows: Commit[]) {
  * @param rows - Selected revisions.
  */
 function present(views: Views, routes: Routes, rows: Commit[]) {
-  const { data, map, drawOverview, actions } = views
+  const { data, map, drawOverview, drawStory, actions } = views
   const empty = requiredElement('#selection-empty')
   empty.hidden =
     rows.length > 0 ||
@@ -220,6 +222,7 @@ function present(views: Views, routes: Routes, rows: Commit[]) {
   if (!requiredElement('#overview').hidden) {
     map(requiredElement('#exploreHome'), rows)
     drawOverview(rows)
+    drawStory(rows)
   }
 
   presentTrends(views, rows)
@@ -286,6 +289,7 @@ function render(data: Report) {
     data,
     actions,
     drawOverview,
+    drawStory: story(actions.drill),
     map: explorer(data, actions.drill),
     drawReport: brief(requiredElement('#reports'), data, (entry) => {
       actions.drill(entry.label, entry.ids)

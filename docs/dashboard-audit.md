@@ -34,3 +34,24 @@ Run `pnpm exec playwright test density navigation drilldowns` against the genera
 ## Repository grade follow-up
 
 [Grade details](repository-grade.md) now precede the overview counts and health priorities. The earlier measurements above describe the layout before this addition. With grading enabled in the same phone fixture, the first card starts at 468 px, all four counts still fit, and the time frame begins at 650 px. Run `pnpm exec playwright test grade density` to check the drill-down and first screen.
+
+## Overview story
+
+The overview previously led with counts and eleven equally weighted panels. It showed complexity only as per-commit bars, so growth had to be inferred, and a short history collapsed into a single monthly bar. The page now opens with a reading order. See [Read the overview story](dashboard.md#read-the-overview-story).
+
+| Guidance                                                                           | Source                                                                                                                            | Applied as                                                                                                         |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| A number needs another number to be interpreted                                    | [NN/g · Choosing chart types](https://www.nngroup.com/articles/choosing-chart-types/)                                             | Each vital sign states the prior window and the difference in words                                                |
+| Pair a value with a delta and a small trend. Never signal status by color alone    | [Smashing · UX strategies for real-time dashboards](https://www.smashingmagazine.com/2025/09/ux-strategies-real-time-dashboards/) | Arrow, wording and tone together. Trend lines mark the latest point and carry no axes                              |
+| Prefer lines for trends and bars for comparisons. Avoid dual axes                  | [NN/g · Choosing chart types](https://www.nngroup.com/articles/choosing-chart-types/)                                             | Net complexity change as a line above separate added and removed bars on a shared period axis                      |
+| Length and position read more precisely than area                                  | [NN/g · Dashboards and preattentive attributes](https://www.nngroup.com/articles/dashboards-preattentive/)                        | The map is for exploration. Ranked bars and the detail panel carry the exact values                                |
+| Show the essentials first and make the next level obvious. Keep disclosure shallow | [NN/g · Progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/)                                         | One map changes folder in place with a visible trail, instead of nested pages                                      |
+| Keep controls beside what they act on                                              | [NN/g · Closeness of actions and objects](https://www.nngroup.com/articles/closeness-of-actions-and-objects-gui/)                 | Time, color and view controls sit on the map. Commit links sit in the panel that names the selection               |
+| Decide the hierarchy first. Group with space, use containers sparingly             | [NN/g · Visual hierarchy](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/)                                       | Three numbered chapters. One gutter, card inset and gap shared by every overview block                             |
+| Motion should clarify. Update values in 200 to 400 ms and respect reduced motion   | [Smashing · UX strategies for real-time dashboards](https://www.smashingmagazine.com/2025/09/ux-strategies-real-time-dashboards/) | Numbers count to their new value in 350 ms and tiles enter once. Both are skipped when reduced motion is requested |
+
+Complexity is one concern among several, so the chart and the map follow whichever concern the reader chooses: complexity, review findings, corrective work, untested changes or change volume. One control changes both views. This keeps a single chart and a single map on screen instead of five of each.
+
+The two sources disagree on stacked bars. The added and removed bars share one axis because they are two signed parts of a single movement. These are design decisions checked against layout and behavior. They cannot establish that people read the page faster, so test the three chapter questions with reviewers.
+
+Run `pnpm exec playwright test story` to check the story's drill-down, keyboard path and narrow layout.
