@@ -17,7 +17,6 @@ describe('generate-demo.ts', () => {
 
   beforeEach(() => {
     vi.resetModules()
-    vi.clearAllMocks()
   })
 
   describe('normalizeLineEndings', () => {

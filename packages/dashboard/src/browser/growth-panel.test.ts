@@ -82,7 +82,6 @@ describe('growth-panel.ts', async () => {
   }
 
   beforeEach(() => {
-    vi.clearAllMocks()
     document.body.innerHTML =
       '<h2 id="growth-title"></h2><small id="growth-method"></small>' +
       '<button id="growth-toggle"></button><p id="growth-headline"></p>' +

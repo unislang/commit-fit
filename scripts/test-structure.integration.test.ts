@@ -240,18 +240,54 @@ describe('test-structure.ts', () => {
     return issues
   }
 
-  const redundant = new Set([
-    'beforeEach(vi.clearAllMocks)',
-    'afterEach(vi.restoreAllMocks)',
-  ])
+  const restoreOnly =
+    /^(?:before|after)(?:Each|All)\((?:vi\.restoreAllMocks|\(\)=>\{?vi\.restoreAllMocks\(\)\}?)\)$/
 
   /**
-   * Look for hooks that only repeat the configured mock clearing and restoring.
+   * Recognize any use of mock clearing, which the configuration runs before every test.
+   * @param node - Syntax node inside a suite.
+   * @returns Whether the node names `vi.clearAllMocks`.
+   */
+  function clears(node: ts.Node) {
+    return (
+      ts.isPropertyAccessExpression(node) &&
+      node.getText() === 'vi.clearAllMocks'
+    )
+  }
+
+  /**
+   * Recognize a hook that does nothing but restore mocks. A restore inside a
+   * longer hook stays allowed, because later teardown may need real behaviour.
+   * @param node - Syntax node inside a suite.
+   * @returns Whether the node is such a hook, however it is spelled.
+   */
+  function restoresOnly(node: ts.Node) {
+    return (
+      ts.isCallExpression(node) &&
+      restoreOnly.test(node.getText().replace(/[\s;]/g, ''))
+    )
+  }
+
+  /**
+   * Search a node and everything nested in it.
+   * @param node - Syntax node to start from.
+   * @param matches - Predicate applied to each node.
+   * @returns Whether any node satisfies the predicate.
+   */
+  function anyNode(
+    node: ts.Node,
+    matches: (node: ts.Node) => boolean,
+  ): boolean {
+    return matches(node) || node.getChildren().some((n) => anyNode(n, matches))
+  }
+
+  /**
+   * Look for mock handling that only repeats the configuration, at any depth.
    * @param suite - Root callback body.
-   * @returns Whether the suite registers a hook the configuration already provides.
+   * @returns Whether the suite clears mocks or registers a restore-only hook.
    */
   function repeatsConfig(suite: ts.Block) {
-    return suite.statements.some((s) => redundant.has(s.getText()))
+    return anyNode(suite, (node) => clears(node) || restoresOnly(node))
   }
 
   /**
@@ -391,6 +427,16 @@ describe('test-structure.ts', () => {
       },
     )
   })
+  describe('repeatsConfig', () => {
+    it('should allow a restore that precedes other teardown', () => {
+      expect(
+        problems(
+          'a.test.ts',
+          "describe('a.ts',()=>{afterEach(()=>{vi.restoreAllMocks();db.close()});describe('run',()=>{it('should pass',()=>{expect(1).toBe(1)})})})",
+        ),
+      ).toEqual([])
+    })
+  })
   describe('problems', () => {
     it('should keep workspace tests in one suite with unconditional grouped cases', () => {
       expect(paths.length).toBeGreaterThan(0)
@@ -410,6 +456,18 @@ describe('test-structure.ts', () => {
       ],
       [
         "describe('a.ts',()=>{afterEach(vi.restoreAllMocks)})",
+        'redundant mock hook',
+      ],
+      [
+        "describe('a.ts',()=>{describe('run',()=>{beforeEach(()=>{vi.clearAllMocks();reset()})})})",
+        'redundant mock hook',
+      ],
+      [
+        "describe('a.ts',()=>{describe('run',()=>{afterEach(() => { vi.restoreAllMocks(); })})})",
+        'redundant mock hook',
+      ],
+      [
+        "describe('a.ts',()=>{afterAll(() => vi.restoreAllMocks())})",
         'redundant mock hook',
       ],
       ["describe('a.ts',()=>{it('should pass',()=>{})})", 'function group'],

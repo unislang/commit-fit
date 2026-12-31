@@ -6,7 +6,6 @@ describe('time-view.ts', () => {
   const open = vi.fn(),
     pause = vi.fn()
   beforeEach(() => {
-    vi.clearAllMocks()
     vi.stubGlobal(
       'ResizeObserver',
       class {

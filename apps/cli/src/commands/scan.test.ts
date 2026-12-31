@@ -80,7 +80,6 @@ describe('scan.ts', async () => {
   }
 
   beforeEach(() => {
-    vi.clearAllMocks()
     vol.fromJSON({
       'settings.json': '{}',
       'manifest.spdx.json': JSON.stringify({

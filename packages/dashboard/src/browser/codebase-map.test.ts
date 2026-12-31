@@ -119,7 +119,6 @@ describe('codebase-map.ts', async () => {
   afterAll(unmockCharts)
 
   beforeEach(() => {
-    vi.clearAllMocks()
     resizers.length = 0
     vi.stubGlobal(
       'ResizeObserver',

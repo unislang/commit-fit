@@ -12,7 +12,6 @@ describe('publication.fixtures.ts', () => {
 
   afterEach(() => {
     process.exitCode = original
-    vi.restoreAllMocks()
   })
 
   describe('silentStore', () => {

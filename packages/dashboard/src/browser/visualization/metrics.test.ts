@@ -8,7 +8,6 @@ describe('metrics.ts', () => {
   const browse = vi.fn()
   afterEach(() => {
     document.body.replaceChildren()
-    vi.restoreAllMocks()
   })
   describe('drawMetrics', () => {
     it('should route in Spanish without inspecting the label', () => {

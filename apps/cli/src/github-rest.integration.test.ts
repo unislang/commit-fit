@@ -14,7 +14,6 @@ describe('github-rest.ts', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
-    vi.restoreAllMocks()
   })
 
   describe('githubRest', () => {

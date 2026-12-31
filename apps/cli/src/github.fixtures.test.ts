@@ -12,7 +12,6 @@ import {
 describe('github.fixtures.ts', () => {
   afterEach(() => {
     restoreTransport()
-    vi.restoreAllMocks()
   })
 
   describe('enterprise', () => {

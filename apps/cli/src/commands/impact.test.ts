@@ -36,7 +36,6 @@ describe('impact.ts', async () => {
   const writer = { write: vi.fn(), json: vi.fn() }
 
   beforeEach(() => {
-    vi.clearAllMocks()
     cli = new Command()
     registerImpact(cli, diagnostics, writer)
   })

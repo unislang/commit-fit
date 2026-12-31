@@ -8,5 +8,11 @@ describe('vitest.mutation.config.ts', () => {
         'packages/domain/src/paired.test.ts',
       )
     })
+    it('should clear and restore mocks before every mutation test', () => {
+      expect(config.test).toMatchObject({
+        clearMocks: true,
+        restoreMocks: true,
+      })
+    })
   })
 })
