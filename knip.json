@@ -1,0 +1,37 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    ".": {
+      "project": ["scripts/**/*.ts", "*.ts"]
+    },
+    "apps/cli": {
+      "project": ["src/**/*.ts!", "scripts/**/*.ts"],
+      "ignoreDependencies": [
+        "@ai-sdk/openai-compatible",
+        "@mastra/core",
+        "ai",
+        "json-rules-engine"
+      ]
+    },
+    "packages/analysis": {
+      "project": ["src/**/*.ts!", "!src/babel-structure.ts!"],
+      "ignoreDependencies": [
+        "tree-sitter-go!",
+        "tree-sitter-python!",
+        "tree-sitter-typescript!"
+      ]
+    },
+    "packages/dashboard": {
+      "entry": ["src/browser/main.ts!", "src/browser/role-entry.ts!"],
+      "project": ["src/**/*.ts!", "scripts/**/*.ts"]
+    },
+    "packages/replay": {
+      "entry": ["src/mastra/workflows/pr-replay/steps/*/index.ts!"],
+      "project": ["src/**/*.ts!"]
+    },
+    "packages/*": {
+      "project": ["src/**/*.ts!"]
+    }
+  }
+}

@@ -1,7 +1,6 @@
 /** @file Rebuild paired statistics from whitelisted observations at evaluation and import time. */
 import type { TaskResult, TrialRecord } from './reporting.schema.js'
 import { matchedRounds } from './matched-rounds.js'
-export { matchedRounds } from './matched-rounds.js'
 type Reading = Omit<TrialRecord, 'acceptance'> & { acceptance: number }
 
 /**

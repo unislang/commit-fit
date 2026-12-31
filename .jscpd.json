@@ -1,0 +1,17 @@
+{
+  "mode": "strict",
+  "threshold": 1,
+  "minTokens": 50,
+  "minLines": 5,
+  "format": ["typescript", "javascript"],
+  "gitignore": true,
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/*.d.ts",
+    "examples/**",
+    "test-results/**",
+    "coverage/**"
+  ],
+  "reporters": ["console"]
+}

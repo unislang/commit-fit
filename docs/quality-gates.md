@@ -16,16 +16,18 @@ Use these checks to protect the integrity of comparisons, keep dependencies acyc
 
 ## Structure
 
-| Command                 | Contract                                                                                                                                                                                       | Local evidence                        |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `pnpm test:unit`        | Run isolated cases with an in-memory filesystem.                                                                                                                                               | Vitest unit project                   |
-| `pnpm test:integration` | Check real Git, installed binaries, templates and repository policy.                                                                                                                           | Vitest integration project            |
-| `pnpm check:staged`     | Format staged content, lint code and verify formatting.                                                                                                                                        | Git index                             |
-| `pnpm check`            | Build every package, format-check, type-check, lint without warnings, run Vitest and enforce 95% coverage on lines, statements, branches and functions independently in every production file. | `coverage/index.html`                 |
-| `pnpm test:performance` | Run the isolated large-history benchmark after building.                                                                                                                                       | `test-results/performance.json`       |
-| `pnpm test:mutation`    | Mutate paired savings, repository and replay outcomes, reference bands and diagnostics. Break below 85% overall across these five modules.                                                     | `test-results/mutations/report.json`  |
-| `pnpm test:playwright`  | Regenerate the demo, check accessible role views, keyboard controls, charts, data bindings, narrow screens and cancellation in a 10,003-commit offline report.                                 | `test-results/playwright/` on failure |
-| `pnpm test:replay`      | Exercise Git, the Mastra workflow, an in-process model fixture and isolated Docker acceptance. Reimport the resulting measurements, including the ordered write trace.                         | Vitest console output                 |
+| Command                 | Contract                                                                                                                                                                                                                            | Local evidence                        |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `pnpm test:unit`        | Run isolated cases with an in-memory filesystem.                                                                                                                                                                                    | Vitest unit project                   |
+| `pnpm test:integration` | Check real Git, installed binaries, templates and repository policy.                                                                                                                                                                | Vitest integration project            |
+| `pnpm check:staged`     | Format staged content, lint code and verify formatting.                                                                                                                                                                             | Git index                             |
+| `pnpm check`            | Build every package, format-check, type-check, lint without warnings, find dead code, measure duplication, run Vitest and enforce 95% coverage on lines, statements, branches and functions independently in every production file. | `coverage/index.html`                 |
+| `pnpm deadcode`         | Run Knip twice: once over everything, once with `--production` over shipped code only. Any unused file, dependency or export fails.                                                                                                 | Console output                        |
+| `pnpm duplication`      | Run jscpd in strict mode over source and tests. More than 1% duplicated lines fails.                                                                                                                                                | Console output                        |
+| `pnpm test:performance` | Run the isolated large-history benchmark after building.                                                                                                                                                                            | `test-results/performance.json`       |
+| `pnpm test:mutation`    | Mutate paired savings, repository and replay outcomes, reference bands and diagnostics. Break below 85% overall across these five modules.                                                                                          | `test-results/mutations/report.json`  |
+| `pnpm test:playwright`  | Regenerate the demo, check accessible role views, keyboard controls, charts, data bindings, narrow screens and cancellation in a 10,003-commit offline report.                                                                      | `test-results/playwright/` on failure |
+| `pnpm test:replay`      | Exercise Git, the Mastra workflow, an in-process model fixture and isolated Docker acceptance. Reimport the resulting measurements, including the ordered write trace.                                                              | Vitest console output                 |
 
 The standard CI matrix runs `pnpm check` on Windows and Linux. Ubuntu with Node 24 also runs the performance, mutation and browser checks. The replay integration suite requires a running Docker engine with the fixture image `node:24` available locally. It runs separately.
 
@@ -54,6 +56,17 @@ ESLint limits production files to 350 code lines and functions to 35. Blank line
 The [remaining oversized functions](../scripts/function-size-limits.json) have individual ceilings. Staged lint uses the largest outstanding ceiling for each affected file. The workspace check measures every function, including anonymous callbacks, and rejects new, larger, duplicate or obsolete exceptions. Remove a ceiling when its function reaches 35 lines. Run `pnpm exec vitest run scripts/complexity.test.ts` to inspect the readings.
 
 [Complexity checks](../scripts/complexity.test.ts) use ESLint cyclomatic complexity and SonarJS cognitive complexity on production TypeScript. Review cyclomatic scores above 10 in `test-results/complexity.json`. New scores over 15 in either measure fail. The [legacy limits](../scripts/complexity-limits.json) identify individual readings by path, declaration line and rule. An increased score, duplicate use of an allowance or a stale exception fails the gate. Lower the corresponding limit when simplifying a legacy function and delete it once the score reaches 15 or less. These source checks are independent of the configurable Git history thresholds.
+
+### Dead code and duplication
+
+[Knip](../knip.json) traces imports from each package's public entry. The dashboard adds its browser entry and its role worker, which esbuild bundles and no module imports. Replay step folders are entries because the [Mastra conventions](../scripts/mastra-conventions.test.ts) require each to export its schemas. Two exceptions are deliberate:
+
+- `packages/analysis/src/babel-structure.ts` is left out of the production run. It ships nowhere and serves as the reference the tree-sitter tests compare against.
+- Dependencies that `apps/cli` only bundles or marks external, and grammars that `packages/analysis` loads by file path, are listed under `ignoreDependencies`.
+
+Remove what Knip reports. Add an exception only for code that is loaded by name or path at runtime, and say why here. Mark an enum member that is read through `Object.values` with `@public`.
+
+[jscpd](../.jscpd.json) counts a clone from 50 tokens and 5 lines, in TypeScript and JavaScript, tests included. Strict mode keeps comments and whitespace in the comparison. When a change pushes the total over 1%, share the repeated fixture or helper instead of raising the threshold.
 
 Production TypeScript under each app or package source tree is limited to five declared parameters by `@typescript-eslint/max-params`. The documentation suite also checks exported interfaces, getters and setters. These workspace rules complement the history scanner, which reports changes to measured JavaScript and TypeScript functions in other repositories.
 

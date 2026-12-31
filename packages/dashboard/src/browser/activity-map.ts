@@ -10,12 +10,15 @@ import {
 
 export enum Group {
   Folder = 'Folder',
+  /** Offered through `groups` and resolved by name. @public */
   Feature = 'Feature',
   Project = 'Project',
   Language = 'Language',
   Author = 'Author',
   File = 'File',
+  /** Offered through `groups` and resolved by name. @public */
   Tag = 'Tag',
+  /** Offered through `groups` and resolved by name. @public */
   Type = 'Type',
   Finding = 'Finding',
   Evidence = 'Evidence',
