@@ -17,6 +17,132 @@ import {
   input,
   clear,
 } from '../element.js'
+type Test = (c: Commit) => boolean
+
+/**
+ * Find the focused control when it sits inside one of the movable labels.
+ * @param labels - Labels wrapping the history controls.
+ * @returns The focused element to restore, or nothing when focus is elsewhere.
+ */
+function focusedWithin(labels: readonly HTMLElement[]) {
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement)) return undefined
+  return labels.some((label) => label.contains(active)) ? active : undefined
+}
+
+/**
+ * Evaluate a media query where the browser supports one.
+ * @param query - Narrow-screen query, absent on unsupported browsers.
+ * @returns Whether the query currently applies.
+ */
+function matches(query: MediaQueryList | undefined) {
+  return query ? query.matches : false
+}
+
+/**
+ * Move the labels into the disclosure, opening it when one of them holds focus.
+ * @param extra - Group containing the additional filters.
+ * @param labels - Labels wrapping the history controls.
+ * @param active - Focused control inside the labels, if any.
+ */
+function fold(
+  extra: HTMLElement,
+  labels: readonly HTMLElement[],
+  active: HTMLElement | undefined,
+) {
+  if (active) extra.hidden = false
+  extra.prepend(...labels)
+}
+
+/**
+ * Return keyboard focus to a control that moved between containers.
+ * @param active - Previously focused control, if any.
+ */
+function refocus(active: HTMLElement | undefined) {
+  if (active) active.focus({ preventScroll: true })
+}
+
+/**
+ * Detect the flagged log opened without a review status of its own.
+ * @param status - Review status selector.
+ * @returns Whether the linked scope should supply the status.
+ */
+function unfilteredAlerts(status: HTMLSelectElement) {
+  return location.hash === flaggedLog && status.selectedIndex === 0
+}
+
+/**
+ * Move a selector to another option only while it rests on an expected one.
+ * @param control - Native selector.
+ * @param from - Option position that may be replaced.
+ * @param to - Option position to select instead.
+ */
+function reselect(control: HTMLSelectElement, from: number, to: number) {
+  if (control.selectedIndex === from) control.selectedIndex = to
+}
+
+/**
+ * Read a selector's value unless it rests on its first, catch-all option.
+ * @param control - Native selector.
+ * @returns The chosen value, or an empty string for no choice.
+ */
+function chosen(control: HTMLSelectElement) {
+  return control.selectedIndex ? control.value : ''
+}
+
+/**
+ * Build a check only for an active filter value.
+ * @param value - Captured filter value, falsy when inactive.
+ * @param test - Factory for the check using that value.
+ * @returns A single check, or none when the filter is inactive.
+ */
+function when<Value>(
+  value: Value | undefined,
+  test: (value: Value) => Test,
+): Test[] {
+  return value ? [test(value)] : []
+}
+
+/**
+ * Add a removable filter tag.
+ * @param chips - Region listing the active filters.
+ * @param label - Visible filter description.
+ * @param name - Accessible name of the removal action.
+ * @param remove - Clear the filter and refresh.
+ */
+function chip(
+  chips: HTMLElement,
+  label: string,
+  name: string,
+  remove: () => void,
+) {
+  const control = el(chips, 'button')
+  el(control, 'span', label)
+  el(control, 'b', '×')
+  control.setAttribute('aria-label', name)
+  control.onclick = remove
+}
+
+/**
+ * List the filter selectors that currently narrow the history.
+ * @returns Selectors resting on a specific option.
+ */
+function activeSelects() {
+  return Array.from(
+    document.querySelectorAll<HTMLSelectElement>('#filters select'),
+  ).filter((control) => control.selectedIndex > 0)
+}
+
+/**
+ * Describe a selector filter by its capitalized identifier and value.
+ * @param control - Selector with an active choice.
+ * @returns Label for its removable tag.
+ */
+function selectLabel(control: HTMLSelectElement) {
+  const name = control.id.charAt(0).toUpperCase() + control.id.slice(1)
+  return name + ' · ' + control.value
+}
+
 /**
  * Move the same controls into the disclosure on narrow screens so their values survive rotation.
  * @param extra - Group containing the additional filters.
@@ -35,16 +161,11 @@ function arrangeFilters(extra: HTMLElement, advanced: HTMLButtonElement) {
   let rolePanel = false
   /** Preserve keyboard focus when the active control moves between containers. */
   function layout() {
-    const active = document.activeElement
-    const restore =
-      active instanceof HTMLElement &&
-      labels.some((label) => label.contains(active))
-    if (narrow?.matches && !rolePanel) {
-      if (restore) extra.hidden = false
-      extra.prepend(...labels)
-    } else advanced.before(...labels)
+    const active = focusedWithin(labels)
+    if (matches(narrow) && !rolePanel) fold(extra, labels, active)
+    else advanced.before(...labels)
     advanced.setAttribute('aria-expanded', String(!extra.hidden))
-    if (restore) active.focus({ preventScroll: true })
+    refocus(active)
   }
   layout()
   narrow?.addEventListener('change', layout)
@@ -81,8 +202,8 @@ export function selection(
   let temporaryAlerts = false
   /** Apply the linked review scope without widening a high-priority selection. */
   function syncReviewScope() {
-    if (temporaryAlerts && status.selectedIndex === 1) status.selectedIndex = 0
-    temporaryAlerts = location.hash === flaggedLog && status.selectedIndex === 0
+    if (temporaryAlerts) reselect(status, 1, 0)
+    temporaryAlerts = unfilteredAlerts(status)
     if (temporaryAlerts) status.selectedIndex = 1
   }
   populateMenus(data.commits, type, tag)
@@ -149,71 +270,62 @@ export function selection(
   /** Rebuild removable filter tags without changing the active query. */
   function chipsForSelection() {
     const chips = clear('#chips')
-    for (const control of document.querySelectorAll<HTMLSelectElement>(
-      '#filters select',
-    )) {
-      if (control.selectedIndex <= 0) continue
-      const chip = el(chips, 'button')
-      const label =
-        control.id.charAt(0).toUpperCase() +
-        control.id.slice(1) +
-        ' · ' +
-        control.value
-      el(chip, 'span', label)
-      el(chip, 'b', '×')
-      chip.setAttribute('aria-label', 'Remove ' + label + ' filter')
-      chip.onclick = () => {
+    activeSelects().forEach((control) => {
+      const label = selectLabel(control)
+      chip(chips, label, 'Remove ' + label + ' filter', () => {
         control.selectedIndex = 0
         update()
         advanced.focus()
-      }
-    }
+      })
+    })
     if (history.project.value || history.language.value)
       el(
         chips,
         'small',
         'File totals use matching paths. Summaries, tags, unlocated findings and linked events describe the whole commit.',
       )
-    for (const [k, v] of filters) {
-      const chip = el(chips, 'button')
-      el(chip, 'span', k + ' · ' + v)
-      el(chip, 'b', '×')
-      chip.setAttribute('aria-label', 'Remove ' + k + ' filter ' + v)
-      chip.onclick = () => {
+    filters.forEach((v, k) => {
+      chip(chips, k + ' · ' + v, 'Remove ' + k + ' filter ' + v, () => {
         filters.delete(k)
         update()
         requiredElement('#reset').focus()
-      }
+      })
+    })
+    focusChip(chips)
+  }
+  /**
+   * Offer to leave the drill-down when one is active.
+   * @param chips - Region listing the active filters.
+   */
+  function focusChip(chips: HTMLElement) {
+    if (!focus) return
+    el(chips, 'button', focus.label + ' ×').onclick = () => {
+      focus = undefined
+      update()
+      requiredElement('#reset').focus()
     }
-    if (focus)
-      el(chips, 'button', focus.label + ' ×').onclick = () => {
-        focus = undefined
-        update()
-        requiredElement('#reset').focus()
-      }
   }
   /**
    * Capture filter values before asynchronous traversal and omit inactive checks.
-   * @param ids - Optional drill-down membership.
    * @returns Active predicates, in increasing order of evaluation cost.
    */
-  function predicates(ids: ReadonlySet<string> | undefined) {
-    const query = search.value.trim()
-    const conditions = [...filters]
-    const kind = type.selectedIndex ? type.value : ''
-    const label = tag.selectedIndex ? tag.value : ''
-    const severity = status.selectedIndex
-    const tests: ((c: Commit) => boolean)[] = []
-    if (ids) tests.push((c) => ids.has(c.id))
-    if (kind) tests.push((c) => kind === c.type)
-    if (label) tests.push((c) => Boolean(c.tags?.includes(label)))
-    if (severity)
-      tests.push((c) =>
-        c.findings.some((f) => severity === 1 || f.severity === 'high'),
-      )
-    for (const [k, v] of conditions) tests.push((c) => keys(c, k).includes(v))
-    if (query) tests.push((c) => matchesSearch(c, query))
-    return tests
+  function predicates() {
+    return [
+      ...when(focus, (target) => (c) => target.ids.has(c.id)),
+      ...when(chosen(type), (kind) => (c) => kind === c.type),
+      ...when(chosen(tag), (label) => (c) => Boolean(c.tags?.includes(label))),
+      ...when(
+        status.selectedIndex,
+        (severity) => (c) =>
+          c.findings.some((f) => severity === 1 || f.severity === 'high'),
+      ),
+      ...[...filters].map(
+        ([k, v]): Test =>
+          (c) =>
+            keys(c, k).includes(v),
+      ),
+      ...when(search.value.trim(), (query) => (c) => matchesSearch(c, query)),
+    ]
   }
   /**
    * Refresh linked charts, counts and detail lists from active filters.
@@ -224,13 +336,19 @@ export function selection(
     cancelFilter = undefined
     window.clearTimeout(pending)
 
-    if (location.hash === flaggedLog && status.selectedIndex === 0) {
+    if (unfilteredAlerts(status)) {
       location.hash = '#changes'
       return
     }
     chipsForSelection()
-    const selected = history.rows()
-    const tests = predicates(focus?.ids)
+    publish(history.rows(), predicates())
+  }
+  /**
+   * Present the scoped history at once, or after traversing it with active checks.
+   * @param selected - Commits within the history scope.
+   * @param tests - Active predicates.
+   */
+  function publish(selected: Commit[], tests: Test[]) {
     if (!tests.length) {
       present(selected)
       return
@@ -289,12 +407,8 @@ function populateMenus(
   type: HTMLSelectElement,
   tag: HTMLSelectElement,
 ) {
-  const types = new Set(['All types'])
-  const tags = new Set<string>()
-  for (const commit of commits) {
-    types.add(commit.type)
-    for (const label of commit.tags ?? []) tags.add(label)
-  }
+  const types = new Set(['All types', ...commits.map((commit) => commit.type)])
+  const tags = new Set(commits.flatMap((commit) => commit.tags ?? []))
   for (const t of types) el(type, 'option', t)
   for (const label of [...tags].sort()) el(tag, 'option', label)
 }

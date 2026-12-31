@@ -14,6 +14,16 @@ export function shade(value: number, max: number) {
   return Math.min(palette.length - 1, Math.floor(intensity * palette.length))
 }
 /**
+ * Obtain a drawing context only for a canvas that occupies space.
+ * @param canvas - Canvas surface.
+ * @param bounds - Measured layout box of the canvas.
+ * @returns A 2D context, or nothing when the canvas is collapsed or unsupported.
+ */
+function surface(canvas: HTMLCanvasElement, bounds: DOMRect) {
+  if (!bounds.width || !bounds.height) return null
+  return canvas.getContext('2d')
+}
+/**
  * Draw the visible heatmap using the layout of the underlying controls.
  * @param canvas - Canvas surface.
  * @param cells - Positioned cell elements.
@@ -21,8 +31,7 @@ export function shade(value: number, max: number) {
 export function paint(canvas: HTMLCanvasElement, cells: HTMLElement[]) {
   const bounds = canvas.getBoundingClientRect()
   canvas.classList.remove('painted')
-  if (!bounds.width || !bounds.height) return
-  const context = canvas.getContext('2d')
+  const context = surface(canvas, bounds)
   if (!context) return
   const scale = window.devicePixelRatio
   canvas.width = Math.round(bounds.width * scale)

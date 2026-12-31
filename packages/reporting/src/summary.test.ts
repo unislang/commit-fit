@@ -1,7 +1,7 @@
 /** @file Check the dashboard and organization projections against repeated files and private metadata. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
-import type { Commit } from '@commit-fit/domain'
+import type { Commit, Report } from '@commit-fit/domain'
 import { selectionSummary, portfolioEntry } from './summary.js'
 
 describe('summary.ts', () => {
@@ -109,6 +109,86 @@ describe('summary.ts', () => {
         'key',
       )
       expect(JSON.stringify(item)).not.toContain('private')
+    })
+  })
+
+  describe('portfolioEntry', () => {
+    it('should publish identity, compact checks, dependency and activity evidence when recorded', () => {
+      const report: Report = {
+        repo: 'widget',
+        commits: [],
+        profiles: [],
+        generated: 'today',
+        provider: 'offline',
+        head: 'abc',
+        health: [
+          {
+            id: 'stale',
+            title: 'Stale history',
+            severity: 'medium',
+            action: 'Internal follow-up',
+            conditions: {
+              all: [{ fact: 'days', operator: 'greaterThan', value: 90 }],
+            },
+            status: 'review',
+            observations: {},
+          },
+        ],
+        sbom: {
+          source: 'github',
+          captured: 'today',
+          format: 'spdx',
+          relationships: 0,
+          direct: 0,
+          unknownLicenses: 0,
+          multipleVersions: 0,
+          packages: [],
+        },
+        activity: {
+          windowDays: 90,
+          latestAt: '2025-01-03T00:00:00.000Z',
+          daysSince: 1,
+          recent: 1,
+          previous: 0,
+          excluded: 0,
+          limited: true,
+        },
+      }
+      const entry = portfolioEntry(
+        report,
+        { name: 'widget', owner: 'lab' },
+        'key',
+        {
+          id: 'R_1',
+          ownerId: 'O_1',
+          name: 'widget',
+          branch: 'main',
+          archived: false,
+          fork: false,
+          disabled: false,
+          private: true,
+        },
+      )
+      expect(entry).toMatchObject({
+        repositoryId: 'R_1',
+        branch: 'main',
+        dependencies: 0,
+        last: '2025-01-03T00:00:00.000Z',
+        limited: true,
+        commits: 0,
+        contributors: 0,
+        flagged: 0,
+        lines: 0,
+      })
+      expect(entry.checks).toEqual([
+        {
+          id: 'stale',
+          title: 'Stale history',
+          status: 'review',
+          severity: 'medium',
+        },
+      ])
+      expect(entry.automation).toBeUndefined()
     })
   })
 })

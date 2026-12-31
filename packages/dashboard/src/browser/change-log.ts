@@ -85,6 +85,20 @@ function appendLines(parent: HTMLElement, tag: 'span' | 'p', lines: Line[]) {
 }
 
 /**
+ * Page the external evidence that cites a commit.
+ * @param d - Commit details element.
+ * @param c - Commit to describe.
+ * @param state - Shared log state.
+ */
+function linkedEvidence(d: HTMLElement, c: Commit, state: Log) {
+  const linked = state.linked.get(c.id) ?? []
+  pages(d, linked, text('logUnitLinked'), (row, item) => {
+    const fields = [item.kind, item.label, item.source, item.status, item.date]
+    el(row, 'p', fields.join(' · '))
+  })
+}
+
+/**
  * Fill an opened commit row with its details, evidence and changed files.
  * @param d - Commit details element.
  * @param c - Commit to describe.
@@ -92,15 +106,11 @@ function appendLines(parent: HTMLElement, tag: 'span' | 'p', lines: Line[]) {
  */
 function fillDetails(d: HTMLElement, c: Commit, state: Log) {
   appendLines(d, 'p', detailLines(c, state.signed))
-  for (const line of contextLines(c)) el(d, 'small', line, 'contextLine')
+  contextLines(c).forEach((line) => el(d, 'small', line, 'contextLine'))
   pages(d, c.trailers ?? [], text('logUnitTrailers'), (row, line) => {
     el(row, 'small', line, 'contextLine')
   })
-  const linked = state.linked.get(c.id) ?? []
-  pages(d, linked, text('logUnitLinked'), (row, item) => {
-    const fields = [item.kind, item.label, item.source, item.status, item.date]
-    el(row, 'p', fields.join(' · '))
-  })
+  linkedEvidence(d, c, state)
   if (!c.diffUnavailable)
     changeFiles(d, c, (value) => transition(value, state.signed))
 }
@@ -110,7 +120,7 @@ function fillDetails(d: HTMLElement, c: Commit, state: Log) {
  * @param state - Shared log state.
  * @param c - Commit to display.
  * @param expand - Whether a direct link targets this single commit.
- * @returns Focus target for keyboard navigation after paging.
+ * @returns The mounted row and its summary, the focus target for keyboard navigation after paging.
  */
 function append(state: Log, c: Commit, expand: boolean) {
   const d = el(state.log, 'details')
@@ -131,7 +141,31 @@ function append(state: Log, c: Commit, expand: boolean) {
     if (d.open && d.children.length === 1) fillDetails(d, c, state)
   }
   if (expand) d.open = true
-  return s
+  return { row: d, summary: s }
+}
+
+/**
+ * List the detail trees that fall outside the retained page.
+ * @param log - Container for collapsible summaries.
+ * @param mode - Relationship between previous and target page.
+ * @param pageSize - Commits per page.
+ * @returns Trailing rows when prepending, otherwise leading rows.
+ */
+function staleRows(log: HTMLElement, mode: WindowMode, pageSize: number) {
+  const rows = Array.from(log.children)
+  const excess = Math.max(0, rows.length - pageSize)
+  return mode === 'prepend'
+    ? rows.slice(rows.length - excess)
+    : rows.slice(0, excess)
+}
+
+/**
+ * Move focus to newly revealed commits after keyboard or button navigation.
+ * @param target - First newly mounted summary, absent for an empty window.
+ * @param moveFocus - Whether this update came from navigation.
+ */
+function reveal(target: HTMLElement | undefined, moveFocus: boolean) {
+  if (moveFocus && target) target.focus()
 }
 
 /**
@@ -142,12 +176,7 @@ function append(state: Log, c: Commit, expand: boolean) {
  */
 function evict(log: HTMLElement, mode: WindowMode, pageSize: number) {
   if (mode === 'replace') log.replaceChildren()
-  else
-    while (log.childElementCount > pageSize) {
-      const stale =
-        mode === 'prepend' ? log.lastElementChild : log.firstElementChild
-      stale?.remove()
-    }
+  else for (const row of staleRows(log, mode, pageSize)) row.remove()
 }
 
 /**
@@ -168,15 +197,11 @@ function mount(
   const { mode, limit, offset } = window
   evict(log, mode, state.pageSize)
   const first = log.firstChild
-  let target: HTMLElement | undefined
   const shown = rows.slice(rows.length - limit, rows.length - offset).reverse()
-  for (const c of shown) {
-    const summary = append(state, c, expand)
-    if (mode === 'prepend' && summary.parentElement)
-      log.insertBefore(summary.parentElement, first)
-    target ??= summary
-  }
-  return target
+  const mounted = shown.map((c) => append(state, c, expand))
+  if (mode === 'prepend')
+    for (const item of mounted) log.insertBefore(item.row, first)
+  return mounted.map((item) => item.summary)[0]
 }
 
 /**
@@ -190,6 +215,7 @@ function mount(
 function pager(state: Log, rows: readonly Commit[], focused: boolean) {
   const { more, nav, pageSize } = state
   let bounds = { start: 0, end: 0 }
+  const expand = focused && rows.length === 1
   nav.direct.replaceChildren()
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize))
   const setPage = pageNumber(
@@ -209,13 +235,12 @@ function pager(state: Log, rows: readonly Commit[], focused: boolean) {
     const next = commitWindow(bounds, offset, rows.length, pageSize)
     bounds = next
     const { start, end } = next
-    const expand = focused && rows.length === 1
     const target = mount(state, rows, { ...next, offset }, expand)
     nav.newest.disabled = nav.newer.disabled = start === 0
     nav.oldest.disabled = nav.older.disabled = more.hidden = end === rows.length
     nav.status.textContent = windowStatus(start, end, rows.length)
     setPage(1 + offset / pageSize)
-    if (moveFocus) target?.focus()
+    reveal(target, moveFocus)
   }
   return {
     show,

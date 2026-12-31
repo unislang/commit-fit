@@ -1,6 +1,13 @@
 /** @file Present health outcomes and filterable dependency and automation evidence. */
 
-import type { Report, Check, Sbom, Automation } from '@commit-fit/domain'
+import type {
+  Report,
+  Check,
+  Sbom,
+  Automation,
+  HealthObservation,
+  HealthChange,
+} from '@commit-fit/domain'
 import { reviewQueue } from './review-queue.js'
 import { el } from './element.js'
 import { paginate, pages } from './pagination.js'
@@ -13,6 +20,26 @@ const operators = {
   greaterThan: '>',
   greaterThanInclusive: '≥',
   lessThanInclusive: '≤',
+}
+type Open = (id: string) => void
+type Example = { label: string; commit?: string | undefined }
+const unobserved: HealthObservation = { value: null, examples: [] }
+/**
+ * Add one expandable check with its criteria and follow-up.
+ * @param rows - Visible check list.
+ * @param check - Evaluated check.
+ * @param open - Handler opening a commit example.
+ */
+function checkRow(rows: HTMLElement, check: Check, open: Open) {
+  const row = el(rows, 'details')
+  const summary = el(row, 'summary')
+  el(summary, 'b', check.title)
+  el(summary, 'span', state[check.status], 'status-' + check.status)
+  const body = el(row, 'div', undefined, 'check-body')
+  criteriaTable(body, check, open)
+  if (check.status === 'review') el(body, 'p', check.action)
+  if (check.status === 'unknown')
+    el(body, 'p', 'This scan lacks one or more required measurements.')
 }
 /**
  * List check outcomes with their supporting observations.
@@ -52,17 +79,7 @@ function screening(
     )
     paginate(controls, matches, 'checks', { size: 20 }, (visible) => {
       rows.replaceChildren()
-      for (const check of visible) {
-        const row = el(rows, 'details')
-        const summary = el(row, 'summary')
-        el(summary, 'b', check.title)
-        el(summary, 'span', state[check.status], 'status-' + check.status)
-        const body = el(row, 'div', undefined, 'check-body')
-        criteriaTable(body, check, open)
-        if (check.status === 'review') el(body, 'p', check.action)
-        if (check.status === 'unknown')
-          el(body, 'p', 'This scan lacks one or more required measurements.')
-      }
+      for (const check of visible) checkRow(rows, check, open)
       if (!rows.childElementCount)
         el(
           rows,
@@ -76,6 +93,27 @@ function screening(
   draw()
 }
 
+/**
+ * Search the displayed cells of one record without regard to case.
+ * @param values - Cell text.
+ * @param term - Lowercase search text, possibly empty.
+ * @returns Whether the record matches.
+ */
+function mentions(values: string[], term: string) {
+  return !term || values.join(' ').toLowerCase().includes(term)
+}
+/**
+ * Add one record with its first cell as the row header.
+ * @param body - Table body.
+ * @param values - Cell text.
+ */
+function inventoryRow(body: HTMLTableSectionElement, values: string[]) {
+  const row = body.insertRow()
+  for (const [i, value] of values.entries()) {
+    if (i === 0) el(row, 'th', value).scope = 'row'
+    else row.insertCell().textContent = value
+  }
+}
 /**
  * Create a searchable paged evidence table.
  * @param root - Parent section.
@@ -116,19 +154,11 @@ function inventory<T>(
     const term = search.value.toLowerCase().trim()
     const include = filters[filter.value]
     const matches = entries.filter(
-      (e) =>
-        (!include || include(e)) &&
-        (!term || cells(e).join(' ').toLowerCase().includes(term)),
+      (e) => (!include || include(e)) && mentions(cells(e), term),
     )
     paginate(controls, matches, name, { size: 20 }, (rows) => {
       body.replaceChildren()
-      for (const item of rows) {
-        const row = body.insertRow()
-        for (const [i, value] of cells(item).entries()) {
-          if (i === 0) el(row, 'th', value).scope = 'row'
-          else row.insertCell().textContent = value
-        }
-      }
+      for (const item of rows) inventoryRow(body, cells(item))
       status.textContent =
         String(body.rows.length) +
         ' of ' +
@@ -140,6 +170,14 @@ function inventory<T>(
   }
   filter.onchange = search.oninput = draw
   draw()
+}
+/**
+ * Label absent package metadata.
+ * @param value - Recorded metadata, when any.
+ * @returns Recorded value or an explicit placeholder.
+ */
+function known(value: string | null | undefined) {
+  return value ?? 'Unknown'
 }
 /**
  * Present package inventory and license and version indicators.
@@ -192,8 +230,8 @@ function dependencies(root: HTMLElement, data: Sbom) {
     (p) => [
       p.name,
       p.ecosystem,
-      p.version ?? 'Unknown',
-      p.license ?? 'Unknown',
+      known(p.version),
+      known(p.license),
       p.direct ? 'Yes' : 'Unconfirmed',
       String(p.requiredBy),
       String(p.requires),
@@ -227,6 +265,22 @@ function dependencies(root: HTMLElement, data: Sbom) {
   )
 }
 /**
+ * Count and list one kind of automation file.
+ * @param section - Automation panel.
+ * @param name - Visible name of the file kind.
+ * @param paths - Repository-relative file paths.
+ */
+function automationFiles(
+  section: HTMLElement,
+  name: string,
+  paths: readonly string[],
+) {
+  el(section, 'p', name + ' · ' + String(paths.length))
+  pages(section, paths, name, (node, path) => {
+    el(node, 'small', path, 'mono')
+  })
+}
+/**
  * Show automation files and optional secret date comparisons.
  * @param root - Evidence region.
  * @param data - Automation inventory.
@@ -234,15 +288,8 @@ function dependencies(root: HTMLElement, data: Sbom) {
 function automation(root: HTMLElement, data: Automation) {
   const section = el(root, 'article')
   el(section, 'h2', 'Actions and Dependabot')
-  for (const [name, paths] of [
-    ['Workflow files', data.workflows],
-    ['Dependabot configuration', data.dependabot],
-  ] as const) {
-    el(section, 'p', name + ' · ' + String(paths.length))
-    pages(section, paths, name, (node, path) => {
-      el(node, 'small', path, 'mono')
-    })
-  }
+  automationFiles(section, 'Workflow files', data.workflows)
+  automationFiles(section, 'Dependabot configuration', data.dependabot)
   const comparison = data.comparison
   if (!comparison) {
     el(section, 'p', 'Secret metadata comparison was not requested.')
@@ -288,6 +335,41 @@ function automation(root: HTMLElement, data: Automation) {
   )
 }
 /**
+ * List checks whose status moved since the previous scan.
+ * @param root - Health section.
+ * @param change - Comparison with the previous scan.
+ */
+function healthChanges(root: HTMLElement, change: HealthChange) {
+  const panel = el(root, 'article', undefined, 'health-changes')
+  el(panel, 'h2', 'Since the previous scan')
+  el(
+    panel,
+    'small',
+    change.previousScan + ' · ' + change.previousHead.slice(0, 9),
+  )
+  if (!change.changes.length) el(panel, 'p', 'No changes in check status.')
+  pages(panel, change.changes, 'changed checks', (node, item) => {
+    const row = el(node, 'div', undefined, 'row')
+    el(row, 'b', item.title)
+    el(row, 'span', state[item.from] + ' → ' + state[item.to])
+  })
+}
+/**
+ * Show attached automation and dependency inventories.
+ * @param root - Health section.
+ * @param report - Repository report.
+ */
+function evidence(root: HTMLElement, report: Report) {
+  if (report.automation) automation(root, report.automation)
+  if (report.sbom) dependencies(root, report.sbom)
+  else
+    el(
+      root,
+      'p',
+      'No dependency snapshot attached. Use github scan --sbom or scan --sbom-file to supply one.',
+    )
+}
+/**
  * Mount available repository diagnostics and evidence.
  * @param root - Health section.
  * @param report - Repository report.
@@ -305,32 +387,10 @@ export function showHealth(
       report.head.slice(0, 9) +
       ' · Full scan, independent of history filters.',
   )
-  if (report.healthChange) {
-    const change = report.healthChange
-    const panel = el(root, 'article', undefined, 'health-changes')
-    el(panel, 'h2', 'Since the previous scan')
-    el(
-      panel,
-      'small',
-      change.previousScan + ' · ' + change.previousHead.slice(0, 9),
-    )
-    if (!change.changes.length) el(panel, 'p', 'No changes in check status.')
-    pages(panel, change.changes, 'changed checks', (node, item) => {
-      const row = el(node, 'div', undefined, 'row')
-      el(row, 'b', item.title)
-      el(row, 'span', state[item.from] + ' → ' + state[item.to])
-    })
-  }
+  if (report.healthChange) healthChanges(root, report.healthChange)
   reviewQueue(root, report, open)
   screening(root, report.health ?? [], open)
-  if (report.automation) automation(root, report.automation)
-  if (report.sbom) dependencies(root, report.sbom)
-  else
-    el(
-      root,
-      'p',
-      'No dependency snapshot attached. Use github scan --sbom or scan --sbom-file to supply one.',
-    )
+  evidence(root, report)
 }
 /**
  * Pair each policy condition with its observed value and revision evidence.
@@ -338,14 +398,49 @@ export function showHealth(
  * @param check - Selected policy and observations.
  * @param open - Drill-down to a revision.
  */
-function criteriaTable(
-  body: HTMLElement,
-  check: Check,
-  open: (id: string) => void,
-) {
-  const terms =
-    'all' in check.conditions ? check.conditions.all : check.conditions.any
-  const mode = 'all' in check.conditions ? 'All conditions' : 'Any condition'
+function criteriaTable(body: HTMLElement, check: Check, open: Open) {
+  const { mode, terms } = conditions(check)
+  const values = criteriaHead(body, check, mode)
+  const evidence = el(body, 'div', undefined, 'check-evidence')
+  for (const term of terms) {
+    const observed = observation(check, term.fact)
+    const tr = values.insertRow()
+    el(tr, 'th', term.fact, 'mono').scope = 'row'
+    tr.insertCell().textContent =
+      operators[term.operator] + ' ' + String(term.value)
+    el(tr.insertCell(), 'b', observed.value ?? 'Unknown')
+    pages(evidence, observed.examples, 'examples', (node, example) => {
+      exampleLink(node, example, open)
+    })
+  }
+}
+/**
+ * Read the measurement for a condition, treating a missing one as unknown.
+ * @param check - Selected policy and observations.
+ * @param fact - Diagnostic identifier.
+ * @returns Observed value and examples.
+ */
+function observation(check: Check, fact: string) {
+  return check.observations[fact] ?? unobserved
+}
+/**
+ * Read how a check combines its conditions.
+ * @param check - Selected policy.
+ * @returns Combination caption and the conditions it applies to.
+ */
+function conditions(check: Check) {
+  return 'all' in check.conditions
+    ? { mode: 'All conditions', terms: check.conditions.all }
+    : { mode: 'Any condition', terms: check.conditions.any }
+}
+/**
+ * Describe a check and start its criteria table.
+ * @param body - Expanded diagnostic area.
+ * @param check - Selected policy.
+ * @param mode - Caption for how conditions combine.
+ * @returns Table body receiving one row per condition.
+ */
+function criteriaHead(body: HTMLElement, check: Check, mode: string) {
   const meta = el(body, 'div', undefined, 'check-meta')
   el(meta, 'span', mode)
   el(meta, 'span', check.severity + ' priority')
@@ -354,25 +449,24 @@ function criteriaTable(
   const header = criteria.createTHead().insertRow()
   for (const label of ['Measure', 'Review if', 'Observed'])
     el(header, 'th', label).scope = 'col'
-  const values = criteria.createTBody()
-  const evidence = el(body, 'div', undefined, 'check-evidence')
-  for (const term of terms) {
-    const observed = check.observations[term.fact]
-    const tr = values.insertRow()
-    el(tr, 'th', term.fact, 'mono').scope = 'row'
-    tr.insertCell().textContent =
-      operators[term.operator] + ' ' + String(term.value)
-    el(tr.insertCell(), 'b', observed?.value ?? 'Unknown')
-    pages(evidence, observed?.examples ?? [], 'examples', (node, example) => {
-      const id = example.commit
-      if (id) {
-        const button = el(node, 'button', undefined, 'link')
-        el(button, 'span', example.label)
-        el(button, 'span', id.slice(0, 9), 'mono')
-        button.onclick = () => {
-          open(id)
-        }
-      } else el(node, 'small', example.label)
-    })
+  return criteria.createTBody()
+}
+/**
+ * Link an example to its revision, or show it as text when it has none.
+ * @param node - Example list.
+ * @param example - Supporting observation.
+ * @param open - Drill-down to a revision.
+ */
+function exampleLink(node: HTMLElement, example: Example, open: Open) {
+  const id = example.commit
+  if (!id) {
+    el(node, 'small', example.label)
+    return
+  }
+  const button = el(node, 'button', undefined, 'link')
+  el(button, 'span', example.label)
+  el(button, 'span', id.slice(0, 9), 'mono')
+  button.onclick = () => {
+    open(id)
   }
 }

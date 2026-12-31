@@ -159,8 +159,11 @@ describe('reporting.schema.ts', () => {
             },
           ],
         })
-      for (const field of ['completed', 'changed', 'passed'])
-        expect(parse({ [field]: false }, 'docker').success).toBe(false)
+      expect(
+        ['completed', 'changed', 'passed'].map(
+          (field) => parse({ [field]: false }, 'docker').success,
+        ),
+      ).toEqual([false, false, false])
       expect(parse({ referenceMatch: 0 }).success).toBe(false)
       expect(parse({ referenceMatch: 0, passed: undefined }).success).toBe(
         false,
@@ -178,14 +181,19 @@ describe('reporting.schema.ts', () => {
         parse({ referenceMatch: 0, acceptance: 0, passed: true }).success,
       ).toBe(false)
       const valid = parse({ referenceMatch: 0 }, 'docker')
-      expect(valid.data?.results[0]).toMatchObject({
-        promptHash: 'prompt',
-        checkHash: 'test',
-      })
-      expect(valid.data?.results[0]?.trials[1]).toMatchObject({
-        completed: true,
-        changed: true,
-        passed: true,
+      expect(valid).toMatchObject({
+        data: {
+          results: [
+            {
+              promptHash: 'prompt',
+              checkHash: 'test',
+              trials: [
+                { variant: 'baseline' },
+                { completed: true, changed: true, passed: true },
+              ],
+            },
+          ],
+        },
       })
       expect(JSON.stringify(valid.data)).not.toContain('private')
     })

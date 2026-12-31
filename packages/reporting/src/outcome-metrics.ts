@@ -16,25 +16,67 @@ export type Observation = {
   minimum: number
 }
 
+type Complete = Observation & {
+  current: number
+  reference: number
+  low: number
+  high: number
+}
+type Status =
+  'Insufficient data' | 'In range' | 'Below norm' | 'Trade-off' | 'Above norm'
+
 /**
  * Require the full reference band and the configured number of usable samples.
  * @param reading - Measurement with nullable observations.
  * @returns Whether a directional comparison has enough evidence.
  */
-function sufficient(reading: Observation): reading is Observation & {
-  current: number
-  reference: number
-  low: number
-  high: number
-} {
-  return (
-    reading.current !== null &&
-    reading.reference !== null &&
-    reading.low !== null &&
-    reading.high !== null &&
-    reading.samples >= reading.minimum
-  )
+function sufficient(reading: Observation): reading is Complete {
+  const band = [reading.current, reading.reference, reading.low, reading.high]
+  return band.every((v) => v !== null) && reading.samples >= reading.minimum
 }
+
+/**
+ * Decide whether a value outside the band lies on the preferred side.
+ * @param metric - Direction of improvement.
+ * @param reading - Complete measurement outside its reference band.
+ * @returns Whether the value moved in the preferred direction.
+ */
+function favorable(metric: Metric, reading: Complete) {
+  return metric.higherIsBetter
+    ? reading.current > reading.high
+    : reading.current < reading.low
+}
+
+/**
+ * Name a favorable result, withholding a win when acceptance was not maintained.
+ * @param guard - Whether the candidate failed to maintain acceptance.
+ * @returns A trade-off when guarded, otherwise an above-norm result.
+ */
+function gain(guard: boolean): Status {
+  return guard ? 'Trade-off' : 'Above norm'
+}
+
+/**
+ * Check whether the current value lies inside the inclusive reference band.
+ * @param reading - Complete measurement.
+ * @returns Whether the value is within the band.
+ */
+function inBand(reading: Complete) {
+  return reading.current >= reading.low && reading.current <= reading.high
+}
+
+/**
+ * Place a complete measurement relative to its reference band.
+ * @param metric - Direction of improvement.
+ * @param reading - Complete measurement.
+ * @param guard - Whether the candidate failed to maintain acceptance.
+ * @returns A direction-aware status.
+ */
+function compare(metric: Metric, reading: Complete, guard: boolean): Status {
+  if (inBand(reading)) return 'In range'
+  return favorable(metric, reading) ? gain(guard) : 'Below norm'
+}
+
 /**
  * Classify a measurement against the reference band, withholding premature wins.
  * @param metric - Name, units, direction and interpretation.
@@ -43,18 +85,10 @@ function sufficient(reading: Observation): reading is Observation & {
  * @returns A direction-aware result and the underlying measurements.
  */
 export function assess(metric: Metric, reading: Observation, guard = false) {
-  const result = { ...metric, ...reading }
-  if (!sufficient(reading))
-    return { ...result, status: 'Insufficient data' as const }
-  const { current, low, high } = reading
-  if (current >= low && current <= high)
-    return { ...result, status: 'In range' as const }
-  const favorable = metric.higherIsBetter ? current > high : current < low
-  if (!favorable) return { ...result, status: 'Below norm' as const }
-  return {
-    ...result,
-    status: guard ? ('Trade-off' as const) : ('Above norm' as const),
-  }
+  const status: Status = sufficient(reading)
+    ? compare(metric, reading, guard)
+    : 'Insufficient data'
+  return { ...metric, ...reading, status }
 }
 export type Outcome = ReturnType<typeof assess>
 

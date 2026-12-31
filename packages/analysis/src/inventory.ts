@@ -1,84 +1,250 @@
 /** @file Discover project roots and associate changes with historical tooling and language metadata. */
 
-import { Minimatch } from 'minimatch'
-import type { Commit, Discovery, Project } from '@commit-fit/domain'
-import { dependencies } from './dependencies.js'
+import type {
+  ChangedFile,
+  Commit,
+  Discovery,
+  Project,
+} from '@commit-fit/domain'
+import {
+  discoveryRules,
+  folder,
+  inspectProjects,
+  lineage,
+  unique,
+  type Context,
+  type Projects,
+  type Reader,
+  type Rules,
+} from './inventory-projects.js'
 
-interface Reader {
-  tree: (id: string) => { path: string; bytes: number }[]
-  sources: (
-    revision: { id: string; parents: string[] },
-    paths: string[],
-  ) => Map<string, { after: string }>
+type State = {
+  readonly context: Context
+  readonly cache: Map<string, Projects>
 }
+type Views = { readonly current: Projects; readonly prior: Projects }
+
 /**
- * Strip the last path component using Git separators.
- * @param path - Repository-relative path.
- * @returns Containing directory or the root marker.
+ * Cache the inventory of a revision and evict the oldest entry past the limit.
+ * @param state - Scan-local rules and cache.
+ * @param id - Commit object ID.
+ * @param projects - Inventory of that revision.
+ * @returns The cached inventory.
  */
-function folder(path: string) {
-  return path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '.'
+function remember(state: State, id: string, projects: Projects) {
+  state.cache.set(id, projects)
+  if (state.cache.size > 64)
+    state.cache.delete(String(state.cache.keys().next().value))
+  return projects
 }
+
 /**
- * Walk from a directory to the repository root.
- * @param path - Starting directory.
- * @returns Nearest-first candidate roots.
+ * Inspect a first parent only when the caller allows it to supply an inventory.
+ * @param state - Scan-local rules and cache.
+ * @param parent - First-parent revision.
+ * @param selected - Revisions eligible to supply a missing inventory.
+ * @returns The parent inventory, or undefined when the parent is not eligible.
  */
-function lineage(path: string) {
-  const roots = [path]
-  while (path !== '.') {
-    path = folder(path)
-    roots.push(path)
-  }
-  return roots
+function eligible(
+  state: State,
+  parent: string,
+  selected?: ReadonlySet<string>,
+) {
+  return selected?.has(parent)
+    ? inspectProjects(state.context, parent)
+    : undefined
 }
+
 /**
- * Deduplicate labels without sorting the input in place.
- * @param items - Collected labels.
- * @returns Sorted distinct labels.
+ * Resolve the first-parent inventory from the cache or an eligible inspection.
+ * @param state - Scan-local rules and cache.
+ * @param parent - First-parent revision, absent for a root.
+ * @param selected - Revisions eligible to supply a missing inventory.
+ * @returns The parent inventory when one is available.
+ * @throws If reading a Git tree or manifest batch fails.
  */
-const unique = (items: string[]) => [...new Set(items)].sort()
+function priorProjects(
+  state: State,
+  parent: string | undefined,
+  selected?: ReadonlySet<string>,
+) {
+  if (!parent) return undefined
+  return state.cache.get(parent) ?? eligible(state, parent, selected)
+}
+
 /**
- * Compile discovery patterns once for repeated tree traversal.
- * @param patterns - Git path globs.
- * @returns A path predicate honoring dotfiles and basename rules.
+ * Reuse the parent inventory unless the change touches a marker file.
+ * @param state - Scan-local rules and cache.
+ * @param commit - Revision being enriched.
+ * @param prior - First-parent inventory when available.
+ * @returns The inventory at the revision.
+ * @throws If reading a Git tree or manifest batch fails.
  */
-function matcher(patterns: string[]) {
-  const rules = patterns.map(
-    (pattern) =>
-      new Minimatch(pattern, {
-        dot: true,
-        matchBase: true,
-        platform: 'linux',
-        nonegate: true,
-      }),
+function currentProjects(
+  state: State,
+  commit: Commit,
+  prior: Projects | undefined,
+) {
+  const { marker } = state.context.rules
+  return prior && !commit.files.some((file) => marker(file.path))
+    ? prior
+    : inspectProjects(state.context, commit.id)
+}
+
+/**
+ * Find the nearest project root known before or after the change.
+ * @param views - Current and first-parent inventories.
+ * @param path - Changed file path.
+ * @returns The owning project root, or the repository root.
+ */
+function rootOf(views: Views, path: string) {
+  const root = lineage(folder(path)).find(
+    (candidate) => views.current.has(candidate) || views.prior.has(candidate),
   )
-  /**
-   * Check a repository path against the compiled rules.
-   * @param path - Git path relative to the repository.
-   * @returns Whether a configured rule matches.
-   */
-  const matches = (path: string) => rules.some((rule) => rule.match(path))
-  return matches
+  return root ?? '.'
 }
+
 /**
- * Build a classifier that allows overlapping path rules.
- * @param rules - Named pattern sets.
- * @returns A function returning all matching labels for a path.
+ * Label one changed file with its project and language.
+ * @param views - Current and first-parent inventories.
+ * @param rules - Compiled discovery classifiers.
+ * @param file - Detached changed file, labelled in place.
+ * @returns The owning project when either inventory knows it.
  */
-function labels(rules: Record<string, string[]>) {
-  const entries = Object.entries(rules).map(([name, patterns]) => ({
-    name,
-    test: matcher(patterns),
-  }))
-  /**
-   * Retain every applicable label for a path.
-   * @param path - Repository path.
-   * @returns Configured labels in declaration order.
-   */
-  const classifyPath = (path: string) =>
-    entries.filter((rule) => rule.test(path)).map((rule) => rule.name)
-  return classifyPath
+function assignProject(views: Views, rules: Rules, file: ChangedFile) {
+  const root = rootOf(views, file.path)
+  file.project = root
+  file.language = rules.languages(file.path)[0]
+  return views.current.get(root) ?? views.prior.get(root)
+}
+
+/**
+ * Label every changed file with its project and language.
+ * @param views - Current and first-parent inventories.
+ * @param rules - Compiled discovery classifiers.
+ * @param commit - Revision whose detached files are labelled in place.
+ * @returns Distinct projects owning the changed files.
+ */
+function assignProjects(views: Views, rules: Rules, commit: Commit) {
+  const touched = new Set<Project>()
+  for (const file of commit.files) {
+    const item = assignProject(views, rules, file)
+    if (item) touched.add(item)
+  }
+  return [...touched]
+}
+
+/**
+ * Name the configuration tags implied by one changed path.
+ * @param rules - Compiled discovery classifiers.
+ * @param path - Changed file path.
+ * @returns Manifest and configuration tags in that order.
+ */
+function fileTags(rules: Rules, path: string) {
+  const manifest: string[] = rules.manifests(path).length ? ['Manifest'] : []
+  const configuration: string[] = rules.marker(path) ? ['Configuration'] : []
+  return [...manifest, ...configuration]
+}
+
+/**
+ * Extend the commit tags with configuration and cross-project markers.
+ * @param rules - Compiled discovery classifiers.
+ * @param commit - Revision whose files already carry their project.
+ * @returns Distinct tags in first-seen order.
+ */
+function tagsFor(rules: Rules, commit: Commit) {
+  const tags = new Set(commit.tags)
+  const added = commit.files.flatMap((file) => fileTags(rules, file.path))
+  for (const tag of added) tags.add(tag)
+  if (new Set(commit.files.map((file) => file.project)).size > 1)
+    tags.add('Cross-project')
+  return [...tags]
+}
+
+/**
+ * List the libraries of touched projects whose manifest changed.
+ * @param touched - Projects owning the changed files.
+ * @param commit - Revision being enriched.
+ * @returns Sorted distinct library names.
+ */
+function changedLibraries(touched: readonly Project[], commit: Commit) {
+  const changedPaths = new Set(commit.files.map((f) => f.path))
+  return unique(
+    touched
+      .filter((p) => p.manifests.some((path) => changedPaths.has(path)))
+      .flatMap((p) => p.libraries),
+  )
+}
+
+/**
+ * Take the last paragraph after the subject as the trailer block.
+ * @param message - Original commit message.
+ * @returns Trailer text, or an empty string for a message without a body.
+ */
+function footerOf(message: string) {
+  const paragraphs = message.trim().split(/\r?\n\s*\r?\n/)
+  return paragraphs.slice(1).at(-1) ?? ''
+}
+
+/**
+ * Record co-authorship and the configured trailers of a message.
+ * @param commit - Revision being enriched.
+ * @param message - Original commit message containing optional trailers.
+ * @param keys - Trailer keys to retain.
+ */
+function assignTrailers(commit: Commit, message: string, keys: string[]) {
+  const footer = footerOf(message)
+  commit.coauthored = /^co-authored-by:\s*\S/im.test(footer)
+  commit.trailers = footer
+    .split(/\r?\n/)
+    .filter((line) =>
+      keys.some((key) =>
+        line.toLowerCase().startsWith(key.toLowerCase() + ':'),
+      ),
+    )
+}
+
+/**
+ * Copy a commit and associate it with its current and first-parent inventories.
+ * @param state - Scan-local rules and cache.
+ * @param input - Commit to enrich.
+ * @param message - Original commit message containing optional trailers.
+ * @param selected - Revisions eligible to supply a missing first-parent inventory.
+ * @returns A new commit and a lazy, detached project inventory.
+ * @throws If reading a Git tree or manifest batch fails.
+ */
+function enrichCommit(
+  state: State,
+  input: Readonly<Commit>,
+  message: string,
+  selected?: ReadonlySet<string>,
+) {
+  const { rules, policy } = state.context
+  const commit = { ...input, files: input.files.map((file) => ({ ...file })) }
+  const prior = priorProjects(state, commit.parents[0], selected)
+  const current = remember(
+    state,
+    commit.id,
+    currentProjects(state, commit, prior),
+  )
+  const touched = assignProjects(
+    { current, prior: prior ?? current },
+    rules,
+    commit,
+  )
+  commit.tags = tagsFor(rules, commit)
+  commit.managers = unique(touched.flatMap((p) => p.managers))
+  commit.tools = unique(commit.files.flatMap((file) => rules.tools(file.path)))
+  commit.libraries = changedLibraries(touched, commit)
+  assignTrailers(commit, message, policy.trailerKeys)
+  return {
+    commit,
+    /**
+     * Detach project data before exposing it to a report.
+     * @returns Deep copy of the revision inventory.
+     */
+    projects: () => structuredClone([...current.values()]),
+  }
 }
 
 /**
@@ -91,104 +257,9 @@ function labels(rules: Record<string, string[]>) {
 export function inventory(reader: Reader, policy: Discovery) {
   if (!Number.isSafeInteger(policy.batchFiles) || policy.batchFiles < 1)
     throw new RangeError('Expected a positive inventory batch size')
-  const languages = labels(policy.languages)
-  const manifests = labels(policy.manifests)
-  const tools = labels(policy.tools)
-  const managers = policy.managers.map((rule) => ({
-    ...rule,
-    test: matcher(rule.markers),
-  }))
-  const marker = matcher([
-    ...Object.values(policy.manifests).flat(),
-    ...Object.values(policy.tools).flat(),
-    ...policy.managers.flatMap((rule) => rule.markers),
-  ])
-  const cache = new Map<string, Map<string, Project>>()
-
-  /**
-   * Infer project boundaries and read supported manifests for one revision.
-   * @param id - Commit object ID.
-   * @returns Project records indexed by root.
-   * @throws When the repository reader fails.
-   */
-  function inspect(id: string) {
-    const projects = new Map<string, Project>()
-    /**
-     * Resolve or initialize the current revision’s project record.
-     * @param root - Project root path.
-     * @returns The scan-local project accumulator.
-     */
-    function project(root: string) {
-      const item: Project = projects.get(root) ?? {
-        root,
-        ecosystems: [],
-        managers: [],
-        manifests: [],
-        tools: [],
-        libraries: [],
-        unparsed: [],
-      }
-      projects.set(root, item)
-      return item
-    }
-    const files = reader.tree(id).filter((file) => marker(file.path))
-    const paths: string[] = []
-    const markers = new Map<string, string[]>()
-    for (const { path, bytes } of files) {
-      const root = folder(path)
-      for (const m of managers.filter((m) => m.test(path))) {
-        const key = JSON.stringify([root, m.ecosystem])
-        markers.set(key, [...(markers.get(key) ?? []), m.manager])
-      }
-      const found = manifests(path)
-      if (!found.length) continue
-      const target = project(root)
-      target.manifests.push(path)
-      target.ecosystems = unique([...target.ecosystems, ...found])
-      if (bytes <= policy.maxBytes && !path.includes('\n')) paths.push(path)
-      else target.unparsed.push(path)
-    }
-    for (let i = 0; i < paths.length; i += policy.batchFiles) {
-      const batch = paths.slice(i, i + policy.batchFiles)
-      const contents = reader.sources({ id, parents: [] }, batch)
-      for (const path of batch) {
-        const target = project(folder(path))
-        const source = contents.get(path)
-        if (!source) {
-          target.unparsed.push(path)
-          continue
-        }
-        const info = dependencies(path, source.after)
-        if (!info.parsed) target.unparsed.push(path)
-        target.libraries = unique([...target.libraries, ...info.libraries])
-        if (info.declared)
-          markers.set(JSON.stringify([target.root, 'Node']), [
-            ...(markers.get(JSON.stringify([target.root, 'Node'])) ?? []),
-            info.declared,
-          ])
-      }
-    }
-    for (const { path } of files) {
-      const names = tools(path)
-      if (names.length) {
-        const target = project(
-          lineage(folder(path)).find((p) => projects.has(p)) ?? '.',
-        )
-        target.tools = unique([...target.tools, ...names])
-      }
-    }
-    for (const item of projects.values()) {
-      for (const ecosystem of item.ecosystems) {
-        for (const root of lineage(item.root)) {
-          const matches = markers.get(JSON.stringify([root, ecosystem]))
-          if (matches) {
-            item.managers = unique([...item.managers, ...matches])
-            break
-          }
-        }
-      }
-    }
-    return projects
+  const state: State = {
+    context: { reader, policy, rules: discoveryRules(policy) },
+    cache: new Map(),
   }
   /**
    * Associate the revision with projects from its current and first-parent inventories.
@@ -202,69 +273,7 @@ export function inventory(reader: Reader, policy: Discovery) {
     input: Readonly<Commit>,
     message: string,
     selected?: ReadonlySet<string>,
-  ) => {
-    const commit = { ...input, files: input.files.map((file) => ({ ...file })) }
-    const [parent] = commit.parents
-    const prior = parent
-      ? (cache.get(parent) ??
-        (selected?.has(parent) ? inspect(parent) : undefined))
-      : undefined
-    const current =
-      prior && !commit.files.some((file) => marker(file.path))
-        ? prior
-        : inspect(commit.id)
-    cache.set(commit.id, current)
-    if (cache.size > 64) cache.delete(String(cache.keys().next().value))
-    const touched = new Set<Project>()
-    const changedTools: string[] = []
-    const tagSet = new Set(commit.tags)
-    for (const file of commit.files) {
-      const root =
-        lineage(folder(file.path)).find(
-          (path) => current.has(path) || prior?.has(path),
-        ) ?? '.'
-      file.project = root
-      file.language = languages(file.path)[0]
-      const item = current.get(root) ?? prior?.get(root)
-      if (item) touched.add(item)
-      changedTools.push(...tools(file.path))
-      if (manifests(file.path).length) tagSet.add('Manifest')
-      if (marker(file.path)) tagSet.add('Configuration')
-    }
-    if (new Set(commit.files.map((file) => file.project)).size > 1)
-      tagSet.add('Cross-project')
-    commit.tags = [...tagSet]
-    commit.managers = unique([...touched].flatMap((p) => p.managers))
-    commit.tools = unique(changedTools)
-    const changedPaths = new Set(commit.files.map((f) => f.path))
-    commit.libraries = unique(
-      [...touched]
-        .filter((p) => p.manifests.some((path) => changedPaths.has(path)))
-        .flatMap((p) => p.libraries),
-    )
-    const footer =
-      message
-        .trim()
-        .split(/\r?\n\s*\r?\n/)
-        .slice(1)
-        .at(-1) ?? ''
-    commit.coauthored = /^co-authored-by:\s*\S/im.test(footer)
-    commit.trailers = footer
-      .split(/\r?\n/)
-      .filter((line) =>
-        policy.trailerKeys.some((key) =>
-          line.toLowerCase().startsWith(key.toLowerCase() + ':'),
-        ),
-      )
-    return {
-      commit,
-      /**
-       * Detach project data before exposing it to a report.
-       * @returns Deep copy of the revision inventory.
-       */
-      projects: () => structuredClone([...current.values()]),
-    }
-  }
+  ) => enrichCommit(state, input, message, selected)
   /**
    * Restore the current project inventory when the selected HEAD is a checkpoint hit.
    * @param id - Previously analyzed revision still reachable from HEAD.
@@ -272,9 +281,11 @@ export function inventory(reader: Reader, policy: Discovery) {
    * @throws If the repository cannot supply the requested tree or sources.
    */
   function restore(id: string) {
-    const projects = cache.get(id) ?? inspect(id)
-    cache.set(id, projects)
-    if (cache.size > 64) cache.delete(String(cache.keys().next().value))
+    const projects = remember(
+      state,
+      id,
+      state.cache.get(id) ?? inspectProjects(state.context, id),
+    )
     return structuredClone([...projects.values()])
   }
   return Object.assign(enrich, { restore })

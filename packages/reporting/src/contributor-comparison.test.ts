@@ -82,17 +82,15 @@ describe('contributor-comparison.ts', () => {
       const selected = rows
         .slice(0, 3)
         .map((row) => ({ ...row, files: [file] }))
-      expect(query(selected, 'tests').rows[0]?.rates.tests).toEqual({
-        hits: 3,
-        eligible: 3,
+      expect(query(selected, 'tests').rows[0]).toMatchObject({
+        rates: { tests: { hits: 3, eligible: 3 } },
       })
-      expect(query(selected, 'docs').rows[0]?.rates.docs).toEqual({
-        hits: 0,
-        eligible: 3,
+      expect(query(selected, 'docs').rows[0]).toMatchObject({
+        rates: { docs: { hits: 0, eligible: 3 } },
       })
-      expect(query(group('external', 1, 0), 'docs').rows[0]?.author).toBe(
-        'external',
-      )
+      expect(query(group('external', 1, 0), 'docs').rows[0]).toMatchObject({
+        author: 'external',
+      })
       expect(query([], 'docs').rows).toEqual([])
     })
   })
@@ -108,8 +106,10 @@ describe('contributor-comparison.ts', () => {
         ['few', null],
         ['tiny', null],
       ])
-      expect(result.rows[0]?.rates.tests).toEqual({ hits: 3, eligible: 5 })
-      expect(result.rows[0]?.examples).toHaveLength(5)
+      const [top] = result.rows
+      assertFixture(top)
+      expect(top.rates.tests).toEqual({ hits: 3, eligible: 5 })
+      expect(top.examples).toHaveLength(5)
       expect(comparisonNote(result)).toContain('Highest rate')
       expect(report).toEqual(prior)
       for (const key of measures) {
@@ -154,7 +154,7 @@ describe('contributor-comparison.ts', () => {
         legacy: 1,
       })
       expect(result.qualified).toBe(1)
-      expect(result.rows[0]?.rank).toBeNull()
+      expect(result.rows[0]).toMatchObject({ rank: null })
       expect(comparisonNote(result)).toContain('Rescan')
       expect(compareContributors(report, [], 'gains').rows).toEqual([])
     })

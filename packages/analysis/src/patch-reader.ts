@@ -2,6 +2,18 @@
 import type { ChangedFile, ChangedRange, PatchFile } from '@commit-fit/domain'
 import { collectSignal, type Candidates } from './patch-signals.js'
 
+/**
+ * Read the declared symbol of an added line.
+ * @param row - One added line.
+ * @returns The declared name, if the line declares one.
+ */
+function symbolsIn(row: string) {
+  const match = /\b(?:function|class|def|fn|func|interface|const)\s+(\w+)/.exec(
+    row,
+  )
+  return match?.slice(1) ?? []
+}
+
 /** Retain the cursor only for the lifetime of one patch. */
 class PatchCursor {
   readonly symbols: string[] = []
@@ -12,6 +24,26 @@ class PatchCursor {
   private after = 0
   private inHunk = false
   private range: ChangedRange | undefined
+  private readonly lines = new Map<string, (row: string) => void>([
+    [
+      ' ',
+      () => {
+        this.context()
+      },
+    ],
+    [
+      '+',
+      (row) => {
+        this.added(row)
+      },
+    ],
+    [
+      '-',
+      () => {
+        this.removed()
+      },
+    ],
+  ])
   /**
    * Attach the cursor to the result rows.
    * @param files - Files in patch order.
@@ -23,41 +55,59 @@ class PatchCursor {
    * @throws When a changed line has no matching file.
    */
   accept(row: string) {
-    if (row.startsWith('diff --git ')) {
-      // A type change, such as a file becoming a symlink, is one statistics
-      // row but two patch sections under the same header. Without rename
-      // detection, different files never share a header.
-      if (row !== this.header) this.file++
-      this.header = row
-      this.inHunk = false
-      this.range = undefined
-      return
-    }
+    if (this.section(row) || this.hunk(row)) return
+    this.body(row)
+  }
+  /**
+   * Route a hunk line by its marker and skip anything outside a hunk.
+   * @param row - One unified diff line.
+   * @throws When a changed line has no matching file.
+   */
+  private body(row: string) {
+    if (this.inHunk) this.lines.get(row.charAt(0))?.(row)
+  }
+  /**
+   * Start the patch section of a file.
+   * @param row - One unified diff line.
+   * @returns Whether the line is a file header.
+   */
+  private section(row: string) {
+    if (!row.startsWith('diff --git ')) return false
+    // A type change, such as a file becoming a symlink, is one statistics
+    // row but two patch sections under the same header. Without rename
+    // detection, different files never share a header.
+    if (row !== this.header) this.file++
+    this.header = row
+    this.inHunk = false
+    this.range = undefined
+    return true
+  }
+  /**
+   * Start a hunk at the offsets of its header.
+   * @param row - One unified diff line.
+   * @returns Whether the line is a hunk header.
+   */
+  private hunk(row: string) {
     const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(row)
-    if (hunk) {
-      this.before = Number(hunk[1])
-      this.after = Number(hunk[2])
-      this.inHunk = true
-      this.range = undefined
-      return
-    }
-    if (!this.inHunk) return
-    if (row.startsWith(' ')) {
-      this.before++
-      this.after++
-      this.range = undefined
-      return
-    }
-    if (!row.startsWith('+') && !row.startsWith('-')) return
-
-    this.change(row)
+    if (!hunk) return false
+    this.before = Number(hunk[1])
+    this.after = Number(hunk[2])
+    this.inHunk = true
+    this.range = undefined
+    return true
+  }
+  /** Advance both sides past an unchanged line and close the current range. */
+  private context() {
+    this.before++
+    this.after++
+    this.range = undefined
   }
   /**
    * Merge adjacent additions and removals into a single hunk range.
-   * @param row - One changed line.
+   * @returns The current file and its open range.
    * @throws When no file corresponds to this hunk.
    */
-  private change(row: string) {
+  private open() {
     const current = this.files[this.file]
     if (!current) throw Error('Unmatched patch file')
     if (!this.range) {
@@ -69,17 +119,26 @@ class PatchCursor {
       }
       current.ranges.push(this.range)
     }
-    if (row.startsWith('-')) {
-      this.before++
-      this.range.deleted++
-    } else {
-      this.range.added++
-      collectSignal(this.candidates, current.path, this.after++, row)
-      const symbol = row.match(
-        /\b(?:function|class|def|fn|func|interface|const)\s+(\w+)/,
-      )?.[1]
-      if (symbol && this.symbols.length < 5) this.symbols.push(symbol)
-    }
+    return { current, range: this.range }
+  }
+  /**
+   * Count one removed line in the open range.
+   * @throws When no file corresponds to this hunk.
+   */
+  private removed() {
+    this.open().range.deleted++
+    this.before++
+  }
+  /**
+   * Count one added line and collect its symbol hint and rule evidence.
+   * @param row - One added line.
+   * @throws When no file corresponds to this hunk.
+   */
+  private added(row: string) {
+    const { current, range } = this.open()
+    range.added++
+    collectSignal(this.candidates, current.path, this.after++, row)
+    if (this.symbols.length < 5) this.symbols.push(...symbolsIn(row))
   }
 }
 /** Changed line ranges, signal candidates and the bounded diff of one patch. */

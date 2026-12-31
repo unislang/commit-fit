@@ -112,6 +112,17 @@ describe('signals.ts', () => {
         }),
       ).toMatchObject({ budgetSkipped: 1, coupled: [] })
       expect(result.skipped).toBe(1)
+      const hubs = coupling([third, { ...third, id: 'e' }], {
+        ...policy,
+        cochangeMaxFiles: 3,
+        couplingNeighbors: 2,
+      })
+      expect(hubs.coupled).toEqual([
+        { a: 'b', b: 'new', ids: ['c', 'e'] },
+        { a: 'b', b: 'c', ids: ['c', 'e'] },
+        { a: 'c', b: 'new', ids: ['c', 'e'] },
+      ])
+      expect(hubs.hubs.map((hub) => hub.path)).toEqual(['b', 'new', 'c'])
       expect(result.coupled).toEqual([{ a: 'a', b: 'z', ids: ['a', 'b'] }])
       expect(inventory(all, policy)[0]).toMatchObject({
         complex: true,

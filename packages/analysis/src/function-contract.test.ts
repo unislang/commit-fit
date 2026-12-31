@@ -1,10 +1,25 @@
 /** @file Test contract gaps and parameter pressure independently of cyclomatic changes. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
-import { defaults } from '@commit-fit/domain'
+import {
+  defaults,
+  type DocumentationMode,
+  type SourcePair,
+} from '@commit-fit/domain'
 import { compareComplexity } from './complexity.js'
 
 describe('function-contract.ts', () => {
+  /**
+   * List the structural observations of one comparison.
+   * @param pair - Base and updated source.
+   * @param documentation - Documentation scope.
+   * @returns Observations, or none when the comparison reports no growth.
+   */
+  function structural(pair: SourcePair, documentation: DocumentationMode) {
+    const policy = { ...defaults.analysis.complexity, documentation }
+    return compareComplexity(pair, 'ts', policy).observations ?? []
+  }
+
   /**
    * Compare TypeScript sources with the configured contract policy.
    * @param after - Updated source.
@@ -15,14 +30,9 @@ describe('function-contract.ts', () => {
   function observe(
     after: string,
     before = '',
-    documentation: 'named' | 'exports' | 'off' = 'exports',
+    documentation: DocumentationMode = 'exports',
   ) {
-    return (
-      compareComplexity({ before, after }, 'ts', {
-        ...defaults.analysis.complexity,
-        documentation,
-      }).observations ?? []
-    )
+    return structural({ before, after }, documentation)
   }
 
   beforeEach(vi.clearAllMocks)
@@ -64,7 +74,9 @@ describe('function-contract.ts', () => {
           after: 5,
         },
       ])
-      expect(observe(fn, documented)[0]?.advice).toContain('@param b')
+      expect(
+        observe(fn, documented).map((o) => o.advice.includes('@param b')),
+      ).toEqual([true])
       expect(observe(fn, fn)).toEqual([])
       expect(observe(fn, '', 'off')).toEqual([])
       expect(
@@ -81,14 +93,16 @@ describe('function-contract.ts', () => {
         ),
       ).toEqual([])
       expect(
-        observe('/** @param x - input */ export function f(x){}')[0]?.after,
-      ).toBe(1)
+        observe('/** @param x - input */ export function f(x){}'),
+      ).toMatchObject([{ after: 1 }])
       expect(
         observe(
           '/** Use. @param {number} [x=1] - value @return value */ export const f=(x=1)=>x',
         ),
       ).toEqual([])
-      expect(observe('export const f=({x}:{x:number})=>x')[0]?.after).toBe(2)
+      expect(observe('export const f=({x}:{x:number})=>x')).toMatchObject([
+        { after: 2 },
+      ])
     })
     it('should inspect methods, class fields and named properties', () => {
       const code =

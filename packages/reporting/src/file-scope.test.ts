@@ -2,7 +2,7 @@
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import type { Commit, Finding } from '@commit-fit/domain'
-import { scopeCommit } from './file-scope.js'
+import { locatedPaths, scopeCommit } from './file-scope.js'
 
 describe('file-scope.ts', () => {
   beforeEach(vi.clearAllMocks)
@@ -88,6 +88,47 @@ describe('file-scope.ts', () => {
         [],
       )
       expect(c.files).toHaveLength(2)
+    })
+  })
+
+  describe('locatedPaths', () => {
+    const finding: Finding = { severity: 'medium', rule: 'audit', detail: 'x' }
+    const base: Commit = {
+      id: 'id',
+      name: 'a',
+      author: 'a',
+      email: '',
+      date: 'today',
+      parents: [],
+      title: 'a',
+      subject: '',
+      type: 'feat',
+      scope: '',
+      summary: '',
+      feature: 'x',
+      reviewed: 'rules',
+      links: [],
+      added: 0,
+      deleted: 0,
+      files: [],
+      findings: [],
+    }
+
+    it('should list each located path once and skip whole-commit findings', () => {
+      const located = {
+        ...finding,
+        location: { path: 'a.ts', basis: 'pattern' as const },
+      }
+      const other = {
+        ...finding,
+        location: { path: 'b.ts', basis: 'pattern' as const },
+      }
+      const findings = [finding, located, located, other]
+      expect([...locatedPaths({ ...base, findings })]).toEqual(['a.ts', 'b.ts'])
+    })
+
+    it('should return no paths when no finding names a file', () => {
+      expect(locatedPaths({ ...base, findings: [finding] }).size).toBe(0)
     })
   })
 })

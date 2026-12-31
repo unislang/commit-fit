@@ -8,10 +8,6 @@
     "score": 84
   },
   {
-    "key": "apps/cli/src/commands/portfolio.ts · ) => { · max-lines-per-function",
-    "score": 43
-  },
-  {
     "key": "apps/cli/src/commands/portfolio.ts · export function registerPortfolio(cli: Command) { · max-lines-per-function",
     "score": 157
   },
@@ -28,16 +24,8 @@
     "score": 38
   },
   {
-    "key": "apps/cli/src/github-clone.ts · async function acquire( · max-lines-per-function",
-    "score": 85
-  },
-  {
     "key": "apps/cli/src/github-clone.ts · export function cloneTransport( · max-lines-per-function",
     "score": 129
-  },
-  {
-    "key": "apps/cli/src/github-rest.ts · async function get( · max-lines-per-function",
-    "score": 38
   },
   {
     "key": "apps/cli/src/github-rest.ts · export function githubRest( · max-lines-per-function",
@@ -48,84 +36,8 @@
     "score": 144
   },
   {
-    "key": "apps/cli/src/portfolio-runner.ts · export async function publishPortfolio( · max-lines-per-function",
-    "score": 85
-  },
-  {
-    "key": "apps/cli/src/report-store.ts · export function saveBundle( · max-lines-per-function",
-    "score": 47
-  },
-  {
-    "key": "apps/cli/src/repository-health.ts · export async function attachHealth( · max-lines-per-function",
-    "score": 56
-  },
-  {
-    "key": "apps/cli/src/scan-history.ts · async function collect( · max-lines-per-function",
-    "score": 52
-  },
-  {
-    "key": "apps/cli/src/scan-history.ts · async function measureRevision( · max-lines-per-function",
-    "score": 42
-  },
-  {
     "key": "packages/ai/src/mastra/agents/patch-reviewer.ts · export function reviewer( · max-lines-per-function",
     "score": 52
-  },
-  {
-    "key": "packages/ai/src/model-provider.ts · }) => { · max-lines-per-function",
-    "score": 45
-  },
-  {
-    "key": "packages/analysis/src/complexity.ts · export function measureComplexity( · max-lines-per-function",
-    "score": 133
-  },
-  {
-    "key": "packages/analysis/src/contributor-profiles.ts · export function compile( · max-lines-per-function",
-    "score": 80
-  },
-  {
-    "key": "packages/analysis/src/dependencies.ts · export function dependencies(path: string, body: string) { · max-lines-per-function",
-    "score": 52
-  },
-  {
-    "key": "packages/analysis/src/function-contract.ts · export function functionContract( · max-lines-per-function",
-    "score": 38
-  },
-  {
-    "key": "packages/analysis/src/health.ts · export async function evaluateHealth( · max-lines-per-function",
-    "score": 44
-  },
-  {
-    "key": "packages/analysis/src/inventory.ts · ) => { · max-lines-per-function",
-    "score": 63
-  },
-  {
-    "key": "packages/analysis/src/inventory.ts · export function inventory(reader: Reader, policy: Discovery) { · max-lines-per-function",
-    "score": 161
-  },
-  {
-    "key": "packages/analysis/src/inventory.ts · function inspect(id: string) { · max-lines-per-function",
-    "score": 74
-  },
-  {
-    "key": "packages/analysis/src/patch-signals.ts · export function patchSignals( · max-lines-per-function",
-    "score": 37
-  },
-  {
-    "key": "packages/analysis/src/patch-signals.ts · function findingsFor( · max-lines-per-function",
-    "score": 53
-  },
-  {
-    "key": "packages/analysis/src/sbom.ts · export function parseSbom( · max-lines-per-function",
-    "score": 74
-  },
-  {
-    "key": "packages/composition/src/compile.ts · function compileOne(def: Definition, catalog: Map<string, Block>) { · max-lines-per-function",
-    "score": 97
-  },
-  {
-    "key": "packages/dashboard/src/browser/activity-banner.ts · export function showActivity(container: HTMLElement, report: Report) { · max-lines-per-function",
-    "score": 41
   },
   {
     "key": "packages/dashboard/src/browser/activity-track.ts · export function activityTrack(controls: HTMLElement) { · max-lines-per-function",
@@ -136,32 +48,8 @@
     "score": 174
   },
   {
-    "key": "packages/dashboard/src/browser/application/selection.ts · function chipsForSelection() { · max-lines-per-function",
-    "score": 45
-  },
-  {
     "key": "packages/dashboard/src/browser/change-files.ts · export function changeFiles( · max-lines-per-function",
     "score": 142
-  },
-  {
-    "key": "packages/dashboard/src/browser/change-files.ts · function draw() { · max-lines-per-function",
-    "score": 54
-  },
-  {
-    "key": "packages/dashboard/src/browser/change-files.ts · function footprint( · max-lines-per-function",
-    "score": 40
-  },
-  {
-    "key": "packages/dashboard/src/browser/change-files.ts · pages(list, files, 'paths', (row, f) => { · max-lines-per-function",
-    "score": 46
-  },
-  {
-    "key": "packages/dashboard/src/browser/diagram.ts · async function render() { · max-lines-per-function",
-    "score": 43
-  },
-  {
-    "key": "packages/dashboard/src/browser/diagram.ts · export function diagram(c: Commit, start: number) { · max-lines-per-function",
-    "score": 93
   },
   {
     "key": "packages/dashboard/src/browser/diagram.ts · export function showCoupling( · max-lines-per-function",
@@ -172,10 +60,6 @@
     "score": 103
   },
   {
-    "key": "packages/dashboard/src/browser/diff-summary.ts · function comparison(host: HTMLElement, sums: ReadonlyMap<number, number>) { · max-lines-per-function",
-    "score": 48
-  },
-  {
     "key": "packages/dashboard/src/browser/diff-timeline.ts · export function diffTimeline(chronological: Commit[]) { · max-lines-per-function",
     "score": 67
   },
@@ -184,24 +68,12 @@
     "score": 116
   },
   {
-    "key": "packages/dashboard/src/browser/file-map.ts · function draw(offset: number) { · max-lines-per-function",
-    "score": 45
-  },
-  {
     "key": "packages/dashboard/src/browser/file-map.ts · function seriesFor(tiles: Tile[]): TreemapSeriesOption { · max-lines-per-function",
     "score": 47
   },
   {
-    "key": "packages/dashboard/src/browser/health.ts · export function showHealth( · max-lines-per-function",
-    "score": 39
-  },
-  {
     "key": "packages/dashboard/src/browser/health.ts · function automation(root: HTMLElement, data: Automation) { · max-lines-per-function",
     "score": 46
-  },
-  {
-    "key": "packages/dashboard/src/browser/health.ts · function criteriaTable( · max-lines-per-function",
-    "score": 38
   },
   {
     "key": "packages/dashboard/src/browser/health.ts · function dependencies(root: HTMLElement, data: Sbom) { · max-lines-per-function",
@@ -224,68 +96,8 @@
     "score": 106
   },
   {
-    "key": "packages/dashboard/src/browser/hotspots.ts · function draw() { · max-lines-per-function",
-    "score": 67
-  },
-  {
-    "key": "packages/dashboard/src/browser/navigation.ts · export function pageNavigation(header: HTMLElement, main: HTMLElement) { · max-lines-per-function",
-    "score": 48
-  },
-  {
-    "key": "packages/dashboard/src/browser/outcome-comparison.ts · export function comparisons( · max-lines-per-function",
-    "score": 37
-  },
-  {
-    "key": "packages/dashboard/src/browser/outcome-view.ts · function historyView( · max-lines-per-function",
-    "score": 47
-  },
-  {
     "key": "packages/dashboard/src/browser/outcome-view.ts · function methodology(panel: HTMLElement, trials: boolean) { · max-lines-per-function",
     "score": 42
-  },
-  {
-    "key": "packages/dashboard/src/browser/outcome-view.ts · function trialsView( · max-lines-per-function",
-    "score": 57
-  },
-  {
-    "key": "packages/dashboard/src/browser/outcome-view.ts · paginate(controls, experiments, 'tasks', { size: 1 }, (items) => { · max-lines-per-function",
-    "score": 41
-  },
-  {
-    "key": "packages/dashboard/src/browser/portfolio-coverage.ts · export function portfolioCoverage(root: HTMLElement, portfolio: Portfolio) { · max-lines-per-function",
-    "score": 78
-  },
-  {
-    "key": "packages/dashboard/src/browser/portfolio-coverage.ts · function render(owner: string) { · max-lines-per-function",
-    "score": 66
-  },
-  {
-    "key": "packages/dashboard/src/browser/portfolio.ts · export function showPortfolio( · max-lines-per-function",
-    "score": 128
-  },
-  {
-    "key": "packages/dashboard/src/browser/portfolio.ts · function draw() { · max-lines-per-function",
-    "score": 40
-  },
-  {
-    "key": "packages/dashboard/src/browser/portfolio.ts · function healthSummary(card: HTMLElement, row: PortfolioRepository) { · max-lines-per-function",
-    "score": 59
-  },
-  {
-    "key": "packages/dashboard/src/browser/portfolio.ts · function repositoryCard(row: PortfolioRepository) { · max-lines-per-function",
-    "score": 37
-  },
-  {
-    "key": "packages/dashboard/src/browser/project-tree.ts · export function projectTree( · max-lines-per-function",
-    "score": 83
-  },
-  {
-    "key": "packages/dashboard/src/browser/project-tree.ts · function children(parent: HTMLElement, branch: Branch) { · max-lines-per-function",
-    "score": 42
-  },
-  {
-    "key": "packages/dashboard/src/browser/quality-chart.ts · export function qualityOptions( · max-lines-per-function",
-    "score": 130
   },
   {
     "key": "packages/dashboard/src/browser/review-queue.ts · export function reviewQueue( · max-lines-per-function",
@@ -296,91 +108,15 @@
     "score": 52
   },
   {
-    "key": "packages/dashboard/src/browser/role-client.ts · export function roleClient( · max-lines-per-function",
-    "score": 76
-  },
-  {
-    "key": "packages/dashboard/src/browser/role-client.ts · function read( · max-lines-per-function",
-    "score": 53
-  },
-  {
     "key": "packages/dashboard/src/browser/role-client.ts · function transfer( · max-lines-per-function",
     "score": 52
-  },
-  {
-    "key": "packages/dashboard/src/browser/role-worker.ts · export function roleReader() { · max-lines-per-function",
-    "score": 47
   },
   {
     "key": "packages/dashboard/src/browser/scope.ts · export function scope(root: HTMLElement, data: Report, change: () => void) { · max-lines-per-function",
     "score": 98
   },
   {
-    "key": "packages/dashboard/src/browser/time-inspector.ts · export function inspectPeriod( · max-lines-per-function",
-    "score": 127
-  },
-  {
-    "key": "packages/dashboard/src/history.ts · export function encodeSnapshot(report: Report | Portfolio) { · max-lines-per-function",
-    "score": 36
-  },
-  {
-    "key": "packages/domain/src/metrics.ts · export function matchesSearch(c: Commit, query: string): boolean { · max-lines-per-function",
-    "score": 44
-  },
-  {
-    "key": "packages/git/src/rewrite.ts · export function planRewrite( · max-lines-per-function",
-    "score": 44
-  },
-  {
-    "key": "packages/git/src/rewrite.ts · function transform( · max-lines-per-function",
-    "score": 36
-  },
-  {
-    "key": "packages/replay/src/acceptance.ts · export function acceptance(files: Files, check: TaskCheck) { · max-lines-per-function",
-    "score": 50
-  },
-  {
-    "key": "packages/replay/src/evaluate.ts · export function evaluateComplexity( · max-lines-per-function",
-    "score": 47
-  },
-  {
-    "key": "packages/replay/src/manifest.ts · export function prepare(repo: string, file: string, settings: Settings) { · max-lines-per-function",
-    "score": 96
-  },
-  {
     "key": "packages/replay/src/mastra/agents/implementer.ts · export async function implement( · max-lines-per-function",
     "score": 107
-  },
-  {
-    "key": "packages/replay/src/replay.ts · export async function replay( · max-lines-per-function",
-    "score": 53
-  },
-  {
-    "key": "packages/reporting/src/contributor-evidence.ts · function qualityIndex(report: Report) { · max-lines-per-function",
-    "score": 38
-  },
-  {
-    "key": "packages/reporting/src/file-scope.ts · export function scopeCommit(commit: Commit, scope: FileScope): Commit { · max-lines-per-function",
-    "score": 40
-  },
-  {
-    "key": "packages/reporting/src/quality.ts · export function qualitySeries( · max-lines-per-function",
-    "score": 81
-  },
-  {
-    "key": "packages/reporting/src/replay-outcomes.ts · export function replayOutcomes(task: TaskResult, minimum: number) { · max-lines-per-function",
-    "score": 76
-  },
-  {
-    "key": "packages/reporting/src/review-history.ts · export function reviewHistory( · max-lines-per-function",
-    "score": 45
-  },
-  {
-    "key": "packages/reporting/src/signals.ts · export function inventory(commits: Commit[], policy: Reporting) { · max-lines-per-function",
-    "score": 43
-  },
-  {
-    "key": "packages/reporting/src/summary.ts · export function portfolioEntry( · max-lines-per-function",
-    "score": 39
   }
 ]

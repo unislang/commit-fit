@@ -5,6 +5,16 @@ import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { screenings } from './screenings.js'
 
 describe('screenings.ts', () => {
+  /**
+   * Click one of the matching controls when it exists.
+   * @param root - Diagnostics region.
+   * @param selector - CSS selector.
+   * @param index - Position among the matches.
+   */
+  function press(root: HTMLElement, selector: string, index: number) {
+    root.querySelectorAll<HTMLButtonElement>(selector)[index]?.click()
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -28,9 +38,9 @@ describe('screenings.ts', () => {
         select,
       )
       expect(root.querySelectorAll('section')).toHaveLength(5)
-      root.querySelectorAll<HTMLButtonElement>('.pager button')[1]?.click()
+      press(root, '.pager button', 1)
       expect(root.querySelector('section')?.textContent).toContain('evidence 5')
-      root.querySelector<HTMLButtonElement>('.link')?.click()
+      press(root, '.link', 0)
       expect(select).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ ids: ['5'] }),
       )

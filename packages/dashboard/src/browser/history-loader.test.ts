@@ -6,6 +6,38 @@ import { loadHistory } from './history-loader.js'
 import { analyze } from '@commit-fit/analysis'
 
 describe('history-loader.ts', () => {
+  /**
+   * Read whether the report region is concealed.
+   * @returns Hidden state, when the region exists.
+   */
+  function concealed() {
+    return document.querySelector('main')?.hidden
+  }
+
+  /**
+   * Read the failure notice.
+   * @returns Alert text, when an alert is displayed.
+   */
+  function alert() {
+    return document.querySelector('[role="alert"]')?.textContent
+  }
+
+  /**
+   * Embed one history block holding a single row.
+   * @param row - Serializable commit.
+   * @param offset - Position of the row in the history.
+   */
+  function embed(row: object, offset: number) {
+    const script = document.createElement('script')
+    script.type = 'application/json'
+    script.dataset.history = ''
+    script.textContent = JSON.stringify({
+      offset,
+      rows: [{ ...row, id: String(offset) }],
+    })
+    document.body.append(script)
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -33,23 +65,15 @@ describe('history-loader.ts', () => {
         commits: [],
         history: { version: 1, count: 2 },
       }
-      for (let i = 0; i < 2; i++) {
-        const script = document.createElement('script')
-        script.type = 'application/json'
-        script.dataset.history = ''
-        script.textContent = JSON.stringify({
-          offset: i,
-          rows: [{ ...row, id: String(i) }],
-        })
-        document.body.append(script)
-      }
+      embed(row, 0)
+      embed(row, 1)
       vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValue(24)
       const ready = vi.fn()
       const done = loadHistory(header, ready)
-      expect(document.querySelector('main')?.hidden).toBe(true)
+      expect(concealed()).toBe(true)
       expect(document.body.textContent).toContain('Opening 1 of 2')
       await done
-      expect(document.querySelector('main')?.hidden).toBe(false)
+      expect(concealed()).toBe(false)
       expect(document.querySelector('script')).toBeNull()
       expect(document.querySelector('[role="status"]')).toBeNull()
       expect(ready).toHaveBeenCalledExactlyOnceWith(
@@ -69,9 +93,7 @@ describe('history-loader.ts', () => {
           ],
         }),
       )
-      expect(document.querySelector('[role="alert"]')?.textContent).toContain(
-        'Regenerate',
-      )
+      expect(alert()).toContain('Regenerate')
     })
   })
 })

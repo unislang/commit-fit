@@ -10,6 +10,26 @@ import type { Commit } from '@commit-fit/domain'
  */
 const fmt = (value: number) => value.toLocaleString()
 /**
+ * Count the files and lines a revision changed.
+ * @param c - Hovered commit.
+ * @returns File count followed by added and deleted lines.
+ */
+function churn(c: Commit) {
+  const files = c.files.length === 1 ? ' file · +' : ' files · +'
+  return fmt(c.files.length) + files + fmt(c.added) + ' / −' + fmt(c.deleted)
+}
+/**
+ * Describe the complexity of a revision as a starting score, a change or unmeasured.
+ * @param c - Hovered commit.
+ * @returns Complexity suffix for the tooltip.
+ */
+function score(c: Commit) {
+  if (!c.complexity) return ' · CC unmeasured'
+  return c.baseline
+    ? ' · Baseline CC ' + fmt(c.complexity.after)
+    : ' · ΔCC ' + fmt(c.complexity.delta)
+}
+/**
  * Summarize a revision for the chart tooltip.
  * @param c - Optional hovered commit.
  * @returns Readable summary or empty text.
@@ -24,16 +44,7 @@ export function describe(c: Commit | undefined) {
       c.id.slice(0, 9),
     c.title,
     c.summary.slice(0, 140),
-    fmt(c.files.length) +
-      (c.files.length === 1 ? ' file · +' : ' files · +') +
-      fmt(c.added) +
-      ' / −' +
-      fmt(c.deleted) +
-      (c.complexity
-        ? c.baseline
-          ? ' · Baseline CC ' + fmt(c.complexity.after)
-          : ' · ΔCC ' + fmt(c.complexity.delta)
-        : ' · CC unmeasured'),
+    churn(c) + score(c),
   ]
   return text
     .map((line) =>
@@ -86,7 +97,7 @@ export function diffTimeline(chronological: Commit[]) {
        * @returns Commit description.
        */
       formatter: (params) => {
-        const first = Array.isArray(params) ? params[0] : params
+        const [first] = [params].flat()
         return describe(chronological[first?.dataIndex ?? -1])
       },
     },

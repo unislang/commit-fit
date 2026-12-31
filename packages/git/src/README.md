@@ -6,7 +6,7 @@ Read patch metadata, streamed diffs and source pairs while keeping rewrite plann
 
 ## Structure
 
-[repository.ts](repository.ts) runs Git. [git-output.ts](git-output.ts) parses bytes. [rewrite.ts](rewrite.ts) plans title replacements. [index.ts](index.ts) exports the adapter.
+[repository.ts](repository.ts) runs Git through [connection.ts](connection.ts), streams large diffs with [patch-stream.ts](patch-stream.ts) and reads file contents in batches with [source-batches.ts](source-batches.ts). [git-output.ts](git-output.ts) parses bytes. [rewrite.ts](rewrite.ts) plans title replacements. [index.ts](index.ts) exports the adapter.
 
 ## Expectations
 

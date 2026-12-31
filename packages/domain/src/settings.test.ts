@@ -9,6 +9,20 @@ describe('settings.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('settingsSchema.parse', () => {
+    it.each([
+      ['http://localhost:11434/v1', true],
+      ['https://api.example.org/v1', true],
+      ['ftp://localhost/v1', false],
+      ['https://user@example.org/v1', false],
+      ['https://:secret@example.org/v1', false],
+      ['https://example.org/v1?key=1', false],
+      ['https://example.org/v1#models', false],
+    ])('should validate the provider URL %s as %s', (url, valid) => {
+      expect(
+        settingsSchema.safeParse({ providers: { local: { url } } }).success,
+      ).toBe(valid)
+    })
+
     it('should measure JavaScript, TypeScript, Python and Go by default', () => {
       expect(defaults.analysis.complexity.languages).toEqual([
         { match: '**/*.{js,mjs,cjs,jsx}', syntax: 'jsx' },

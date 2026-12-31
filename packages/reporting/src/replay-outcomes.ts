@@ -8,6 +8,16 @@ import {
 import { assess, type Metric, type Outcome } from './outcome-metrics.js'
 
 /**
+ * Express a part as a percentage of its whole, keeping an empty whole unavailable.
+ * @param part - Counted subset.
+ * @param whole - Size of the population.
+ * @returns Percentage or null without a population.
+ */
+function share(part: number, whole: number) {
+  return whole ? (100 * part) / whole : null
+}
+
+/**
  * Summarize all attempts of one variant, including failed attempts in resource totals.
  * @param attempts - Trials for the same task, model, guidance and acceptance check.
  * @returns Pass counts, costs per successful attempt and failed work share.
@@ -31,16 +41,16 @@ function usage(attempts: TrialRecord[]) {
   return {
     attempts: attempts.length,
     accepted,
-    pass: attempts.length ? (100 * accepted) / attempts.length : null,
+    pass: share(accepted, attempts.length),
     tokens: cost('tokens'),
     model: cost('modelCalls'),
     tools: cost('toolCalls'),
     time: cost('elapsedMs'),
-    waste: calls ? (100 * failed) / calls : null,
-    coverage: attempts.length
-      ? (100 * attempts.filter((t) => t.tokens !== null).length) /
-        attempts.length
-      : null,
+    waste: share(failed, calls),
+    coverage: share(
+      attempts.filter((t) => t.tokens !== null).length,
+      attempts.length,
+    ),
   }
 }
 const measures = {
@@ -91,6 +101,122 @@ const measures = {
   Metric
 >
 
+type Usage = ReturnType<typeof usage>
+type CostKey = keyof typeof measures
+type Comparison = {
+  baseline: Usage
+  candidate: Usage
+  samples: number
+  minimum: number
+  guard: boolean
+  noPasses: boolean
+}
+type PairSummary = { metric: string; medianSaved: number | null; pairs: number }
+const costs = [
+  'tokens',
+  'model',
+  'tools',
+  'time',
+  'waste',
+  'coverage',
+] as const satisfies readonly CostKey[]
+
+/**
+ * Detect a measured value that fell under its reference.
+ * @param current - Candidate reading, null when unavailable.
+ * @param reference - Baseline reading, null when unavailable.
+ * @returns Whether both readings exist and the candidate is lower.
+ */
+function lower(current: number | null, reference: number | null) {
+  return current !== null && reference !== null && current < reference
+}
+
+/**
+ * Summarize both variants of one task and the conditions that qualify its results.
+ * @param task - Imported task with both variants.
+ * @param minimum - Minimum attempts per variant for a directional comparison.
+ * @returns Variant usage, shared sample size and acceptance guards.
+ */
+function compareVariants(task: TaskResult, minimum: number): Comparison {
+  const baseline = usage(task.trials.filter((t) => t.variant === 'baseline'))
+  const candidate = usage(task.trials.filter((t) => t.variant === 'candidate'))
+  const samples = Math.min(baseline.attempts, candidate.attempts)
+  return {
+    baseline,
+    candidate,
+    samples,
+    minimum,
+    guard: samples >= minimum && lower(candidate.pass, baseline.pass),
+    noPasses: baseline.pass === 0 && candidate.pass === 0,
+  }
+}
+
+/**
+ * Assess one aggregate measure of the candidate against the baseline reading.
+ * @param key - Measure to compare.
+ * @param compared - Usage of both variants with their guards.
+ * @returns Direction-aware outcome for the measure.
+ */
+function costRow(key: CostKey, compared: Comparison) {
+  const reference = compared.baseline[key]
+  return assess(
+    measures[key],
+    {
+      current: compared.candidate[key],
+      reference,
+      low: reference,
+      high: reference,
+      samples: compared.samples,
+      minimum: compared.minimum,
+    },
+    compared.guard,
+  )
+}
+
+/**
+ * Assess acceptance, marking a sufficient comparison without any pass as below the norm.
+ * @param compared - Usage of both variants with their guards.
+ * @returns Acceptance outcome.
+ */
+function passRow(compared: Comparison): Outcome {
+  const row = costRow('pass', compared)
+  return compared.noPasses && compared.samples >= compared.minimum
+    ? { ...row, status: 'Below norm' }
+    : row
+}
+
+/**
+ * Assess the median complexity saved on accepted, comparable pairs.
+ * @param summary - Reconstructed paired summaries per metric.
+ * @param compared - Usage of both variants with their guards.
+ * @returns Paired complexity outcome.
+ */
+function complexityRow(summary: readonly PairSummary[], compared: Comparison) {
+  const complexity = summary.find((s) => s.metric === 'complexity') ?? {
+    medianSaved: null,
+    pairs: 0,
+  }
+  return assess(
+    {
+      name: 'Paired complexity saved',
+      paired: true,
+      unit: 'CC',
+      higherIsBetter: true,
+      action:
+        'Median reduction on accepted pairs with comparable measured paths. Inspect moved branches.',
+    },
+    {
+      current: complexity.medianSaved,
+      reference: 0,
+      low: 0,
+      high: 0,
+      samples: complexity.pairs,
+      minimum: compared.minimum,
+    },
+    compared.guard,
+  )
+}
+
 /**
  * Compare attempts within one task, holding the task and its oracle fixed.
  * @param task - Imported task with both variants.
@@ -98,76 +224,22 @@ const measures = {
  * @returns Aggregate cost and acceptance observations plus paired complexity evidence.
  */
 export function replayOutcomes(task: TaskResult, minimum: number) {
-  const baseline = usage(task.trials.filter((t) => t.variant === 'baseline'))
-  const candidate = usage(task.trials.filter((t) => t.variant === 'candidate'))
-  const samples = Math.min(baseline.attempts, candidate.attempts)
-  const guard =
-    samples >= minimum &&
-    candidate.pass !== null &&
-    baseline.pass !== null &&
-    candidate.pass < baseline.pass
-  const noPasses = baseline.pass === 0 && candidate.pass === 0
+  const compared = compareVariants(task, minimum)
   const reportedOnly =
     task.oracle === 'docker' &&
     task.trials.some((t) => t.acceptance === 1 && t.passed === undefined)
-  const rows: Outcome[] = []
-  for (const key of [
-    'pass',
-    'tokens',
-    'model',
-    'tools',
-    'time',
-    'waste',
-    'coverage',
-  ] as const) {
-    const reference = baseline[key]
-    rows.push(
-      assess(
-        measures[key],
-        {
-          current: candidate[key],
-          reference,
-          low: reference,
-          high: reference,
-          samples,
-          minimum,
-        },
-        guard,
-      ),
-    )
-  }
-  const pass = rows[0]
-  if (noPasses && pass && samples >= minimum)
-    rows[0] = { ...pass, status: 'Below norm' }
   const { summary, discrepancies } = verifyPairs(task)
-  const complexity = summary.find((s) => s.metric === 'complexity')
-  rows.push(
-    assess(
-      {
-        name: 'Paired complexity saved',
-        paired: true,
-        unit: 'CC',
-        higherIsBetter: true,
-        action:
-          'Median reduction on accepted pairs with comparable measured paths. Inspect moved branches.',
-      },
-      {
-        current: complexity?.medianSaved ?? null,
-        reference: 0,
-        low: 0,
-        high: 0,
-        samples: complexity?.pairs ?? 0,
-        minimum,
-      },
-      guard,
-    ),
-  )
+  const rows: Outcome[] = [
+    passRow(compared),
+    ...costs.map((key) => costRow(key, compared)),
+    complexityRow(summary, compared),
+  ]
   return {
-    baseline,
-    candidate,
+    baseline: compared.baseline,
+    candidate: compared.candidate,
     rows,
-    guard,
-    noPasses,
+    guard: compared.guard,
+    noPasses: compared.noPasses,
     reportedOnly,
     summary,
     discrepancies,

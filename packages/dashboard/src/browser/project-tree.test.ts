@@ -6,6 +6,19 @@ import { projectTree } from './project-tree.js'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('project-tree.ts', () => {
+  /**
+   * Find a rendered tree element.
+   * @param host - Tree container.
+   * @param selector - CSS selector for the element.
+   * @returns The first matching element.
+   * @throws When the element is missing.
+   */
+  function find(host: HTMLElement, selector: string) {
+    const node = host.querySelector<HTMLElement>(selector)
+    assertFixture(node, 'Missing ' + selector)
+    return node
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -27,16 +40,12 @@ describe('project-tree.ts', () => {
         folder.dispatchEvent(new Event('toggle'))
       }
       expect(host.querySelectorAll('.tree-project')).toHaveLength(6)
-      host
-        .querySelector<HTMLButtonElement>('[title="apps/web/client"]')
-        ?.click()
+      find(host, '[title="apps/web/client"]').click()
       expect(select).toHaveBeenLastCalledWith('apps/web/client')
-      host.querySelector<HTMLButtonElement>('[title="' + long + '"]')?.click()
+      find(host, '[title="' + long + '"]').click()
       expect(select).toHaveBeenLastCalledWith(long)
-      expect(host.querySelector('[aria-pressed=true]')?.textContent).toContain(
-        '…',
-      )
-      host.querySelector<HTMLButtonElement>('.tree-home')?.click()
+      expect(find(host, '[aria-pressed=true]').textContent).toContain('…')
+      find(host, '.tree-home').click()
       expect(select).toHaveBeenLastCalledWith(undefined)
     })
     it('should limit sibling groups and leave large branches collapsed until opened', () => {
@@ -52,8 +61,8 @@ describe('project-tree.ts', () => {
       folder.open = true
       folder.dispatchEvent(new Event('toggle'))
       expect(host.querySelectorAll('.tree-project')).toHaveLength(12)
-      host.querySelectorAll<HTMLButtonElement>('.pager button')[1]?.click()
-      expect(host.querySelector('.tree-project')?.textContent).toBe('12')
+      find(host, '.pager button:nth-of-type(2)').click()
+      expect(find(host, '.tree-project').textContent).toBe('12')
     })
   })
 })

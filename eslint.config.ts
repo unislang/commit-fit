@@ -26,16 +26,22 @@ for (const { key, score } of limits) {
   ceilings.set(path, Math.max(ceilings.get(path) ?? 35, score))
 }
 /**
+ * Tell an object from null and from primitive values.
+ * @param value - Candidate value.
+ * @returns Whether the value can carry properties.
+ */
+function isObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null
+}
+
+/**
  * Tell an ESLint rule module from other plugin exports.
  * @param value - Candidate rule.
  * @returns Whether the value has a `create` function.
  */
 function isRule(value: unknown): value is Rule.RuleModule {
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    'create' in value &&
-    typeof value.create === 'function'
+    isObject(value) && 'create' in value && typeof value.create === 'function'
   )
 }
 
@@ -87,6 +93,12 @@ export default defineConfig(
     rules: {
       'zero-tolerance/no-indexed-access-types': 'error',
     },
+  },
+  {
+    // Keep every function, tests included, to at most three independent paths.
+    files: ['**/*.{ts,tsx,mts,cts}'],
+    ignores: ['**/*.d.ts'],
+    rules: { complexity: ['error', 3] },
   },
   {
     files: ['**/*.{ts,tsx,mts,cts}'],

@@ -12,6 +12,7 @@ import {
 } from 'vitest'
 import { analyze, measureComplexity } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
+import { requiredWithin as found } from './element.js'
 
 describe('diagram.ts', async () => {
   const mock = vi.fn<() => Promise<{ svg: string }>>()
@@ -62,7 +63,8 @@ describe('diagram.ts', async () => {
           ]),
       )
       const [a, b] = c.files
-      assertFixture(!(!a || !b), 'fixture')
+      assertFixture(a, 'fixture')
+      assertFixture(b, 'fixture')
       a.ranges = Array.from({ length: 3 }, () => ({
         oldStart: 1,
         newStart: 1,
@@ -91,26 +93,30 @@ describe('diagram.ts', async () => {
         expect(root.textContent).toContain('Files 1–4')
       })
       const [prev, next, code, zoom] = root.querySelectorAll('button')
-      expect(zoom?.hidden).toBe(false)
-      zoom?.click()
+      assertFixture(prev)
+      assertFixture(next)
+      assertFixture(code)
+      assertFixture(zoom)
+      expect(zoom.hidden).toBe(false)
+      zoom.click()
       expect(root.querySelector('.enlarged')).toBeInstanceOf(HTMLImageElement)
-      expect(zoom?.textContent).toBe('Fit width')
-      zoom?.click()
+      expect(zoom.textContent).toBe('Fit width')
+      zoom.click()
       expect(root.querySelector('.enlarged')).toBeNull()
-      expect(zoom?.textContent).toBe('Enlarge')
-      code?.click()
-      expect(root.querySelector('pre')?.hidden).toBe(false)
-      next?.click()
-      prev?.click()
+      expect(zoom.textContent).toBe('Enlarge')
+      code.click()
+      expect(found(root, 'pre').hidden).toBe(false)
+      next.click()
+      prev.click()
       await vi.waitFor(() => {
         expect(root.textContent).toContain('Files 1–4')
       })
       mock.mockRejectedValueOnce(Error())
-      next?.click()
+      next.click()
       await vi.waitFor(() => {
         expect(root.textContent).toContain('unavailable')
       })
-      expect(zoom?.hidden).toBe(true)
+      expect(zoom.hidden).toBe(true)
       showDiagram(root, { ...c, summary: '', files: [] })
       await vi.waitFor(() => {
         expect(root.textContent).toContain('No changed paths')

@@ -8,16 +8,18 @@ describe('test-config.ts', () => {
   afterEach(vi.restoreAllMocks)
   describe('configuration', () => {
     it('should retain the intended verification policy', () => {
-      expect(config.test?.coverage?.thresholds).toMatchObject({
+      const settings = { ...config.test }
+      const coverage = { ...settings.coverage }
+      expect(coverage.thresholds).toMatchObject({
         perFile: true,
         lines: 95,
         functions: 95,
         branches: 95,
         statements: 95,
       })
-      expect(config.test?.coverage?.include?.join()).toContain('mjs,cjs')
-      expect(config.test?.projects).toHaveLength(2)
-      expect(config.test?.reporters).toHaveLength(2)
+      expect(String(coverage.include)).toContain('mjs,cjs')
+      expect(settings.projects).toHaveLength(2)
+      expect(settings.reporters).toHaveLength(2)
     })
     it.each(['vitest.config.ts', 'scripts/unit.setup.ts'])(
       'should keep excluded bootstrap %s free of implementation code',

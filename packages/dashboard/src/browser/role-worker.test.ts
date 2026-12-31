@@ -63,22 +63,19 @@ describe('role-worker.ts', () => {
       expect(() => receive(block)).toThrow('Duplicate revision')
       receive(files)
       expect(
-        receive({ ...read, view: { ...view, panels: ['impact'] } })?.panels
-          .impact?.[0]?.label,
-      ).toBe('late.ts')
+        receive({ ...read, view: { ...view, panels: ['impact'] } }),
+      ).toHaveProperty('panels.impact[0].label', 'late.ts')
       const impact = { ...read, view: { ...view, panels: ['impact' as const] } }
       expect(
-        receive({ ...impact, scope: { project: 'web', language: 'Python' } })
-          ?.panels.impact,
-      ).toEqual([])
+        receive({ ...impact, scope: { project: 'web', language: 'Python' } }),
+      ).toHaveProperty('panels.impact', [])
       expect(
-        receive({ ...impact, scope: { project: 'web', language: 'TS' } })
-          ?.panels.impact?.[0]?.label,
-      ).toBe('late.ts')
+        receive({ ...impact, scope: { project: 'web', language: 'TS' } }),
+      ).toHaveProperty('panels.impact[0].label', 'late.ts')
       expect(
-        receive({ ...impact, scope: { project: '', language: '' } })?.nonMerge,
-      ).toBe(1)
-      expect(receive(read)?.panels.work?.[0]?.ids).toEqual(['id'])
+        receive({ ...impact, scope: { project: '', language: '' } }),
+      ).toHaveProperty('nonMerge', 1)
+      expect(receive(read)).toHaveProperty('panels.work[0].ids', ['id'])
       expect(() => receive(block)).toThrow('sealed')
       expect(() => receive({ ...read, ids: ['missing'] })).toThrow('Unknown')
     })

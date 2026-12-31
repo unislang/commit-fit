@@ -6,6 +6,7 @@ import { brief, projects } from './brief.js'
 import { defaults, type Report } from '@commit-fit/domain'
 import { analyze } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
+import { requiredWithin as found } from './element.js'
 
 describe('brief.ts', () => {
   beforeEach(vi.clearAllMocks)
@@ -171,9 +172,7 @@ describe('brief.ts', () => {
           functions: [{ name: 'main', before: 1, after: 12, delta: 11 }],
         }
       draw([example], 0)
-      expect(root.querySelector('.matrix .rank')?.textContent).not.toContain(
-        'nested/',
-      )
+      expect(found(root, '.matrix .rank').textContent).not.toContain('nested/')
       expect(
         Array.from(
           root.querySelectorAll('.matrix-paths code'),
@@ -262,26 +261,21 @@ describe('brief.ts', () => {
       assertFixture(input)
       input.value = 'src'
       input.dispatchEvent(new Event('input'))
-      expect(
-        root.querySelector('.project-layout .plots:not(:empty)')?.textContent,
-      ).toContain('src')
-      expect(
-        root.querySelector('.project-layout .plots:not(:empty)')?.textContent,
-      ).not.toContain('Repository root')
+      const plots = found(root, '.project-layout .plots:not(:empty)')
+      expect(plots.textContent).toContain('src')
+      expect(plots.textContent).not.toContain('Repository root')
       click('Explore changes (1)')
       expect(apply).toHaveBeenCalledExactlyOnceWith('src')
       expect(root.textContent).toContain('Declarations')
       vi.stubGlobal('matchMedia', () => ({ matches: true }))
       HTMLElement.prototype.scrollIntoView = vi.fn()
-      root.querySelector<HTMLButtonElement>('.tree-project')?.click()
+      found(root, '.tree-project').click()
       expect(
-        root
-          .querySelector('.project-layout .plots[tabindex]')
-          ?.getAttribute('tabindex'),
+        found(root, '.project-layout .plots[tabindex]').getAttribute(
+          'tabindex',
+        ),
       ).toBe('-1')
-      root
-        .querySelector<HTMLButtonElement>('.tree-home[aria-pressed="false"]')
-        ?.click()
+      found(root, '.tree-home[aria-pressed="false"]').click()
       vi.unstubAllGlobals()
     })
   })

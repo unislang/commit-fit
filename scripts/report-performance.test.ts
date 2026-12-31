@@ -87,11 +87,30 @@ describe('report-performance.ts', () => {
     const filtered = query(subset, view)
     const filteredMs = performance.now() - begin
     expect(filtered.nonMerge).toBe(1000)
-    expect(
-      filtered.panels.work?.at(0)?.value ??
-        filtered.comparison?.outcomes.samples[0]?.id,
-    ).toBe(view.panels.includes('work') ? 1000 : report.head)
+    expect(firstWork(filtered) ?? firstSample(filtered)).toBe(
+      view.panels.includes('work') ? 1000 : report.head,
+    )
     return { role: view.name, coldMs, warmMedianMs, filteredMs }
+  }
+
+  type Result = ReturnType<ReturnType<typeof roleQuery>>
+
+  /**
+   * Read the leading figure of the work panel.
+   * @param result - Role query result.
+   * @returns The first work value, or undefined when the role omits the panel.
+   */
+  function firstWork(result: Result) {
+    return result.panels.work?.at(0)?.value
+  }
+
+  /**
+   * Read the first sampled outcome of the comparison.
+   * @param result - Role query result.
+   * @returns The sampled revision, or undefined without a comparison.
+   */
+  function firstSample(result: Result) {
+    return result.comparison?.outcomes.samples[0]?.id
   }
 
   /**
@@ -114,6 +133,8 @@ describe('report-performance.ts', () => {
       ['Engineering', 'Development'].includes(v.name),
     )
     expect(roles).toHaveLength(2)
+    const pairs = repeated ? 435 : 0
+    const leading = repeated ? [600] : []
     return roles.map((view) => {
       const before = process.memoryUsage().heapUsed
       const start = performance.now()
@@ -122,8 +143,11 @@ describe('report-performance.ts', () => {
       const heapDeltaMiB = (process.memoryUsage().heapUsed - before) / 1048576
       expect(result.skipped).toBe(1)
       expect(result.budgetSkipped).toBe(0)
-      expect(result.panels.coupling).toHaveLength(repeated ? 435 : 0)
-      if (repeated) expect(result.panels.coupling?.[0]?.ids).toHaveLength(600)
+      const coupling = result.panels.coupling ?? []
+      expect(result.panels.coupling).toHaveLength(pairs)
+      expect(coupling.slice(0, 1).map((pair) => pair.ids.length)).toEqual(
+        leading,
+      )
       expect(coldMs).toBeLessThan(2000)
       expect(heapDeltaMiB).toBeLessThan(64)
       return { role: view.name, repeated, coldMs, heapDeltaMiB }

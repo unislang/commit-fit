@@ -42,6 +42,18 @@ const n = (value: number) => value.toLocaleString('en-US')
 const corrective = new Set(['fix', 'regression', 'defect', 'revert'])
 
 /**
+ * Add a commit to the list kept for one label.
+ * @param groups - Commits by label, updated in place.
+ * @param label - Distinct label of the commit.
+ * @param commit - Commit carrying the label.
+ */
+function collect(groups: Map<string, Commit[]>, label: string, commit: Commit) {
+  const entries = groups.get(label) ?? []
+  entries.push(commit)
+  groups.set(label, entries)
+}
+
+/**
  * Count each commit once per distinct label and rank by volume.
  * @param commits - Selected commits.
  * @param extract - Label extractor.
@@ -50,11 +62,7 @@ const corrective = new Set(['fix', 'regression', 'defect', 'revert'])
 function group(commits: Commit[], extract: (c: Commit) => string[]) {
   const groups = new Map<string, Commit[]>()
   for (const commit of commits)
-    for (const value of new Set(extract(commit))) {
-      const entries = groups.get(value) ?? []
-      entries.push(commit)
-      groups.set(value, entries)
-    }
+    for (const value of new Set(extract(commit))) collect(groups, value, commit)
   return [...groups]
     .map(([label, items]) =>
       row(

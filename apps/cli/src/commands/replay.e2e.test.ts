@@ -18,33 +18,40 @@ describe('replay.ts', () => {
    * @returns Stream delta and whether the edit has been saved.
    */
   function reply(body: string, turn: number) {
-    const candidate = body.includes('Prefer Math.max')
     const done = body.includes('saved')
-    const read = !candidate && !body.includes('"role":"tool"')
-    const content = candidate
+    if (done) return { delta: { role: 'assistant', content: 'Done' }, done }
+    const call = {
+      index: 0,
+      id: `t${turn.toString()}`,
+      type: 'function',
+      function: nextTool(body),
+    }
+    return { delta: { role: 'assistant', tool_calls: [call] }, done }
+  }
+
+  /**
+   * Write the implementation each variant settles on.
+   * @param candidate - Whether the prompt carries the candidate guidance.
+   * @returns Module source for the edit.
+   */
+  function solution(candidate: boolean) {
+    return candidate
       ? 'module.exports=n=>Math.max(0,n)'
       : 'module.exports=n=>{if(n<0)return 0;return n}'
-    const args = JSON.stringify(
-      read ? { path: 'clamp.cjs' } : { path: 'clamp.cjs', content },
-    )
-    const delta = done
-      ? { role: 'assistant', content: 'Done' }
-      : {
-          role: 'assistant',
-          tool_calls: [
-            {
-              index: 0,
-              id: `t${turn.toString()}`,
-              type: 'function',
-              function: {
-                name: read ? 'readFile' : 'writeFile',
-                arguments: args,
-              },
-            },
-          ],
-        }
+  }
 
-    return { delta, done }
+  /**
+   * Select the next tool: the baseline reads the file before its first edit.
+   * @param body - Captured prompt and tool transcript.
+   * @returns Tool name and serialized arguments.
+   */
+  function nextTool(body: string) {
+    const candidate = body.includes('Prefer Math.max')
+    const path = 'clamp.cjs'
+    if (!candidate && !body.includes('"role":"tool"'))
+      return { name: 'readFile', arguments: JSON.stringify({ path }) }
+    const content = solution(candidate)
+    return { name: 'writeFile', arguments: JSON.stringify({ path, content }) }
   }
 
   /**

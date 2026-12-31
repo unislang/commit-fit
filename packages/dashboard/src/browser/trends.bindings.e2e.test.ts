@@ -13,18 +13,38 @@ test.describe('main.ts', () => {
    * @returns File and revision measurements.
    */
   function measurements(delta: number | null) {
-    const measured = delta !== null
-    const path = measured ? 'src/router.ts' : 'docs/readme.md'
-    const added = measured ? Math.max(1, delta) : 2
-    const deleted = measured ? Math.max(0, -delta) : 0
-
+    if (delta === null) return fileCounts('docs', 'readme.md', 2, 0)
+    return {
+      ...fileCounts(
+        'src',
+        'router.ts',
+        Math.max(1, delta),
+        Math.max(0, -delta),
+      ),
+      complexity: { before: 10, after: 10 + delta, delta, measured: 1 },
+    }
+  }
+  /**
+   * Describe one changed file with matching revision totals.
+   * @param folder - Folder containing the file.
+   * @param name - File name inside the folder.
+   * @param added - Lines added.
+   * @param deleted - Lines deleted.
+   * @returns File and revision line counts.
+   */
+  function fileCounts(
+    folder: string,
+    name: string,
+    added: number,
+    deleted: number,
+  ) {
     return {
       added,
       deleted,
       files: [
         {
-          path,
-          folder: measured ? 'src' : 'docs',
+          path: folder + '/' + name,
+          folder,
           added,
           deleted,
           ranges: [],
@@ -32,9 +52,6 @@ test.describe('main.ts', () => {
           binary: false,
         },
       ],
-      ...(measured
-        ? { complexity: { before: 10, after: 10 + delta, delta, measured: 1 } }
-        : {}),
     }
   }
 

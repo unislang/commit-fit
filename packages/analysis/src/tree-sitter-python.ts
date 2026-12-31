@@ -24,6 +24,26 @@ function definitionOf(fn: Node) {
 }
 
 /**
+ * Report whether a definition sits directly in a class body.
+ * @param definition - Function definition with its decorators.
+ * @returns True for a method.
+ */
+function inClass(definition: Node) {
+  return definition.parent?.parent?.type === 'class_definition'
+}
+
+/**
+ * Report whether a definition is marked `@staticmethod`.
+ * @param definition - Function definition with its decorators.
+ * @returns True for a static method.
+ */
+function isStatic(definition: Node) {
+  return definition.namedChildren.some(
+    (child) => child.type === 'decorator' && child.text === '@staticmethod',
+  )
+}
+
+/**
  * Report whether a function receives its instance or class as the first
  * argument: a method defined in a class body and not marked `@staticmethod`.
  * @param fn - Function definition.
@@ -31,11 +51,7 @@ function definitionOf(fn: Node) {
  */
 export function hasReceiver(fn: Node) {
   const definition = definitionOf(fn)
-  const body = definition.parent
-  if (body?.parent?.type !== 'class_definition') return false
-  return !definition.namedChildren.some(
-    (child) => child.type === 'decorator' && child.text === '@staticmethod',
-  )
+  return inClass(definition) && !isStatic(definition)
 }
 
 /**
@@ -73,10 +89,12 @@ export function pythonLabel(fn: Node) {
  * @returns True for an unguarded wildcard case.
  */
 function isWildcard(node: Node) {
-  const patterns = node.namedChildren.filter((c) => c.type === 'case_pattern')
+  const patterns = node.namedChildren
+    .filter((c) => c.type === 'case_pattern')
+    .map((c) => c.text)
   return (
     patterns.length === 1 &&
-    patterns[0]?.text === '_' &&
+    patterns[0] === '_' &&
     node.childForFieldName('guard') === null
   )
 }

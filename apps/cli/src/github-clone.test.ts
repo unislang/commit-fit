@@ -61,17 +61,19 @@ describe('github-clone.ts', async () => {
       expect(review).toHaveBeenCalledExactlyOnceWith(paths[1])
       expect(paths[0]).not.toBe(paths[1])
       expect(paths.some((path) => existsSync(path))).toBe(false)
-      expect(invoke.mock.lastCall?.[1]).toEqual(
+      expect(invoke).toHaveBeenLastCalledWith(
+        'git',
         expect.arrayContaining([
           'trunk',
           '--bare',
           'https://example.org/lab/widget.git',
         ]),
+        expect.any(Object),
       )
       expect(invoke.mock.lastCall?.[2]).toMatchObject({
         env: { COMMIT_FIT_GH_EXECUTABLE: 'my-gh' },
       })
-      expect(wait.mock.calls[0]?.[0]).toBeGreaterThan(59000)
+      expect(wait.mock.calls.flat()[0]).toBeGreaterThan(59000)
       await expect(
         clone('git', 'lab/widget', () => Promise.reject(Error('model 429'))),
       ).rejects.toThrow('model 429')

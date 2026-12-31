@@ -13,6 +13,18 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
 describe('index.ts', () => {
+  /**
+   * Require the first item of a list.
+   * @param items - List expected to hold at least one item.
+   * @returns The first item.
+   * @throws If the list is empty.
+   */
+  function first<T>(items: readonly T[]) {
+    const [item] = items
+    assert.ok(item !== undefined)
+    return item
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -68,7 +80,8 @@ describe('index.ts', () => {
         server.listen(0, '127.0.0.1', resolve),
       )
       const address = server.address()
-      assert.ok(address && typeof address !== 'string')
+      assert.ok(address)
+      assert.ok(typeof address !== 'string')
       /**
        * Prepare a local repository for the loopback test.
        * @param args - Git arguments.
@@ -144,7 +157,7 @@ describe('index.ts', () => {
       const { repositories } = z
         .object({ repositories: z.array(z.object({ key: z.string() })) })
         .parse(JSON.parse(readFileSync(join(base, 'portfolio.json'), 'utf8')))
-      const key = repositories[0]?.key
+      const { key } = first(repositories)
       assert.ok(key)
       const report = reportSchema.parse(
         JSON.parse(
@@ -162,8 +175,9 @@ describe('index.ts', () => {
         requests: 0,
       })
       assert.equal(report.model, 'local-model')
-      assert.equal(report.commits[0]?.reviewed, 'full')
-      assert.equal(report.commits[0].summary, 'Handle absent values.')
+      const reviewed = first(report.commits)
+      assert.equal(reviewed.reviewed, 'full')
+      assert.equal(reviewed.summary, 'Handle absent values.')
       assert.equal(requests.length, 1)
       assert.match(String(requests[0]), /parser\.ts/)
     })
@@ -227,10 +241,11 @@ describe('index.ts', () => {
       const read = (name: string) =>
         readFileSync(join(cwd, '.commit-fit', name), 'utf8')
       const report = reportSchema.parse(JSON.parse(read('knowledge.json')))
-      const c = report.commits[0]
-      assert.equal(c?.files.length, 2506)
-      assert.equal(c.files.at(-1)?.path, 'zzz.ts')
-      assert.equal(c.files.at(-1)?.ranges[0]?.added, 1)
+      const c = first(report.commits)
+      assert.equal(c.files.length, 2506)
+      const last = first(c.files.slice(-1))
+      assert.equal(last.path, 'zzz.ts')
+      assert.equal(first(last.ranges).added, 1)
       assert.deepEqual(c.trailers, ['Task: FEAT-341'])
       assert.deepEqual(c.managers, ['Maven', 'pip', 'pnpm'])
       assert.deepEqual(c.libraries, ['example:search', 'flask', 'vue'])
@@ -361,18 +376,18 @@ describe('index.ts', () => {
         ),
       )
       assert.equal(configured.commits.length, 1)
-      assert.equal(configured.sbom?.multipleVersions, 1)
-      assert.equal(
-        configured.health?.find((c) => c.id === 'license-gaps')?.status,
-        'review',
+      expect(configured).toMatchObject({
+        sbom: { multipleVersions: 1 },
+        ranges: { lines: [0, 2, 9] },
+      })
+      expect(configured.health).toContainEqual(
+        expect.objectContaining({ id: 'license-gaps', status: 'review' }),
       )
-      assert.equal(configured.commits[0]?.feature, 'Runtime')
-      assert.equal(configured.commits[0].files[0]?.area, 'Platform')
-      assert.deepEqual(configured.ranges?.lines, [0, 2, 9])
+      const tipCommit = first(configured.commits)
+      assert.equal(tipCommit.feature, 'Runtime')
+      assert.equal(first(tipCommit.files).area, 'Platform')
       assert.equal(
-        configured.commits[0].findings.some(
-          (f) => f.rule === 'Dynamic execution',
-        ),
+        tipCommit.findings.some((f) => f.rule === 'Dynamic execution'),
         false,
       )
       cli('scan', '--limit', '2')
@@ -388,20 +403,22 @@ describe('index.ts', () => {
       const read = (file: string) =>
         readFileSync(join(cwd, '.commit-fit', file), 'utf8')
       const report = reportSchema.parse(JSON.parse(read('knowledge.json')))
-      assert.equal(report.profiles[0]?.review, true)
-      assert.equal(report.profiles[0].count, 5)
-      assert.equal(report.commits[0]?.added, 1)
-      assert.equal(report.commits[0].complexity?.measured, 1)
+      const profile = first(report.profiles)
+      assert.equal(profile.review, true)
+      assert.equal(profile.count, 5)
+      const oldest = first(report.commits)
+      expect(oldest).toMatchObject({ added: 1, complexity: { measured: 1 } })
       assert.match(read('alerts.json'), /my file\.js:1/)
-      assert.equal(report.commits[0].files[0]?.path, 'my file.js')
-      assert.deepEqual(report.commits[0].files[0].ranges, [
+      const added = first(oldest.files)
+      assert.equal(added.path, 'my file.js')
+      assert.deepEqual(added.ranges, [
         { oldStart: 0, newStart: 1, added: 1, deleted: 0 },
       ])
       assert.equal(
-        report.commits.at(-1)?.title,
+        first(report.commits.slice(-1)).title,
         'fix(core)!: handle Unicode 🦋',
       )
-      assert.equal(read('index.html').match(/<\/script>/g)?.length, 2)
+      assert.equal([...read('index.html').matchAll(/<\/script>/g)].length, 2)
       assert.match(cli('query', 'widget', '--alerts'), /Dynamic execution/)
       assert.match(cli('rewrite'), /Preview only/)
       cli('rewrite', '--branch', 'review')
@@ -409,22 +426,31 @@ describe('index.ts', () => {
       const map = z
         .record(z.string(), z.string())
         .parse(JSON.parse(read('mapping.json')))
+      /**
+       * Read revision metadata with a custom Git format.
+       * @param id - Revision ID.
+       * @param f - Format expression.
+       * @returns Formatted Git output.
+       * @throws On Git failure.
+       */
+      const show = (id: string, f: string) =>
+        git('show', '-s', '--format=' + f, id)
+      /**
+       * Compare a rewritten revision with its original apart from the title.
+       * @param id - Original revision ID.
+       * @param next - Rewritten revision ID.
+       * @throws If the tree, body or identities differ.
+       */
+      function assertPreserved(id: string, next: string) {
+        for (const f of ['%T', '%b', '%an %ae %at %cn %ce %ct'])
+          assert.equal(show(next, f), show(id, f))
+      }
       for (const c of report.commits) {
         const next = map[c.id]
         assert.ok(next)
-        /**
-         * Read revision metadata with a custom Git format.
-         * @param id - Revision ID.
-         * @param f - Format expression.
-         * @returns Formatted Git output.
-         * @throws On Git failure.
-         */
-        const show = (id: string, f: string) =>
-          git('show', '-s', '--format=' + f, id)
         assert.equal(show(next, '%s'), c.title)
         assert.equal(show(next, '%P'), c.parents.map((x) => map[x]).join(' '))
-        for (const f of ['%T', '%b', '%an %ae %at %cn %ce %ct'])
-          assert.equal(show(next, f), show(c.id, f))
+        assertPreserved(c.id, next)
       }
       assert.equal(run('rewrite', '--branch', 'review').status, 1)
       assert.equal(git('rev-parse', 'review'), map[tip])

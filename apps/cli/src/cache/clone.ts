@@ -8,6 +8,48 @@ import { cacheRoot, exclusive, withDatabase } from './database.js'
 import { fingerprint } from '../fingerprint.js'
 
 /**
+ * Name the remote ref to fetch, defaulting to the remote HEAD.
+ * @param branch - Optional verified default branch.
+ * @returns Source side of the scan refspec.
+ * @throws If the branch could change the destination refspec.
+ */
+function sourceRef(branch: string | undefined) {
+  if (!branch) return 'HEAD'
+  if (/[:*\s]/.test(branch)) throw Error('Invalid cache branch')
+  return 'refs/heads/' + branch
+}
+
+/**
+ * Create the bare repository with a fixed initial branch.
+ * @param git - Configured Git executable.
+ * @param path - Private bare repository root.
+ * @throws If Git cannot initialize the repository.
+ */
+function initialize(git: string, path: string) {
+  const result = spawnSync(
+    git,
+    ['init', '--bare', '--quiet', '--initial-branch=scan', '--', path],
+    { stdio: 'ignore', windowsHide: true },
+  )
+  if (result.status !== 0) throw Error('Cannot initialize managed clone')
+}
+
+/**
+ * Reuse an existing clone directory or create it on first use.
+ * @param git - Configured Git executable.
+ * @param path - Private bare repository root.
+ * @throws If the location is not a directory or Git initialization fails.
+ */
+function prepare(git: string, path: string) {
+  const info = lstatSync(path, { throwIfNoEntry: false })
+  if (!info) {
+    initialize(git, path)
+    return
+  }
+  if (!info.isDirectory()) throw Error('Unsafe managed clone location')
+}
+
+/**
  * Keep the requested branch as HEAD and synchronize changed and removed tags atomically.
  * @param path - Private bare repository root.
  * @param url - Validated credential-free GitHub HTTPS URL.
@@ -16,8 +58,7 @@ import { fingerprint } from '../fingerprint.js'
  * @throws If the branch could change the destination refspec.
  */
 export function refreshArgs(path: string, url: string, branch?: string) {
-  if (branch && /[:*\s]/.test(branch)) throw Error('Invalid cache branch')
-  const source = branch ? 'refs/heads/' + branch : 'HEAD'
+  const source = sourceRef(branch)
   return [
     '-C',
     path,
@@ -53,17 +94,7 @@ export async function managedClone<T>(
   return withDatabase(cache, name, (db) =>
     exclusive(db, async () => {
       const path = join(cacheRoot(cache), name + '.git')
-      const info = lstatSync(path, { throwIfNoEntry: false })
-      if (info && !info.isDirectory())
-        throw Error('Unsafe managed clone location')
-      if (!info) {
-        const result = spawnSync(
-          git,
-          ['init', '--bare', '--quiet', '--initial-branch=scan', '--', path],
-          { stdio: 'ignore', windowsHide: true },
-        )
-        if (result.status !== 0) throw Error('Cannot initialize managed clone')
-      }
+      prepare(git, path)
       return use(path)
     }),
   )

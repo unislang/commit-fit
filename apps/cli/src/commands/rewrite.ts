@@ -7,6 +7,17 @@ import { count, transition, words } from '../presentation.js'
 import { repository } from '@commit-fit/git'
 import { load, save } from '../report-store.js'
 /**
+ * State whether titles were written to a branch or only previewed.
+ * @param branch - Requested new local branch, if any.
+ * @returns Closing sentence of the summary line.
+ */
+function outcome(branch: string | undefined) {
+  return branch
+    ? `Created refs/heads/${branch}`
+    : 'Preview only. Use --branch NAME to create a new branch.'
+}
+
+/**
  * Install the rewrite command and its opt-in branch flag.
  * @param cli - Root Commander instance.
  */
@@ -26,10 +37,9 @@ export function registerRewrite(cli: Command) {
         output.write(
           words(change.id.slice(0, 9), transition(change.before, change.after)),
         )
-      const summary = branch
-        ? `Created refs/heads/${branch}`
-        : 'Preview only. Use --branch NAME to create a new branch.'
-      output.write(words(`${count(changes.length, 'title change')}.`, summary))
+      output.write(
+        words(`${count(changes.length, 'title change')}.`, outcome(branch)),
+      )
       if (branch) save(out, 'mapping.json', JSON.stringify(mapping, null, 2))
     })
 }

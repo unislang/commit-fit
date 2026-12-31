@@ -19,6 +19,26 @@ type Layout = {
 }
 
 /**
+ * Measure one commit in the selected quantity.
+ * @param commit - Revision to measure.
+ * @param metric - Selected quantity.
+ * @returns Changed lines for the line measure, otherwise one.
+ */
+function amount(commit: Commit, metric: string) {
+  return Object.is(metric, Measure.Lines) ? commit.added + commit.deleted : 1
+}
+
+/**
+ * Add an amount to the running total of a month.
+ * @param totals - Totals by month.
+ * @param month - Month key receiving the amount.
+ * @param value - Amount to add.
+ */
+function accumulate(totals: Map<string, number>, month: string, value: number) {
+  totals.set(month, (totals.get(month) ?? 0) + value)
+}
+
+/**
  * Bucket visible commits and retain the full history for each monthly median.
  * @param item - Ranked group in this page.
  * @param months - Visible months in chronological order.
@@ -35,10 +55,7 @@ export function monthlyBuckets(
   for (const commit of item.rows) {
     const month = commit.date.slice(0, 7)
     buckets.get(month)?.push(commit)
-    const amount = Object.is(metric, Measure.Lines)
-      ? commit.added + commit.deleted
-      : 1
-    totals.set(month, (totals.get(month) ?? 0) + amount)
+    accumulate(totals, month, amount(commit, metric))
   }
   return {
     item,
@@ -65,6 +82,17 @@ function appearance(
 }
 
 /**
+ * Read the baseline explanation and its suffix for labels.
+ * @param context - Baseline evidence if available.
+ * @returns The explanation and a separated suffix, both empty without a baseline.
+ */
+function hint(context: MonthContext | undefined) {
+  if (!context) return { explanation: undefined, details: '' }
+  const { explanation } = context
+  return { explanation, details: ` · ${explanation}` }
+}
+
+/**
  * Describe one month as an accessible action, or a dash when no records match.
  * @param row - Group and comparison data.
  * @param index - Visible column index.
@@ -82,14 +110,14 @@ function monthButton(
   const month = String(layout.months[index])
   const context = row.contexts.get(month)
   const label = `${row.item.label} · ${month}`
-  const details = context ? ` · ${context.explanation}` : ''
+  const { explanation, details } = hint(context)
   const count = layout.value(items)
   const { fill, deep, mark } = appearance(
     context,
     shade(count, layout.maximum),
     layout.relative,
   )
-  const selection = { label, rows: items, context: context?.explanation }
+  const selection = { label, rows: items, context: explanation }
   return html`<button
     class=${deep ? 'deep' : 'light'}
     data-mark=${mark}
@@ -141,19 +169,76 @@ function gridRow(row: ReturnType<typeof monthlyBuckets>, layout: Layout) {
 function navigate(button: HTMLButtonElement, event: KeyboardEvent) {
   const row = button.closest('tr')
   if (!row) return
-  const buttons = Array.from(row.querySelectorAll('button'))
-  const index = buttons.indexOf(button)
+  const targets = movements(row, button, event.key === 'ArrowDown')
+  if (!Object.hasOwn(targets, event.key)) return
+  event.preventDefault()
+  focusOn(targets[event.key])
+}
+
+type Target = HTMLButtonElement | undefined | null
+
+/**
+ * Move focus to a button when the movement has a destination.
+ * @param target - Destination button, absent at a grid edge.
+ */
+function focusOn(target: Target) {
+  if (target) target.focus()
+}
+
+/**
+ * Find the first button within a cell or row when it exists.
+ * @param scope - Cell or row to search, absent beyond the grid.
+ * @returns Its first button, or nothing.
+ */
+function firstButton(scope: Element | null | undefined): Target {
+  return scope ? scope.querySelector('button') : null
+}
+
+/**
+ * Find the button above or below, preferring the same column.
+ * @param row - Row holding the focused button.
+ * @param button - Focused map action.
+ * @param down - Whether to look at the following row.
+ * @returns The adjacent row's button for the column, or its first button.
+ */
+function verticalTarget(
+  row: HTMLTableRowElement,
+  button: HTMLButtonElement,
+  down: boolean,
+) {
   const column = Array.from(row.children).findIndex((cell) =>
     cell.contains(button),
   )
-  const peer =
-    event.key === 'ArrowDown'
-      ? row.nextElementSibling
-      : row.previousElementSibling
-  const vertical =
-    peer?.children[column]?.querySelector('button') ??
-    peer?.querySelector('button')
-  const targets: Record<string, HTMLButtonElement | undefined | null> = {
+  const peer = down ? row.nextElementSibling : row.previousElementSibling
+  return firstButton(columnCell(peer, column)) ?? firstButton(peer)
+}
+
+/**
+ * Read the cell at a column position of an adjacent row.
+ * @param peer - Adjacent row, absent beyond the grid.
+ * @param column - Zero-based cell position.
+ * @returns The cell, or nothing when the row or position is missing.
+ */
+function columnCell(peer: Element | null, column: number) {
+  return peer ? peer.children[column] : undefined
+}
+
+/**
+ * List the destination for every supported navigation key.
+ * @param row - Row holding the focused button.
+ * @param button - Focused map action.
+ * @param down - Whether vertical movement goes to the following row.
+ * @returns Destinations by key name, absent at a grid edge.
+ */
+function movements(
+  row: HTMLTableRowElement,
+  button: HTMLButtonElement,
+  down: boolean,
+): Record<string, Target> {
+  const buttons = Array.from(row.querySelectorAll('button'))
+  const index = buttons.indexOf(button)
+  const vertical = verticalTarget(row, button, down)
+  return {
     ArrowRight: buttons[index + 1],
     ArrowLeft: buttons[index - 1],
     Home: buttons[0],
@@ -161,9 +246,6 @@ function navigate(button: HTMLButtonElement, event: KeyboardEvent) {
     ArrowDown: vertical,
     ArrowUp: vertical,
   }
-  if (!Object.hasOwn(targets, event.key)) return
-  event.preventDefault()
-  targets[event.key]?.focus()
 }
 
 /**
@@ -180,14 +262,26 @@ export function syncSelection(table: HTMLTableElement, selected: string) {
       'aria-pressed',
       String(button.dataset.label === selected),
     )
-    button.tabIndex = button === start ? 0 : -1
     button.onfocus = () => {
-      for (const item of buttons) item.tabIndex = item === button ? 0 : -1
+      rove(buttons, button)
     }
     button.onkeydown = (event) => {
       navigate(button, event)
     }
   }
+  rove(buttons, start)
+}
+
+/**
+ * Leave a single tab stop on the current button.
+ * @param buttons - Every action in the grid.
+ * @param current - Button that keeps the tab stop, if any.
+ */
+function rove(
+  buttons: readonly HTMLButtonElement[],
+  current: HTMLButtonElement | undefined,
+) {
+  for (const item of buttons) item.tabIndex = item === current ? 0 : -1
 }
 
 /**

@@ -27,6 +27,17 @@ function signal(period: GradePeriod, key: Area) {
 }
 
 /**
+ * Explain why a window cannot be graded from its signals.
+ * @param period - Current window.
+ * @returns Limitation, or nothing for a complete window with changes.
+ */
+function limitation(period: GradePeriod) {
+  if (period.incomplete) return text('limited')
+  if (!period.changes) return text('emptyWindow')
+  return undefined
+}
+
+/**
  * Surface critical results before routine evidence gaps.
  * @param period - Current window.
  * @returns Collapsed explanation.
@@ -34,15 +45,16 @@ function signal(period: GradePeriod, key: Area) {
 function drivers(period: GradePeriod) {
   if (period.critical.length)
     return text('critical', { count: period.critical.length })
-  if (period.incomplete) return text('limited')
-  if (!period.changes) return text('emptyWindow')
-  return period.reasons
-    .map((key) =>
-      period.areas[key].grade === 'Unrated'
-        ? text('insufficient', { area: text(key) })
-        : signal(period, key),
-    )
-    .join('  ·  ')
+  return (
+    limitation(period) ??
+    period.reasons
+      .map((key) =>
+        period.areas[key].grade === 'Unrated'
+          ? text('insufficient', { area: text(key) })
+          : signal(period, key),
+      )
+      .join('  ·  ')
+  )
 }
 
 /**

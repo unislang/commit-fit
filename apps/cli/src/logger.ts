@@ -78,9 +78,18 @@ export class ConsoleLogger implements ILogger {
  */
 export function createLogger(
   format: LogFormat = LogFormat.Text,
-  destination: DestinationStream = process.stderr,
+  destination?: DestinationStream,
 ): ILogger {
   if (format !== LogFormat.Json) return new ConsoleLogger()
+  return jsonLogger(destination)
+}
+
+/**
+ * Create a logger that writes one structured Pino event per diagnostic.
+ * @param destination - JSON event destination, normally stderr.
+ * @returns A logger emitting every severity, including debug.
+ */
+function jsonLogger(destination: DestinationStream = process.stderr): ILogger {
   const sink = pino({ base: null, level: LogLevel.Debug }, destination)
   return {
     /**

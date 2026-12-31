@@ -63,6 +63,14 @@ function cards(
   })
 }
 /**
+ * Name a project by its root, spelling out the repository root.
+ * @param p - Project metadata.
+ * @returns Visible project name.
+ */
+function rootName(p: Project) {
+  return p.root === '.' ? 'Repository root' : p.root
+}
+/**
  * Show one project's manifest information and navigation action.
  * @param grid - Container for the current page.
  * @param p - Project metadata.
@@ -76,7 +84,7 @@ function projectCard(
   select: Select,
 ) {
   const card = add(grid, 'article', '', 'brief')
-  add(card, 'h2', p.root === '.' ? 'Repository root' : p.root)
+  add(card, 'h2', rootName(p))
   add(card, 'p', [...p.ecosystems, ...p.managers, ...p.tools].join(' · '))
   add(card, 'small', p.manifests.join(' · '))
   if (p.libraries.length)
@@ -137,7 +145,7 @@ function matching(projects: Project[], term: string) {
     (p) =>
       !term ||
       [
-        p.root === '.' ? 'Repository root' : p.root,
+        rootName(p),
         ...p.ecosystems,
         ...p.managers,
         ...p.tools,
@@ -146,6 +154,29 @@ function matching(projects: Project[], term: string) {
         ...p.unparsed,
       ].some((value) => value.toLowerCase().includes(term)),
   )
+}
+/**
+ * Count the commits touching each project, once per commit.
+ * @param report - Repository report.
+ * @returns Commit counts keyed by project root.
+ */
+function commitCounts(report: Report) {
+  const counts = new Map<string, number>()
+  const touched = report.commits.flatMap((c) => [
+    ...new Set(c.files.map((f) => f.project ?? '.')),
+  ])
+  for (const path of touched.filter(Boolean))
+    counts.set(path, (counts.get(path) ?? 0) + 1)
+  return counts
+}
+/**
+ * Narrow the matches to one project chosen in the tree.
+ * @param matches - Projects matching the search.
+ * @param path - Exact project root, or nothing for every match.
+ * @returns Projects to show as cards.
+ */
+function scoped(matches: Project[], path?: string) {
+  return path ? matches.filter((p) => p.root === path) : matches
 }
 /**
  * Display project roots with inferred tooling and manifest coverage.
@@ -160,10 +191,7 @@ export function projects(
 ) {
   const view = projectView(root, report)
   const { notice, search, layout, tree, grid } = view
-  const counts = new Map<string, number>()
-  for (const c of report.commits)
-    for (const path of new Set(c.files.map((f) => f.project ?? '.')))
-      if (path) counts.set(path, (counts.get(path) ?? 0) + 1)
+  const counts = commitCounts(report)
 
   /**
    * Search project metadata before mounting the current page of cards.
@@ -180,8 +208,7 @@ export function projects(
       tree,
       matches.map((project) => project.root),
       (path) => {
-        const branch = path ? matches.filter((p) => p.root === path) : matches
-        cards(view, branch, counts, select)
+        cards(view, scoped(matches, path), counts, select)
         if (path && window.matchMedia('(max-width: 840px)').matches) jump(grid)
       },
     )

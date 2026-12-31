@@ -33,6 +33,10 @@ type Samples = {
   unlinked: ImpactModule[]
   others: ImpactModule[]
 }
+type MeasuredEvidence = Exclude<
+  LineEvidence,
+  { status: CoverageStatus.Unknown }
+>
 const sampleLimit = 10
 const diagramLimit = 30
 
@@ -53,17 +57,36 @@ function hasCoverageGap(coverage: LineEvidence) {
  * @param row - One source or downstream consumer.
  * @returns Review cue with measured lines or explicit uncertainty.
  */
-function cue({ coverage, testVia }: ImpactModule) {
-  const test = testVia ? 'Test path' : 'No test path found'
+function cue(row: ImpactModule) {
+  const { coverage } = row
+  const test = testLabel(row)
   if (coverage.status === CoverageStatus.Unknown)
     return summaryRow(test, 'coverage unknown')
+  return (
+    measuredGap(coverage) ??
+    summaryRow(test, words(ratio(coverage.covered, coverage.total), 'lines'))
+  )
+}
+
+/**
+ * State whether static analysis found a test that reaches the module.
+ * @param row - One source or downstream consumer.
+ * @returns Label for the test evidence.
+ */
+function testLabel(row: ImpactModule) {
+  return row.testVia ? 'Test path' : 'No test path found'
+}
+
+/**
+ * Name the most specific measured gap of an instrumented module.
+ * @param coverage - Execution evidence for a single instrumented module.
+ * @returns Missed added lines, zero execution, or undefined without a gap.
+ */
+function measuredGap(coverage: MeasuredEvidence) {
   if (coverage.missedAdded.length)
     return `Missed added lines ${coverage.missedAdded.slice(0, 5).join(', ')}`
   if (coverage.status === CoverageStatus.Zero) return 'Zero executed lines'
-  return summaryRow(
-    test,
-    words(ratio(coverage.covered, coverage.total), 'lines'),
-  )
+  return undefined
 }
 
 /**
@@ -73,12 +96,47 @@ function cue({ coverage, testVia }: ImpactModule) {
  * @param gap - Whether the module has a measured coverage gap.
  */
 function sampleModule(samples: Samples, row: ImpactModule, gap: boolean) {
-  const group = gap
-    ? samples.concerns
-    : row.testVia
-      ? samples.others
-      : samples.unlinked
+  const group = sampleGroup(samples, row, gap)
   if (group.length < sampleLimit) group.push(row)
+}
+
+/**
+ * Choose the priority group of a module: gaps, then missing tests, then the rest.
+ * @param samples - Bounded groups owned by the current summary.
+ * @param row - Affected module in traversal order.
+ * @param gap - Whether the module has a measured coverage gap.
+ * @returns The group that may keep the module as an example.
+ */
+function sampleGroup(samples: Samples, row: ImpactModule, gap: boolean) {
+  if (gap) return samples.concerns
+  return row.testVia ? samples.others : samples.unlinked
+}
+
+/**
+ * Count a module by distance, test evidence and measured gap.
+ * @param counts - Totals owned by the current summary.
+ * @param row - Affected module in traversal order.
+ * @param gap - Whether the module has a measured coverage gap.
+ */
+function countModule(counts: ImpactCounts, row: ImpactModule, gap: boolean) {
+  counts.changed += Number(row.distance === 0)
+  counts.direct += Number(row.distance === 1)
+  counts.withoutTest += Number(!row.testVia)
+  counts.gaps += Number(gap)
+}
+
+/**
+ * Add a module's added and missed lines, or count it as unmeasured.
+ * @param counts - Totals owned by the current summary.
+ * @param coverage - Execution evidence for a single module.
+ */
+function countLines(counts: ImpactCounts, coverage: LineEvidence) {
+  if (coverage.status === CoverageStatus.Unknown) {
+    counts.unknown++
+    return
+  }
+  counts.added += coverage.added
+  counts.missed += coverage.missedAdded.length
 }
 
 /**
@@ -98,18 +156,10 @@ function summarize(modules: readonly ImpactModule[]) {
   }
   const samples: Samples = { concerns: [], unlinked: [], others: [] }
   for (const row of modules) {
-    if (row.distance === 0) counts.changed++
-    if (row.distance === 1) counts.direct++
-    if (!row.testVia) counts.withoutTest++
     const gap = hasCoverageGap(row.coverage)
-    if (gap) counts.gaps++
+    countModule(counts, row, gap)
     sampleModule(samples, row, gap)
-    if (row.coverage.status === CoverageStatus.Unknown) {
-      counts.unknown++
-      continue
-    }
-    counts.added += row.coverage.added
-    counts.missed += row.coverage.missedAdded.length
+    countLines(counts, row.coverage)
   }
   const { concerns, unlinked, others } = samples
   return { counts, examples: [...concerns, ...unlinked, ...others] }
@@ -219,14 +269,49 @@ export function describeImpact(impact: Impact) {
  * @returns A role and path suitable for a quoted Mermaid label.
  */
 function nodeLabel(row: ImpactModule | LinkedTest) {
-  const role =
-    'coverage' in row
-      ? summaryRow(row.distance ? 'Consumer' : 'Changed', cue(row))
-      : 'Candidate test'
   const name = row.path.replace(/[^\p{L}\p{N} ._/@-]/gu, '_')
   const label =
     name.length > 64 ? `${name.slice(0, 20)}…${name.slice(-40)}` : name
-  return summaryRow(role, label)
+  return summaryRow(nodeRole(row), label)
+}
+
+/**
+ * Name a node's part in the change together with its review cue.
+ * @param row - Module or test reached by traversal.
+ * @returns Role text for the node label.
+ */
+function nodeRole(row: ImpactModule | LinkedTest) {
+  if (!('coverage' in row)) return 'Candidate test'
+  return summaryRow(row.distance ? 'Consumer' : 'Changed', cue(row))
+}
+
+/**
+ * Emphasize a module with a measured coverage gap.
+ * @param row - Module or test reached by traversal.
+ * @param id - Node identifier in the diagram.
+ * @returns A style line, or nothing for tests and covered modules.
+ */
+function highlight(row: ImpactModule | LinkedTest, id: string) {
+  return 'coverage' in row && hasCoverageGap(row.coverage)
+    ? [
+        `  style ${id} fill:#fff1e6,stroke:#a33a12,stroke-width:3px,color:#491600`,
+      ]
+    : []
+}
+
+/**
+ * Draw one node, its emphasis and the edge from the file that leads to it.
+ * @param row - Module or test reached by traversal.
+ * @param ids - Node identifiers by path.
+ * @returns Mermaid lines for the node.
+ */
+function nodeLines(
+  row: ImpactModule | LinkedTest,
+  ids: ReadonlyMap<string, string>,
+) {
+  const id = String(ids.get(row.path))
+  const edge = row.via ? [`  ${String(ids.get(row.via))} --> ${id}`] : []
+  return [`  ${id}["${nodeLabel(row)}"]`, ...highlight(row, id), ...edge]
 }
 
 /**
@@ -243,16 +328,7 @@ export function diagram({ modules, tests }: Impact) {
     .sort((a, b) => a.distance - b.distance)
     .slice(0, diagramLimit)
   const ids = new Map(rows.map((r, i) => [r.path, `n${i.toString()}`]))
-  const graph = ['flowchart LR']
-  for (const row of rows) {
-    const id = String(ids.get(row.path))
-    graph.push(`  ${id}["${nodeLabel(row)}"]`)
-    if ('coverage' in row && hasCoverageGap(row.coverage))
-      graph.push(
-        `  style ${id} fill:#fff1e6,stroke:#a33a12,stroke-width:3px,color:#491600`,
-      )
-    if (row.via) graph.push(`  ${String(ids.get(row.via))} --> ${id}`)
-  }
+  const graph = ['flowchart LR', ...rows.flatMap((row) => nodeLines(row, ids))]
   const omitted = modules.length + tests.length - rows.length
   if (omitted) graph.push(`  more["${count(omitted, 'more file')} in JSON"]`)
   if (!rows.length) graph.push('  empty["No changed source in graph"]')

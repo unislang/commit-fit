@@ -6,6 +6,17 @@ import type { Writes } from '@commit-fit/domain'
 import type { Files } from '../../manifest.js'
 
 /**
+ * Replace, create or delete one file in a trial snapshot.
+ * @param files - Private map owned by one trial.
+ * @param path - File path.
+ * @param content - Complete replacement text, or null to delete.
+ */
+function store(files: Files, path: string, content: string | null) {
+  if (content === null) files.delete(path)
+  else files.set(path, content)
+}
+
+/**
  * Construct read and write tools with a fixed edit allowlist.
  * @param files - Private map owned by one trial.
  * @param editable - Paths the agent may change.
@@ -15,8 +26,14 @@ import type { Files } from '../../manifest.js'
 export function trialFiles(
   files: Files,
   editable: readonly string[],
-  writes?: Writes,
+  writes: Writes = [],
 ) {
+  /**
+   * Read the current text of a path.
+   * @param path - File path.
+   * @returns Content, or null for a missing file.
+   */
+  const current = (path: string) => files.get(path) ?? null
   const readFile = createTool({
     id: 'readFile',
     description: 'Read a listed UTF-8 file',
@@ -27,8 +44,7 @@ export function trialFiles(
      * @param options - Requested path.
      * @returns The available content or a missing-file result.
      */
-    execute: ({ path }) =>
-      Promise.resolve({ content: files.get(path) ?? null }),
+    execute: ({ path }) => Promise.resolve({ content: current(path) }),
   })
   const writeFile = createTool({
     id: 'writeFile',
@@ -47,9 +63,8 @@ export function trialFiles(
     execute: ({ path, content }) => {
       const slot = editable.indexOf(path)
       if (slot < 0) return Promise.resolve({ saved: false })
-      writes?.push({ slot, changed: (files.get(path) ?? null) !== content })
-      if (content === null) files.delete(path)
-      else files.set(path, content)
+      writes.push({ slot, changed: current(path) !== content })
+      store(files, path, content)
       return Promise.resolve({ saved: true })
     },
   })

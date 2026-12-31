@@ -19,6 +19,8 @@ type Group = {
   action: string
   items: Entry[]
 }
+type View = { items: Entry[]; name: string; prompt: string; groups: Group[] }
+type History = ReturnType<typeof reviewHistory>
 const labels = {
   High: 'Verify impact first',
   Elevated: 'Inspect the change next',
@@ -127,11 +129,20 @@ function filters(
     el(button, 'small', group.action)
     button.onclick = () => {
       const active = button.getAttribute('aria-pressed') === 'true'
-      for (const other of root.querySelectorAll('button'))
-        other.setAttribute('aria-pressed', String(!active && other === button))
+      press(root, active ? undefined : button)
       show(active ? undefined : group)
     }
   }
+}
+
+/**
+ * Mark at most one filter as pressed and release every other one.
+ * @param root - Persistent filter group.
+ * @param chosen - Filter to press, or nothing to clear the selection.
+ */
+function press(root: HTMLElement, chosen: HTMLButtonElement | undefined) {
+  for (const other of root.querySelectorAll('button'))
+    other.setAttribute('aria-pressed', String(other === chosen))
 }
 
 /**
@@ -210,12 +221,103 @@ function firstAction(queue: ReviewItem[]) {
     return 'No high or elevated findings. Review routine changes and their tests.'
   return (
     'Start with ' +
-    String(count) +
-    (count === 1 ? ' priority finding' : ' priority findings') +
+    counted(count, ' priority finding') +
     ' out of ' +
     String(queue.length) +
     '.'
   )
+}
+
+/**
+ * Join a count to its noun, adding a plural ending unless the count is one.
+ * @param count - Number of items.
+ * @param noun - Singular noun with its leading space.
+ * @returns Count followed by the noun in the matching form.
+ */
+function counted(count: number, noun: string) {
+  return String(count) + noun + (count === 1 ? '' : 's')
+}
+
+/**
+ * Summarise how many reductions still leave a function at the review threshold.
+ * @param remaining - Reductions that ended at or above the threshold.
+ * @param total - All measured reductions.
+ * @param threshold - Inclusive function review score.
+ * @returns Prompt for the reductions view.
+ */
+function outcome(remaining: number, total: number, threshold: number) {
+  return (
+    String(remaining) +
+    ' of ' +
+    counted(total, ' reduction') +
+    ' left a score of ' +
+    String(threshold) +
+    ' or more.'
+  )
+}
+
+/**
+ * Read the configured function review score, falling back to the product default.
+ * @param report - Scanned history with optional reporting settings.
+ * @returns Inclusive complexity review threshold.
+ */
+function reviewThreshold(report: Report) {
+  return (
+    report.reporting?.functionComplexity ??
+    defaults.reporting.functionComplexity
+  )
+}
+
+/**
+ * Recognise a history with nothing to review, so the panel can be omitted.
+ * @param history - Ranked findings, initial inventory and reductions.
+ * @returns Whether every evidence source is empty.
+ */
+function quiet(history: History) {
+  const { queue, inventory, improved } = history
+  return !queue.length && !inventory && !improved.length
+}
+
+/**
+ * Mention initial observations that the change log lists separately.
+ * @param inventory - Number of baseline observations.
+ * @returns A trailing sentence, or nothing without an inventory.
+ */
+function inventoryNote(inventory: number) {
+  return inventory
+    ? ' The change log lists ' +
+        String(inventory) +
+        ' initial observations separately.'
+    : ''
+}
+
+/**
+ * Pair each evidence mode with its full result set, prompt and filters.
+ * @param history - Ranked findings and measured reductions.
+ * @param threshold - Inclusive function review score.
+ * @returns The findings view followed by the reductions view.
+ */
+function views(history: History, threshold: number): [View, View] {
+  const { queue, improved } = history
+  const { findings, reductions, remaining } = breakdown(
+    queue,
+    improved,
+    threshold,
+  )
+  return [
+    {
+      items: queue,
+      name: 'All findings',
+      prompt: firstAction(queue),
+      groups: findings,
+    },
+    {
+      items: improved,
+      name: 'All reductions',
+      prompt: outcome(remaining, improved.length, threshold),
+      groups: reductions,
+    },
+  ]
 }
 
 /**
@@ -261,20 +363,11 @@ export function reviewQueue(
   report: Report,
   open: (id: string) => void,
 ) {
-  const threshold =
-    report.reporting?.functionComplexity ??
-    defaults.reporting.functionComplexity
-  const { queue, inventory, improved } = reviewHistory(
-    report.commits,
-    threshold,
-  )
-  if (!queue.length && !inventory && !improved.length) return
-  const { findings, reductions, remaining } = breakdown(
-    queue,
-    improved,
-    threshold,
-  )
-  const start = firstAction(queue)
+  const threshold = reviewThreshold(report)
+  const history = reviewHistory(report.commits, threshold)
+  if (quiet(history)) return
+  const { queue, inventory, improved } = history
+  const [findingView, reductionView] = views(history, threshold)
   const panel = el(root, 'article', undefined, 'review-queue')
   const heading = el(panel, 'div', undefined, 'row')
   el(heading, 'h2', 'Review priorities')
@@ -298,37 +391,25 @@ export function reviewQueue(
     'Based on ' +
       String(report.commits.length) +
       ' scanned commits. Each chart starts at zero and has its own scale.' +
-      (inventory
-        ? ' The change log lists ' +
-          String(inventory) +
-          ' initial observations separately.'
-        : ''),
+      inventoryNote(inventory),
   )
   /**
    * Switch the breakdown, reading guide and result set together.
    * @param reduced - Whether to display measured improvements.
    */
   function display(reduced: boolean) {
+    const view = reduced ? reductionView : findingView
     all.setAttribute('aria-pressed', String(!reduced))
     changes.setAttribute('aria-pressed', String(reduced))
-    const rows = reduced ? improved : queue
-    const name = reduced ? 'All reductions' : 'All findings'
     prompt.replaceChildren()
-    const outcome =
-      String(remaining) +
-      ' of ' +
-      String(improved.length) +
-      (improved.length === 1 ? ' reduction' : ' reductions') +
-      ' left a score of ' +
-      String(threshold) +
-      ' or more.'
-    el(prompt, 'b', reduced ? outcome : start)
+    el(prompt, 'b', view.prompt)
     prompt.append(' Select a group to filter.')
     explainBars(guide, reduced, threshold)
-    filters(groups, reduced ? reductions : findings, (group) => {
-      show(group?.items ?? rows, group?.name ?? name)
+    filters(groups, view.groups, (group) => {
+      const chosen = group ?? view
+      show(chosen.items, chosen.name)
     })
-    show(rows, name)
+    show(view.items, view.name)
   }
   all.onclick = () => {
     display(false)

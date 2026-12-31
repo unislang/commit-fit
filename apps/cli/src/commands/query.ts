@@ -4,7 +4,7 @@ import { Option, type Command } from 'commander'
 import { paths } from '../options.js'
 import { output } from '../output.js'
 import { text, rate, row, tally, transition, words } from '../presentation.js'
-import { matchesSearch, type Commit } from '@commit-fit/domain'
+import { matchesSearch, type Commit, type Report } from '@commit-fit/domain'
 import {
   compareContributors,
   comparisonNote,
@@ -23,6 +23,14 @@ type Options = {
 }
 
 /**
+ * Print each line as its own result row.
+ * @param rows - Preformatted lines in display order.
+ */
+function writeAll(rows: readonly string[]) {
+  for (const line of rows) output.write(line)
+}
+
+/**
  * Display ranked evidence and improvements for matching commits.
  * @param review - Analysis ordered against the full report history.
  * @param json - Request structured output for automation.
@@ -36,8 +44,8 @@ function printPriorities(
     return
   }
   output.write(row('Baseline observations', review.inventory))
-  for (const item of review.queue)
-    output.write(
+  writeAll(
+    review.queue.map((item) =>
       row(
         item.priority,
         item.id.slice(0, 9),
@@ -47,9 +55,10 @@ function printPriorities(
         'Occurrences',
         item.occurrences,
       ),
-    )
-  for (const item of review.improved)
-    output.write(
+    ),
+  )
+  writeAll(
+    review.improved.map((item) =>
       row(
         'Reduced',
         item.id.slice(0, 9),
@@ -57,7 +66,8 @@ function printPriorities(
         item.symbol,
         transition(item.before, item.after),
       ),
-    )
+    ),
+  )
 }
 
 /**
@@ -74,18 +84,18 @@ function printContributors(
     return
   }
   output.write(row(text(result.metric), comparisonNote(result, text)))
-  for (const person of result.rows) {
-    const { hits, eligible } = person.rates[result.metric]
-    output.write(
-      row(
+  writeAll(
+    result.rows.map((person) => {
+      const { hits, eligible } = person.rates[result.metric]
+      return row(
         person.rank === null ? text('unranked') : `#${person.rank.toString()}`,
         person.name || person.author,
         rate(hits, eligible),
         text('testChanges', { count: person.testChanges }),
         text('docChanges', { count: person.docChanges }),
-      ),
-    )
-  }
+      )
+    }),
+  )
 }
 
 /**
@@ -109,6 +119,50 @@ function describeCommit(commit: Commit) {
 }
 
 /**
+ * Apply the alert filter when it is active.
+ * @param commit - Saved revision.
+ * @param opts - Active filters.
+ * @returns Whether the revision passes the filter.
+ */
+function passesAlerts(commit: Commit, opts: Options) {
+  return !opts.alerts || commit.findings.length > 0
+}
+
+/**
+ * Apply the exact tag filter when it is active.
+ * @param commit - Saved revision.
+ * @param opts - Active filters.
+ * @returns Whether the revision passes the filter.
+ */
+function passesTag(commit: Commit, opts: Options) {
+  return !opts.tag || Boolean(commit.tags?.includes(opts.tag))
+}
+
+/**
+ * Rank the matching findings against the full report history.
+ * @param report - Saved scan.
+ * @param rows - Revisions matching the active filters.
+ * @returns Ranked evidence and measured improvements.
+ */
+function prioritize(report: Report, rows: Commit[]) {
+  return reviewHistory(
+    report.commits,
+    report.reporting?.functionComplexity,
+    rows,
+  )
+}
+
+/**
+ * List matching revisions as records or as one line each.
+ * @param rows - Revisions matching the active filters.
+ * @param json - Request structured output for automation.
+ */
+function printCommits(rows: Commit[], json = false) {
+  if (json) output.json(rows)
+  else writeAll(rows.map(describeCommit))
+}
+
+/**
  * Filter saved revisions and dispatch the requested representation.
  * @param cli - Root command with the report directory.
  * @param text - Free text search term.
@@ -119,22 +173,15 @@ function runQuery(cli: Command, text: string, opts: Options) {
   const report = load(paths(cli).out)
   const rows = report.commits.filter(
     (c) =>
-      (!opts.alerts || c.findings.length) &&
-      (!opts.tag || c.tags?.includes(opts.tag)) &&
-      matchesSearch(c, text),
+      passesAlerts(c, opts) && passesTag(c, opts) && matchesSearch(c, text),
   )
   if (opts.contributors)
     printContributors(
       compareContributors(report, rows, opts.contributors),
       opts.json,
     )
-  else if (opts.priorities)
-    printPriorities(
-      reviewHistory(report.commits, report.reporting?.functionComplexity, rows),
-      opts.json,
-    )
-  else if (opts.json) output.json(rows)
-  else for (const commit of rows) output.write(describeCommit(commit))
+  else if (opts.priorities) printPriorities(prioritize(report, rows), opts.json)
+  else printCommits(rows, opts.json)
 }
 
 /**

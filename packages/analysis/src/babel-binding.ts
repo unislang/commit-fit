@@ -47,6 +47,17 @@ const roles = new Map<string, SyntaxRole>(
 )
 
 /**
+ * Check whether a node sits in the `else` position of an `if`.
+ * @param node - Parsed syntax node.
+ * @param parents - Enclosing nodes, nearest last.
+ * @returns Whether the node continues a conditional chain.
+ */
+function isElseIf(node: ast.Node, parents: Parents) {
+  const parent = parents.at(-1)?.node
+  return ast.isIfStatement(parent) && parent.alternate === node
+}
+
+/**
  * Classify a Babel node by its language-neutral role. An `if` in the `else`
  * position of another `if` continues that chain as a branch.
  * @param node - Parsed syntax node.
@@ -54,8 +65,7 @@ const roles = new Map<string, SyntaxRole>(
  * @returns The bound role, or undefined for nodes outside every pattern.
  */
 export function roleOf(node: ast.Node, parents: Parents = []) {
-  const parent = parents.at(-1)?.node
-  if (ast.isIfStatement(parent) && parent.alternate === node) return 'branch'
+  if (isElseIf(node, parents)) return 'branch'
   return roles.get(node.type)
 }
 
@@ -76,6 +86,16 @@ function branchesOf(node: ast.Node) {
 }
 
 /**
+ * Count the parameters a caller passes to a function node.
+ * @param node - Parsed syntax node.
+ * @returns Runtime parameter count, or zero for nodes that are not functions.
+ */
+function parametersOf(node: ast.Node) {
+  const fn = functionOf(node)
+  return fn ? runtimeParameters(fn).length : 0
+}
+
+/**
  * Count the direct children of a node that the binding assigns to a role.
  * Parameters are counted from a function's runtime parameter list, and
  * branches along the whole `else if` chain.
@@ -84,10 +104,7 @@ function branchesOf(node: ast.Node) {
  * @returns Number of matching child nodes across the node's own fields.
  */
 export function childrenOf(node: ast.Node, role: SyntaxRole) {
-  if (role === 'parameter') {
-    const fn = functionOf(node)
-    return fn ? runtimeParameters(fn).length : 0
-  }
+  if (role === 'parameter') return parametersOf(node)
   if (role === 'branch') return branchesOf(node)
   const values: readonly unknown[] = Object.values(node)
   return values
@@ -107,6 +124,34 @@ export function functionOf(node: ast.Node) {
 }
 
 /**
+ * Read the identifier a function declares for itself.
+ * @param fn - Function node.
+ * @returns The function's own name, if it has one.
+ */
+function ownName(fn: ast.Function) {
+  return 'id' in fn && fn.id ? fn.id.name : undefined
+}
+
+/**
+ * Read the identifier key of a method.
+ * @param fn - Function node.
+ * @returns The method name, or undefined for computed or absent keys.
+ */
+function keyName(fn: ast.Function) {
+  return 'key' in fn && ast.isIdentifier(fn.key) ? fn.key.name : undefined
+}
+
+/**
+ * Read the variable that a function initializes.
+ * @param parent - Direct parent node, if any.
+ * @returns The variable name, or undefined for other parents and patterns.
+ */
+function variableName(parent: ast.Node | undefined) {
+  if (!ast.isVariableDeclarator(parent)) return undefined
+  return ast.isIdentifier(parent.id) ? parent.id.name : undefined
+}
+
+/**
  * Name a function from its own identifier, its method key or the variable it
  * initializes.
  * @param fn - Function node.
@@ -114,11 +159,8 @@ export function functionOf(node: ast.Node) {
  * @returns The function's label, or `(anonymous)`.
  */
 export function functionLabel(fn: ast.Function, parent?: ast.Node) {
-  if ('id' in fn && fn.id) return fn.id.name
-  if ('key' in fn && ast.isIdentifier(fn.key)) return fn.key.name
-  if (ast.isVariableDeclarator(parent) && ast.isIdentifier(parent.id))
-    return parent.id.name
-  return '(anonymous)'
+  const names = [ownName(fn), keyName(fn), variableName(parent)]
+  return names.find((name) => name !== undefined) ?? '(anonymous)'
 }
 
 /**

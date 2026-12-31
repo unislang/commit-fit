@@ -4,6 +4,7 @@
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { evidenceBrowser } from './evidence-browser.js'
 import { ok as assertFixture } from 'node:assert/strict'
+import { requiredWithin as found } from './element.js'
 
 describe('evidence-browser.ts', () => {
   beforeEach(vi.clearAllMocks)
@@ -21,16 +22,14 @@ describe('evidence-browser.ts', () => {
         match: vi.fn().mockReturnValue(true),
       } as const
       evidenceBrowser(root, [], groups, draw)
-      expect(root.querySelector('button')?.textContent).toBe('View 0 changes')
+      expect(found(root, 'button').textContent).toBe('View 0 changes')
       expect(root.textContent).toContain('No changes in this group.')
       root.replaceChildren()
       const row = { date: '2025-01-05' }
       evidenceBrowser(root, [row], groups, draw)
-      expect(root.querySelector('button')?.textContent).toBe('View 1 change')
+      expect(found(root, 'button').textContent).toBe('View 1 change')
       expect(
-        root
-          .querySelector('.evidence-periods button')
-          ?.getAttribute('aria-label'),
+        found(root, '.evidence-periods button').getAttribute('aria-label'),
       ).toBe('2025-01 · 1 record')
       expect(groups.match).toHaveBeenCalledExactlyOnceWith(row)
       expect(draw).toHaveBeenCalledTimes(0)
@@ -66,19 +65,17 @@ describe('evidence-browser.ts', () => {
       )
       const open = root.querySelector<HTMLButtonElement>('.evidence-open')
       const [group, year] = root.querySelectorAll('select')
-      assertFixture(!(!open || !group || !year))
+      assertFixture(open)
+      assertFixture(group)
+      assertFixture(year)
       expect(root.querySelectorAll('time')).toHaveLength(0)
       expect(root.querySelectorAll('.evidence-periods button')).toHaveLength(12)
-      root
-        .querySelectorAll<HTMLButtonElement>('.evidence-periods button')[0]
-        ?.click()
+      found(root, '.evidence-periods button').click()
       expect(year.value).not.toBe('')
-      root.querySelector<HTMLButtonElement>('.evidence-periods button')?.click()
+      found(root, '.evidence-periods button').click()
       expect(root.querySelectorAll('time')).toHaveLength(6)
-      expect(root.querySelector('.evidence-list')?.textContent).toContain(
-        'of 500',
-      )
-      root.querySelector<HTMLButtonElement>('.evidence-periods button')?.click()
+      expect(found(root, '.evidence-list').textContent).toContain('of 500')
+      found(root, '.evidence-periods button').click()
       open.click()
       expect(root.querySelectorAll('time')).toHaveLength(0)
       year.value = 'N/A'

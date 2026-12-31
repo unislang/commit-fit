@@ -8,6 +8,14 @@ import { inspectPeriod, number } from './time-inspector.js'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('time-inspector.ts', () => {
+  /**
+   * Activate every button the inspector currently shows.
+   * @param root - Inspector region.
+   */
+  function press(root: HTMLElement) {
+    for (const button of root.querySelectorAll('button')) button.click()
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -73,7 +81,7 @@ describe('time-inspector.ts', () => {
         )[0]
         assertFixture(p)
         inspectPeriod(root, p, metric, select)
-        for (const button of root.querySelectorAll('button')) button.click()
+        press(root)
       }
       expect(select).toHaveBeenCalledTimes(28)
       expect(select).toHaveBeenCalledWith('foo', ['a', 'b'])

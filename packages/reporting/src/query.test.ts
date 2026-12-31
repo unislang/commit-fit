@@ -2,6 +2,7 @@
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import fc from 'fast-check'
+import { ok as assertFixture } from 'node:assert/strict'
 import { roleQuery, insights } from './query.js'
 import { views } from './views.js'
 import { defaults, type Report, type Commit } from '@commit-fit/domain'
@@ -84,6 +85,31 @@ describe('query.ts', () => {
         first.panels.work,
       )
     })
+    it('should keep only revisions with files in the requested language and ignore an empty scope', () => {
+      const typed = {
+        ...commit,
+        id: 't',
+        files: [{ ...sampleFile(1), language: 'TS' }],
+      }
+      const python = {
+        ...commit,
+        id: 'p',
+        parents: ['t'],
+        files: [{ ...sampleFile(2), language: 'Python' }],
+      }
+      const commits = [typed, python]
+      const query = roleQuery({ ...report, commits })
+      const view = {
+        name: 'Files',
+        description: 'Files',
+        panels: ['ownership' as const],
+      }
+      const open = query(commits, view, { project: '', language: '' })
+      const scoped = query(commits, view, { project: '', language: 'TS' })
+      expect(open).toMatchObject({ paths: 2, nonMerge: 2 })
+      expect(scoped).toMatchObject({ paths: 1, nonMerge: 1 })
+      expect(query(commits, view)).toMatchObject({ paths: 2, nonMerge: 2 })
+    })
     it('should count only qualifying co-change batches', () => {
       fc.assert(
         fc.property(
@@ -113,15 +139,16 @@ describe('query.ts', () => {
             })
             const sizes = sets.map((paths) => paths.length)
             expect(result.skipped).toBe(sizes.filter((n) => n > cap).length)
-            expect(
-              result.panels.coupling?.reduce((n, p) => n + p.value, 0),
-            ).toBe(
+            const pairs = result.panels.coupling
+            assertFixture(pairs, 'Expected the coupling panel')
+            expect(pairs.reduce((n, p) => n + p.value, 0)).toBe(
               sizes
                 .filter((n) => n <= cap)
                 .reduce((n, k) => n + (k * (k - 1)) / 2, 0),
             )
-            for (const pair of result.panels.coupling ?? [])
-              expect(pair.label < pair.detail.slice(5)).toBe(true)
+            expect(
+              pairs.filter((pair) => pair.label >= pair.detail.slice(5)),
+            ).toEqual([])
           },
         ),
         { seed: 710, numRuns: 50 },

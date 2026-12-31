@@ -1,22 +1,24 @@
 /** @file Convert raw Git patches and optional model reviews into normalized commit records. */
 
 import {
-  types,
   type Commit,
   type Patch,
   type ChangedFile,
   type Finding,
-  type CommitType,
   type CommitLink,
-  type PatchFile,
   type AnalysisSettings,
+  type ReviewDepth,
   type Severity,
 } from '@commit-fit/domain'
 import { defaults, inferenceDefaults, type Review } from '@commit-fit/domain'
 import { patchSignals, type ReadSources } from './patch-signals.js'
 import { patchReader, type PatchScan } from './patch-reader.js'
-import { fitTitle } from './commit-title.js'
+import { classifyFiles, commonScope, type Matches } from './commit-classify.js'
+import { clean, describe, firstText, summarize } from './commit-describe.js'
 import { Minimatch } from 'minimatch'
+
+export { clean }
+
 /**
  * Cache compiled globs for one commit.
  * @returns A predicate matching a Git path against any supplied pattern.
@@ -44,42 +46,7 @@ export function matchRules() {
     })
   return matches
 }
-const prefix = /^([a-z]+)(?:\(([\w.-]+)\))?(!)?:\s+/i
 
-/**
- * Infer a conventional type from the subject and changed areas.
- * @param s - Subject text.
- * @param files - Classified paths.
- * @returns The best matching change type or chore.
- */
-function classify(s: string, files: ChangedFile[]): CommitType {
-  for (const [t, re] of [
-    ['revert', /^revert/i],
-    ['regression', /\bregress(ion|ed)?\b/i],
-    ['fix', /\b(fix(es|ed)?|bugfix|hotfix|repair|resolve[ds]?)\b/i],
-    ['defect', /\b(bug|broken|defect|faulty)\b/i],
-    ['perf', /\b(optimi[sz]e|speed up)\b/i],
-    ['refactor', /\brefactor/i],
-  ] as const)
-    if (re.test(s)) return t
-  if (files.length && files.every((f) => f.area === 'Tests')) return 'test'
-  if (files.length && files.every((f) => f.area === 'Docs')) return 'docs'
-  if (files.length && files.every((f) => f.area === 'Tooling')) return 'build'
-  return /\b(add|introduce|support|implement|new)\b/i.test(s) ? 'feat' : 'chore'
-}
-
-/**
- * Remove control characters and collapse whitespace for display.
- * @param s - Untrusted text.
- * @returns Trimmed single-line text.
- */
-export const clean = (s: string) =>
-  s
-    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-
-type Matches = ReturnType<typeof matchRules>
 /**
  * Append a rule finding to the current analysis.
  * @param rule - Stable rule label.
@@ -89,211 +56,18 @@ type Matches = ReturnType<typeof matchRules>
 type FlagFinding = (rule: string, detail: string, severity?: Severity) => void
 
 /**
- * Apply the configured role and component precedence to one path.
- * @param f - File statistics.
- * @param matches - Compiled path matcher.
- * @param policy - Path and tagging conventions.
- * @returns File with its classified role and area.
+ * Tell a substantive change by its type or volume.
+ * @param commit - Normalized change and volume measurements.
+ * @param policy - Volume threshold.
+ * @returns Whether the change fixes, adds behavior or reaches the threshold.
  */
-function classifyPath(
-  f: PatchFile,
-  matches: Matches,
-  policy: AnalysisSettings,
-): ChangedFile {
-  const directories = f.path.split('/').slice(0, -1)
-  const override = policy.components.find((rule) =>
-    matches(f.path, [rule.match]),
+function substantive(commit: Commit, policy: AnalysisSettings) {
+  return (
+    ['fix', 'regression', 'defect', 'feat'].includes(commit.type) ||
+    commit.added + commit.deleted >= policy.testGap
   )
-  return {
-    ...f,
-    role: matches(f.path, policy.tests)
-      ? 'test'
-      : matches(f.path, policy.docs)
-        ? 'docs'
-        : matches(f.path, policy.code)
-          ? 'source'
-          : 'other',
-    ranges: [],
-    folder: directories.slice(0, policy.folderDepth).join('/') || '(root)',
-    area:
-      override?.area ??
-      (matches(f.path, policy.tooling)
-        ? 'Tooling'
-        : matches(f.path, policy.tests)
-          ? 'Tests'
-          : matches(f.path, policy.docs)
-            ? 'Docs'
-            : 'Product'),
-  }
-}
-/**
- * Classify every changed path using the configured patterns and derive commit tags.
- * @param raw - File records in Git order.
- * @param matches - Compiled path matcher.
- * @param policy - Path and tagging conventions.
- * @returns Classified files, their paths and distinct tags.
- */
-function classifyFiles(
-  raw: PatchFile[],
-  matches: Matches,
-  policy: AnalysisSettings,
-) {
-  const files = raw.map((f) => classifyPath(f, matches, policy))
-  const paths = files.map((f) => f.path)
-  const tags = new Set<string>()
-  for (const [label, patterns] of Object.entries(policy.tagRules))
-    if (paths.some((path) => matches(path, patterns))) tags.add(label)
-  for (const { path, role } of files) {
-    if (role === 'test') tags.add('Tests')
-    else if (role === 'docs') tags.add('Documentation')
-    else if (role === 'source') tags.add('Code')
-    if (matches(path, policy.tooling)) tags.add('Tooling')
-  }
-
-  return { files, paths, tags: [...tags] }
 }
 
-/**
- * Use a component or feature only when the entire patch belongs to it.
- * @param paths - All affected paths.
- * @param matches - Compiled path matcher.
- * @param policy - Component and feature conventions.
- * @returns A scope and optional feature shared by the changed paths.
- */
-function commonScope(
-  paths: string[],
-  matches: Matches,
-  policy: AnalysisSettings,
-) {
-  const components = new Set(
-    paths.map((path) =>
-      policy.components.find((rule) => matches(path, [rule.match])),
-    ),
-  )
-  const [component] = components
-  if (components.size === 1 && component)
-    return { scope: component.scope, configured: component.feature }
-  const roots = new Set(
-    paths.map((path) => {
-      const parts = path.split('/')
-      const first = parts[0] ?? ''
-      if (parts.length < 2) return 'repo'
-      return parts.length > 2 && policy.featureRoots.includes(first)
-        ? parts.slice(0, 2).join('/')
-        : first
-    }),
-  )
-  const [root] = roots
-  if (roots.size !== 1 || !root) return { scope: 'repo' }
-  const [scope, feature] = root.split('/')
-  return { scope: scope ?? 'repo', feature }
-}
-
-/**
- * Select a valid scope and feature using explicit labels and the shared path analysis.
- * @param shared - Repository-wide scope or component inferred from the changed paths.
- * @param explicit - Scope written in the original subject.
- * @param suggested - Optional model feature.
- * @returns Sanitized scope and feature for the report.
- */
-function dimensions(
-  shared: ReturnType<typeof commonScope>,
-  explicit: string | undefined,
-  suggested: string | undefined,
-) {
-  const area = explicit || shared.scope
-  const scope =
-    area
-      .toLowerCase()
-      .replace(/[^a-z0-9._-]/g, '')
-      .slice(0, 20) || 'repo'
-  const feature =
-    shared.configured ||
-    clean(suggested || '') ||
-    explicit ||
-    shared.feature ||
-    scope
-  return { scope, feature }
-}
-
-/**
- * Identify supported prefixes and retain the remainder of the original subject.
- * @param input - Git metadata containing a subject and breaking-change trailers.
- * @returns Recognized type, explicit scope, title text and breaking marker.
- */
-function subjectParts(input: Patch) {
-  const match = prefix.exec(input.subject)
-  const conventional = types.find((t) => t === match?.[1]?.toLowerCase())
-  const text =
-    conventional && match ? input.subject.slice(match[0].length) : input.subject
-  const marker =
-    match?.[3] || (/^BREAKING CHANGE:/m.test(input.message) ? '!' : '')
-  return { conventional, explicit: match?.[2], text, marker }
-}
-
-/**
- * Select the model description or a cleaned Git subject, falling back to the scope.
- * @param text - Original description with any recognized prefix removed.
- * @param scope - Validated title scope.
- * @param ai - Optional model review.
- * @returns Nonempty description text.
- */
-function descriptionFor(text: string, scope: string, ai?: Review | null) {
-  return clean(ai?.description || '') || clean(text) || 'update ' + scope
-}
-
-/**
- * Build a conventional title while preserving explicit scope and breaking-change markers.
- * @param input - Commit subject, message and parents.
- * @param files - Classified paths for the fallback type.
- * @param shared - Scope inferred from the complete change.
- * @param ai - Optional model labels.
- * @returns Title and dimensions for the change.
- */
-function describe(
-  input: Patch,
-  files: ChangedFile[],
-  shared: ReturnType<typeof commonScope>,
-  ai?: Review | null,
-) {
-  const { conventional, explicit, text, marker } = subjectParts(input)
-  const type =
-    input.parents.length > 1
-      ? 'merge'
-      : (conventional ?? ai?.type ?? classify(input.subject, files))
-  const { scope, feature } = dimensions(shared, explicit, ai?.feature)
-  const heading = type + '(' + scope + ')' + marker + ': '
-  const title = fitTitle(heading, descriptionFor(text, scope, ai))
-  return { type, scope, feature, title }
-}
-
-/**
- * Describe large changes by affected folders instead of sampling unrelated identifiers.
- * @param c - Commit with classified paths and counts.
- * @param symbols - Symbol hints from added lines.
- * @returns Readable summary of scope and churn.
- */
-function summarize(c: Commit, symbols: string[]) {
-  const paths = c.files.map((f) => f.path)
-  if (paths.length > 5) {
-    const counts = new Map<string, number>()
-    for (const file of c.files)
-      counts.set(file.folder, (counts.get(file.folder) ?? 0) + 1)
-    const largest = [...counts]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, 3)
-    const folders = largest
-      .map(([name, n]) => `${name} (${String(n)})`)
-      .join(', ')
-    return `Changed ${String(paths.length)} files in ${String(counts.size)} folder groups (+${String(c.added)} / −${String(c.deleted)}). Most files in ${folders}.`
-  }
-  if (!paths.length) return 'Empty change.'
-  const more = paths.length > 3 ? ` and ${String(paths.length - 3)} more` : ''
-  const detail = symbols.length
-    ? ` Added or edited ${symbols.slice(0, 5).join(', ')}.`
-    : ''
-  return `Changed ${paths.slice(0, 3).join(', ')}${more} (+${String(c.added)} / −${String(c.deleted)}).${detail}`
-}
 /**
  * Check for substantive production changes without a corresponding test path.
  * @param commit - Normalized change and volume measurements.
@@ -306,11 +80,8 @@ function needsTestReview(
   matches: Matches,
   policy: AnalysisSettings,
 ) {
-  const substantive =
-    ['fix', 'regression', 'defect', 'feat'].includes(commit.type) ||
-    commit.added + commit.deleted >= policy.testGap
   return (
-    substantive &&
+    substantive(commit, policy) &&
     !commit.files.some((f) => matches(f.path, policy.tests)) &&
     commit.files.some((f) => matches(f.path, policy.code))
   )
@@ -339,19 +110,61 @@ function findingList() {
 
   return { findings, flag }
 }
+
+/**
+ * Flag a large patch and a production change without tests.
+ * @param c - Normalized change and volume measurements.
+ * @param matches - Compiled path matcher.
+ * @param policy - Volume thresholds and path conventions.
+ * @param flag - Append a finding to the current analysis.
+ */
+function volumeFindings(
+  c: Commit,
+  matches: Matches,
+  policy: AnalysisSettings,
+  flag: FlagFinding,
+) {
+  if (c.added + c.deleted >= policy.largePatch)
+    flag(
+      'Large patch',
+      'Review in smaller sections and check rollback coverage.',
+    )
+  if (needsTestReview(c, matches, policy))
+    flag(
+      'Test gap',
+      'No test path changed. Check for existing coverage or add a reproduction.',
+    )
+}
+
+/**
+ * Flag a change whose type reports a defect or regression.
+ * @param c - Normalized change with its type.
+ * @param flag - Append a finding to the current analysis.
+ */
+function defectFinding(c: Commit, flag: FlagFinding) {
+  if (['regression', 'defect'].includes(c.type))
+    flag('Defect signal', 'Confirm reproduction and regression coverage.')
+}
+
+/**
+ * Name the rule of a model finding.
+ * @param category - Optional defect category from the model.
+ * @returns The defect rule for a defect, otherwise the general review rule.
+ */
+function reviewRule(category: string | undefined) {
+  return category === 'defect' ? 'DIFF defect signal' : 'AI review'
+}
+
 /**
  * Normalize review text and its defect category.
  * @param flag - Append a finding to the current analysis.
  * @param ai - Optional model review.
  */
 function appendReview(flag: FlagFinding, ai?: Review | null) {
-  for (const f of ai?.findings || [])
-    flag(
-      f.category === 'defect' ? 'DIFF defect signal' : 'AI review',
-      clean(f.detail),
-      f.severity,
-    )
+  for (const f of ai ? ai.findings : [])
+    flag(reviewRule(f.category), clean(f.detail), f.severity)
 }
+
 /**
  * Collect change-level signals without mutating the source commit.
  * @param c - Normalized change and volume measurements.
@@ -369,32 +182,47 @@ function changeFindings(
   ai?: Review | null,
 ) {
   const { findings, flag } = findingList()
-  if (c.parents.length < 2) {
-    if (c.added + c.deleted >= policy.largePatch)
-      flag(
-        'Large patch',
-        'Review in smaller sections and check rollback coverage.',
-      )
-    if (needsTestReview(c, matches, policy))
-      flag(
-        'Test gap',
-        'No test path changed. Check for existing coverage or add a reproduction.',
-      )
-    for (const signal of patchSignals(
-      c.files,
-      evidence.scanned.candidates,
-      policy,
-      matches,
-      evidence.load,
-    ))
-      findings.push(signal)
-    if (['regression', 'defect'].includes(c.type))
-      flag('Defect signal', 'Confirm reproduction and regression coverage.')
-    appendReview(flag, ai)
-  }
-
+  if (c.parents.length > 1) return findings
+  volumeFindings(c, matches, policy, flag)
+  for (const signal of patchSignals(
+    c.files,
+    evidence.scanned.candidates,
+    policy,
+    matches,
+    evidence.load,
+  ))
+    findings.push(signal)
+  defectFinding(c, flag)
+  appendReview(flag, ai)
   return findings
 }
+
+/**
+ * Scan the original patch for changed ranges and signal candidates.
+ * @param input - Original patch.
+ * @returns Ranges, symbols and candidates in file order.
+ * @throws When a changed line has no matching file.
+ */
+function scanPatch(input: Patch) {
+  const reader = patchReader(input.files, 0)
+  for (const line of input.diff.split('\n')) reader.accept(line)
+  return reader.result()
+}
+
+/**
+ * Copy the scanned ranges of one file onto the matching commit file.
+ * @param target - Commit file at the same position, if any.
+ * @param file - Scanned path and ranges.
+ * @throws For a missing or differently named commit file.
+ */
+function attachRanges(
+  target: ChangedFile | undefined,
+  file: Pick<ChangedFile, 'path' | 'ranges'>,
+) {
+  if (target?.path !== file.path) throw Error('Patch file order mismatch')
+  target.ranges = file.ranges.map((range) => ({ ...range }))
+}
+
 /**
  * Attach independent ranges from an earlier scan or the original patch.
  * @param c - Newly constructed change.
@@ -404,22 +232,15 @@ function changeFindings(
  * @throws For mismatched file counts or paths.
  */
 function readRanges(c: Commit, input: Patch, prior?: PatchScan) {
-  let scanned = prior
-  if (!scanned) {
-    const reader = patchReader(input.files, 0)
-    for (const line of input.diff.split('\n')) reader.accept(line)
-    scanned = reader.result()
-  }
+  const scanned = prior ?? scanPatch(input)
   if (scanned.files.length !== c.files.length)
     throw Error('Patch file count mismatch')
-  for (const [index, file] of scanned.files.entries()) {
-    const target = c.files[index]
-    if (target?.path !== file.path) throw Error('Patch file order mismatch')
-    target.ranges = file.ranges.map((range) => ({ ...range }))
-  }
-
+  scanned.files.forEach((file, index) => {
+    attachRanges(c.files[index], file)
+  })
   return scanned
 }
+
 /**
  * Identify explicit references in Git trailers.
  * @param message - Original commit message.
@@ -430,12 +251,74 @@ function linkedRevisions(message: string): CommitLink[] {
     message.matchAll(
       /^(This reverts commit|Fixes:|Reverts:)\s+([a-f0-9]{7,64})\b/gim,
     ),
+    // Both groups are mandatory, so the conversions only narrow the type.
     (m) => ({
-      kind: /fix/i.test(m[1] ?? '') ? 'fix' : 'revert',
-      target: (m[2] ?? '').toLowerCase(),
+      kind: /fix/i.test(String(m[1])) ? 'fix' : 'revert',
+      target: String(m[2]).toLowerCase(),
     }),
   )
 }
+
+/**
+ * Report how much of the diff a model review covered.
+ * @param ai - Validated model response when available.
+ * @param diff - Complete patch text.
+ * @param maxDiffChars - Review truncation threshold.
+ * @returns Rules without a review, partial for a truncated diff, otherwise full.
+ */
+function reviewDepth(
+  ai: Review | null | undefined,
+  diff: string,
+  maxDiffChars: number,
+): ReviewDepth {
+  if (!ai) return 'rules'
+  return diff.length > maxDiffChars ? 'partial' : 'full'
+}
+
+/**
+ * Classify the changed paths and build the commit before patch evidence is attached.
+ * @param input - Revision metadata and file statistics.
+ * @param matches - Compiled path matcher.
+ * @param policy - Analysis rules.
+ * @param maxDiffChars - Review truncation threshold.
+ * @param ai - Validated model response when available.
+ * @returns The commit without its summary and findings.
+ */
+function draft(
+  input: Patch,
+  matches: Matches,
+  policy: AnalysisSettings,
+  maxDiffChars: number,
+  ai?: Review | null,
+): Commit {
+  const { message, diff, files: raw, ...metadata } = input
+  const { files, paths, tags } = classifyFiles(raw, matches, policy)
+  const shared = commonScope(paths, matches, policy)
+  return {
+    ...metadata,
+    tags,
+    files,
+    ...describe(input, files, shared, ai),
+    added: files.reduce((n, f) => n + f.added, 0),
+    deleted: files.reduce((n, f) => n + f.deleted, 0),
+    author: firstText(input.name, input.email.toLowerCase()),
+    summary: '',
+    links: linkedRevisions(message),
+    findings: [],
+    reviewed: reviewDepth(ai, diff, maxDiffChars),
+  }
+}
+
+/**
+ * Use a supplied option or its default.
+ * @param value - Optional caller value.
+ * @param fallback - Default for an omitted value.
+ * @returns The value when supplied, otherwise the default.
+ */
+function option<T>(value: T | undefined, fallback: T) {
+  return value ?? fallback
+}
+
 /**
  * Combine path rules, patch evidence and optional review into one commit.
  * @param input - Revision metadata and file statistics.
@@ -449,34 +332,22 @@ function linkedRevisions(message: string): CommitLink[] {
 export function analyze(
   input: Patch,
   ai?: Review | null,
-  policy = defaults.analysis,
-  maxDiffChars = inferenceDefaults.maxDiffChars,
-  evidence: Partial<PatchEvidence> = {},
+  policy?: AnalysisSettings,
+  maxDiffChars?: number,
+  evidence?: Partial<PatchEvidence>,
 ): Commit {
-  const { message, diff, files: raw, ...metadata } = input
+  const rules = option(policy, defaults.analysis)
+  const limit = option(maxDiffChars, inferenceDefaults.maxDiffChars)
+  const given = option(evidence, {})
   const matches = matchRules()
-  const { files, paths, tags } = classifyFiles(raw, matches, policy)
-  const shared = commonScope(paths, matches, policy)
-  const c: Commit = {
-    ...metadata,
-    tags,
-    files,
-    ...describe(input, files, shared, ai),
-    added: files.reduce((n, f) => n + f.added, 0),
-    deleted: files.reduce((n, f) => n + f.deleted, 0),
-    author: input.email.toLowerCase() || input.name,
-    summary: '',
-    links: linkedRevisions(message),
-    findings: [],
-    reviewed: ai ? (diff.length > maxDiffChars ? 'partial' : 'full') : 'rules',
-  }
-  const scanned = readRanges(c, input, evidence.scanned)
+  const c = draft(input, matches, rules, limit, ai)
+  const scanned = readRanges(c, input, given.scanned)
   c.summary = ai?.summary || summarize(c, scanned.symbols)
   c.findings = changeFindings(
     c,
     matches,
-    policy,
-    { scanned, load: evidence.load },
+    rules,
+    { scanned, load: given.load },
     ai,
   )
   return c

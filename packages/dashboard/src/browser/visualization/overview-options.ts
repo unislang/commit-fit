@@ -73,6 +73,17 @@ export function monthlyOptions(monthsPage: Month[]): Charts.EChartsOption {
   }
 }
 /**
+ * Color one measured complexity change by its direction.
+ * @param delta - Signed complexity change.
+ * @returns Bar value with the color for an increase or a decrease.
+ */
+function deltaBar(delta: number) {
+  return {
+    value: delta,
+    itemStyle: { color: delta > 0 ? colors.negative : colors.positive },
+  }
+}
+/**
  * Preserve missing deltas as gaps, with separate colors for increases and decreases.
  * @param commits - Visible history.
  * @returns Complexity series with original revision order.
@@ -83,14 +94,7 @@ function complexityBars(commits: Commit[]): Charts.BarSeriesOption {
     name: 'Complexity change',
     barMaxWidth: 32,
     data: commits.map((c) =>
-      c.complexity && !c.baseline
-        ? {
-            value: c.complexity.delta,
-            itemStyle: {
-              color: c.complexity.delta > 0 ? colors.negative : colors.positive,
-            },
-          }
-        : null,
+      c.complexity && !c.baseline ? deltaBar(c.complexity.delta) : null,
     ),
   }
 }

@@ -1,8 +1,17 @@
 /** @file Verify that contributor outcomes distinguish absent data, mixed directions and observation windows. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
-import { defaults, type Commit, type Report } from '@commit-fit/domain'
-import { contributorEvidence } from './contributor-evidence.js'
+import {
+  contributorDefaults,
+  defaults,
+  type Commit,
+  type Report,
+} from '@commit-fit/domain'
+import {
+  complexityThreshold,
+  contributorEvidence,
+  contributorPolicy,
+} from './contributor-evidence.js'
 
 describe('contributor-evidence.ts', () => {
   const source = {
@@ -48,9 +57,41 @@ describe('contributor-evidence.ts', () => {
     profiles: [],
   }
 
+  /**
+   * Read the follow-up outcome observed for the first fixture revision.
+   * @param read - Evidence reader prepared for one report.
+   * @returns Whether a correction matched, or undefined when the revision is censored.
+   */
+  function matched(read: ReturnType<typeof contributorEvidence>) {
+    return read(a).observed.followups?.match
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
+
+  describe('contributorPolicy', () => {
+    it('should prefer the configured contributor policy over defaults', () => {
+      const contributors = {
+        minimumChanges: 2,
+        followupDays: 10,
+        excludeAuthors: ['ada'],
+      }
+      const reporting = { ...defaults.reporting, contributors }
+      expect(contributorPolicy({ ...report, reporting })).toBe(contributors)
+      expect(contributorPolicy(report)).toBe(contributorDefaults)
+    })
+  })
+
+  describe('complexityThreshold', () => {
+    it('should prefer the configured complexity threshold over the default', () => {
+      const reporting = { ...defaults.reporting, functionComplexity: 7 }
+      expect(complexityThreshold({ ...report, reporting })).toBe(7)
+      expect(complexityThreshold(report)).toBe(
+        defaults.reporting.functionComplexity,
+      )
+    })
+  })
 
   describe('contributorEvidence', () => {
     it('should count added test and documentation lines independent of area labels and standalone work', () => {
@@ -107,7 +148,7 @@ describe('contributor-evidence.ts', () => {
           profiles,
           commits: [a, { ...head, committedAt: date }, last],
         })
-        expect(read(a).observed.followups?.match).toBe(expected)
+        expect(matched(read)).toBe(expected)
         expect(read(last).observed.followups).toBeUndefined()
       }
       for (const commits of [
@@ -123,9 +164,7 @@ describe('contributor-evidence.ts', () => {
         })
         expect(read(a).observed.followups).toBeUndefined()
       }
-      expect(contributorEvidence(report)(a).observed.followups?.match).toBe(
-        false,
-      )
+      expect(matched(contributorEvidence(report))).toBe(false)
     })
     it('should keep both directions on mixed changes and ignore anonymous, trivial, new and removed functions', () => {
       const evaluate = contributorEvidence({

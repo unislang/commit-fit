@@ -1,198 +1,89 @@
 /** @file Resolve static module references inside one committed tree without loading project code. */
 import { posix } from 'node:path'
-import * as ast from '@babel/types'
 import { z } from 'zod'
 import {
   isScriptSyntax,
   type AnalysisSettings,
   type ScriptSyntax,
 } from '@commit-fit/domain'
-import { parseModule } from './complexity.js'
 import { matchRules } from './analyze-commit.js'
+import {
+  references,
+  RequestKind,
+  type References,
+  type Requests,
+} from './import-graph-references.js'
+import {
+  addAliases,
+  locate,
+  manifest,
+  workspace,
+  type Manifest,
+  type Targets,
+} from './import-graph-targets.js'
 
 type Blob = { path: string; bytes: number }
 type Reader = (paths: string[]) => ReadonlyMap<string, { after: string }>
-const manifest = z.object({
-  name: z.string().optional(),
-  module: z.string().optional(),
-  main: z.string().optional(),
-  exports: z.unknown().optional(),
-})
-enum RequestKind {
-  Import = 'import',
-  Require = 'require',
+type Matches = ReturnType<typeof matchRules>
+type Candidate = Blob & { syntax: ScriptSyntax | undefined }
+type Request = { kind: RequestKind; specifier: string }
+type Importer = { readonly path: string; readonly edges: Set<string> }
+type Resolver = {
+  readonly pending: ReadonlyMap<string, Requests>
+  readonly targets: ReadonlyMap<string, Targets | undefined>
+  readonly modules: ReadonlyMap<string, ScriptSyntax>
 }
-type Requests = Record<RequestKind, Set<string>>
-type Targets = Record<RequestKind, string | undefined>
-type Manifest = z.infer<typeof manifest>
-
-const conditions = z.record(z.string(), z.unknown())
-/**
- * Resolve an explicit package root without substituting an incompatible condition.
- * @param value - Package export string or ordered condition object.
- * @param kind - Module loading mechanism at the call site.
- * @returns The first compatible root, or undefined for unsupported exports.
- */
-function exportedPath(value: unknown, kind: RequestKind) {
-  let selected = value
-  while (typeof selected !== 'string') {
-    const object = conditions.safeParse(selected).data
-    if (!object) return undefined
-    const key = Object.hasOwn(object, '.')
-      ? '.'
-      : Object.keys(object).find(
-          (k) => Object.is(k, kind) || k === 'default' || k === 'node',
-        )
-    if (!key) return undefined
-    selected = object[key]
-  }
-  return selected
+type Graph = {
+  readonly dependencies: Map<string, Set<string>>
+  readonly consumers: Map<string, Set<string>>
+  readonly unresolved: { path: string; specifier: string }[]
 }
-const extensions = [
-  '.ts',
-  '.tsx',
-  '.js',
-  '.jsx',
-  '.mts',
-  '.cts',
-  '.mjs',
-  '.cjs',
-]
-
-/**
- * Find a static value import or re-export and skip type-only declarations.
- * @param node - Parsed node from a module.
- * @returns The requested module when this declaration creates a runtime edge.
- */
-function staticDependency(node: ast.Node) {
-  if (ast.isImportDeclaration(node)) {
-    if (
-      node.importKind !== 'type' &&
-      (!node.specifiers.length ||
-        node.specifiers.some(
-          (s) => !ast.isImportSpecifier(s) || s.importKind !== 'type',
-        ))
-    )
-      return node.source.value
-  } else if (
-    ast.isExportAllDeclaration(node) ||
-    ast.isExportNamedDeclaration(node)
-  ) {
-    if (
-      node.source &&
-      node.exportKind !== 'type' &&
-      (ast.isExportAllDeclaration(node) ||
-        node.specifiers.some(
-          (s) => !ast.isExportSpecifier(s) || s.exportKind !== 'type',
-        ))
-    )
-      return node.source.value
-  }
-  return undefined
+type Collector = {
+  readonly tests: Set<string>
+  readonly packages: Map<string, Manifest>
+  readonly pending: Map<string, Requests>
+  readonly skipped: string[]
+  readonly isTest: (path: string) => boolean
+  computed: number
 }
 
 /**
- * Identify literal runtime dependencies, omitting explicitly type-only edges.
- * @param body - Module source from Git.
- * @param syntax - Configured compiler dialect.
- * @returns Unique imports and count of computed requests.
- * @throws For unsupported syntax or excessive nesting.
+ * Find the Babel dialect configured for a path.
+ * @param path - Repository path.
+ * @param policy - Source dialects.
+ * @param matches - Compiled path matcher.
+ * @returns The dialect, or undefined for other languages and unmatched paths.
  */
-function references(body: string, syntax: ScriptSyntax) {
-  const imports: Requests = { import: new Set(), require: new Set() }
-  let computed = 0
-  ast.traverseFast(parseModule(body, syntax), (node) => {
-    const dependency = staticDependency(node)
-    if (dependency !== undefined) imports.import.add(dependency)
-    if (!ast.isCallExpression(node)) return
-    const dynamic = ast.isImport(node.callee)
-    if (!dynamic && !ast.isIdentifier(node.callee, { name: 'require' })) return
-    const target = node.arguments[0]
-    if (!ast.isStringLiteral(target)) computed++
-    else
-      imports[dynamic ? RequestKind.Import : RequestKind.Require].add(
-        target.value,
-      )
-  })
-  return { imports, computed }
+function syntaxOf(path: string, policy: AnalysisSettings, matches: Matches) {
+  const rule = policy.complexity.languages.find((l) => matches(path, [l.match]))
+  return rule && isScriptSyntax(rule.syntax) ? rule.syntax : undefined
 }
 
 /**
- * Match a repository path to a tracked module, allowing TypeScript emit extensions.
- * @param path - Normalized candidate path.
- * @param sources - Selected source paths and dialects.
- * @returns Matching path or undefined if no supported target exists.
+ * Apply the size, path and exclusion limits to a candidate.
+ * @param blob - Candidate path and blob size.
+ * @param policy - Resource limits and excluded globs.
+ * @param matches - Compiled path matcher.
+ * @returns Whether policy keeps the file out of the graph.
  */
-function locate(path: string, sources: ReadonlyMap<string, ScriptSyntax>) {
-  if (sources.has(path)) return path
-  const base = path.replace(/\.([mc]?)jsx?$/, '.$1ts')
-  if (sources.has(base)) return base
-  if (sources.has(base + 'x')) return base + 'x'
-  return [path, posix.join(path, 'index')]
-    .flatMap((p) => extensions.map((ext) => p + ext))
-    .find((p) => sources.has(p))
+function excluded(blob: Blob, policy: AnalysisSettings, matches: Matches) {
+  const { maxBytes, exclude } = policy.complexity
+  return (
+    blob.bytes > maxBytes ||
+    /[\r\n]/.test(blob.path) ||
+    matches(blob.path, exclude)
+  )
 }
 
 /**
- * Resolve manifest entries or infer the source index of an unbuilt workspace.
- * @param pkg - Workspace package metadata.
- * @param root - Directory that contains the manifest.
- * @param sources - Available source modules.
- * @param inferred - Collector for convention-based resolutions.
- * @returns Targets keyed by import and require requests.
+ * Index the dialect of every kept module, leaving manifests out.
+ * @param kept - Candidates that passed policy.
+ * @returns Dialects keyed by module path.
  */
-function packageTargets(
-  pkg: Manifest,
-  root: string,
-  sources: ReadonlyMap<string, ScriptSyntax>,
-  inferred: Set<string>,
-): Targets {
-  /**
-   * Match one loading mechanism to its supported entry point.
-   * @param kind - Syntax used by the importer.
-   * @returns Matching tracked module when the condition is supported.
-   */
-  function resolve(kind: RequestKind) {
-    const declared =
-      pkg.exports !== undefined
-        ? exportedPath(pkg.exports, kind)
-        : kind === RequestKind.Import
-          ? (pkg.module ?? pkg.main)
-          : pkg.main
-    if (pkg.exports !== undefined && !declared) return undefined
-    const exact = declared && locate(posix.join(root, declared), sources)
-    if (exact) return exact
-    const target =
-      locate(posix.join(root, 'src/index'), sources) ??
-      locate(posix.join(root, 'index'), sources)
-    if (target) inferred.add(target)
-    return target
-  }
-  return {
-    import: resolve(RequestKind.Import),
-    require: resolve(RequestKind.Require),
-  }
-}
-
-/**
- * Index workspace names without guessing between duplicate declarations.
- * @param packages - Parsed manifests by Git path.
- * @param sources - Available modules.
- * @returns Import targets and any convention-based entry points.
- */
-function workspace(
-  packages: Map<string, z.infer<typeof manifest>>,
-  sources: ReadonlyMap<string, ScriptSyntax>,
-) {
-  const targets = new Map<string, Targets | undefined>()
-  const inferred = new Set<string>()
-  for (const [path, pkg] of packages) {
-    if (!pkg.name) continue
-    const root = posix.dirname(path)
-    const entries = packageTargets(pkg, root, sources, inferred)
-    targets.set(pkg.name, targets.has(pkg.name) ? undefined : entries)
-  }
-  return { targets, inferred: [...inferred] }
+function dialects(kept: readonly Candidate[]) {
+  const modules = new Map<string, ScriptSyntax>()
+  for (const { path, syntax } of kept) if (syntax) modules.set(path, syntax)
+  return modules
 }
 
 /**
@@ -202,24 +93,60 @@ function workspace(
  * @returns Candidate paths and files excluded by policy.
  */
 function selectSources(tree: readonly Blob[], policy: AnalysisSettings) {
-  const { maxBytes, exclude, languages } = policy.complexity
   const matches = matchRules()
-  const modules = new Map<string, ScriptSyntax>()
+  const candidates = tree
+    .map((blob): Candidate => ({
+      ...blob,
+      syntax: syntaxOf(blob.path, policy, matches),
+    }))
+    .filter((c) => c.syntax || posix.basename(c.path) === 'package.json')
+  const kept: Candidate[] = []
   const skipped: string[] = []
-  const files: string[] = []
-  for (const { path, bytes } of tree) {
-    const rule = languages.find((l) => matches(path, [l.match]))
-    const syntax = rule && isScriptSyntax(rule.syntax) ? rule.syntax : undefined
-    if (!syntax && posix.basename(path) !== 'package.json') continue
-    if (bytes > maxBytes || /[\r\n]/.test(path) || matches(path, exclude)) {
-      skipped.push(path)
-      continue
-    }
-    if (syntax) modules.set(path, syntax)
-    files.push(path)
-  }
+  for (const candidate of candidates)
+    if (excluded(candidate, policy, matches)) skipped.push(candidate.path)
+    else kept.push(candidate)
+  return { modules: dialects(kept), files: kept.map((c) => c.path), skipped }
+}
 
-  return { modules, files, skipped }
+/**
+ * Tell invalid repository content from an internal failure.
+ * @param error - Value thrown while decoding a blob.
+ * @returns Whether the blob should be skipped instead of failing the scan.
+ */
+function invalidInput(error: unknown) {
+  return (
+    error instanceof SyntaxError ||
+    error instanceof RangeError ||
+    error instanceof z.ZodError
+  )
+}
+
+/**
+ * Decode a module's references or a manifest's entry fields.
+ * @param body - Git blob contents.
+ * @param syntax - Source dialect, absent for manifests.
+ * @returns Parsed references, or the manifest under `pkg`.
+ * @throws For invalid source, JSON or manifest fields.
+ */
+function decode(body: string, syntax: ScriptSyntax | undefined) {
+  if (syntax) return references(body, syntax)
+  return { pkg: manifest.parse(JSON.parse(body.replace(/^\uFEFF/, ''))) }
+}
+
+/**
+ * Decode an available blob, treating invalid repository content as absent.
+ * @param body - Git blob contents.
+ * @param syntax - Source dialect, absent for manifests.
+ * @returns Parsed declarations or undefined for invalid input.
+ * @throws For unexpected internal parser failures.
+ */
+function decodeBlob(body: string, syntax: ScriptSyntax | undefined) {
+  try {
+    return decode(body, syntax)
+  } catch (error) {
+    if (invalidInput(error)) return undefined
+    throw error
+  }
 }
 
 /**
@@ -230,19 +157,35 @@ function selectSources(tree: readonly Blob[], policy: AnalysisSettings) {
  * @throws For unexpected internal parser failures.
  */
 function parseBlob(body: string | undefined, syntax: ScriptSyntax | undefined) {
-  if (body === undefined) return
-  try {
-    if (syntax) return references(body, syntax)
-    return { pkg: manifest.parse(JSON.parse(body.replace(/^\uFEFF/, ''))) }
-  } catch (error) {
-    if (
-      error instanceof SyntaxError ||
-      error instanceof RangeError ||
-      error instanceof z.ZodError
-    )
-      return
-    throw error
-  }
+  return body === undefined ? undefined : decodeBlob(body, syntax)
+}
+
+/**
+ * Keep the requests of a parsed module and note whether it is a test.
+ * @param collector - Parse results gathered so far.
+ * @param path - Module path.
+ * @param info - Literal requests and computed request count.
+ */
+function recordModule(collector: Collector, path: string, info: References) {
+  collector.computed += info.computed
+  collector.pending.set(path, info.imports)
+  if (collector.isTest(path)) collector.tests.add(path)
+}
+
+/**
+ * File one decoded blob as skipped, a manifest or a module.
+ * @param collector - Parse results gathered so far.
+ * @param path - Blob path.
+ * @param info - Decoded blob, or undefined when unavailable or invalid.
+ */
+function recordBlob(
+  collector: Collector,
+  path: string,
+  info: ReturnType<typeof parseBlob>,
+) {
+  if (!info) collector.skipped.push(path)
+  else if ('pkg' in info) collector.packages.set(path, info.pkg)
+  else recordModule(collector, path, info)
 }
 
 /**
@@ -258,30 +201,33 @@ function parseSources(
   read: Reader,
   policy: AnalysisSettings,
 ) {
-  const { files } = selection
+  const { files, modules } = selection
   const { batchFiles } = policy.complexity
   const matches = matchRules()
-  const tests = new Set<string>()
-  const packages = new Map<string, z.infer<typeof manifest>>()
-  const pending = new Map<string, Requests>()
-  let computed = 0
+  const collector: Collector = {
+    tests: new Set(),
+    packages: new Map(),
+    pending: new Map(),
+    skipped: selection.skipped,
+    /**
+     * Apply the configured test conventions to a module path.
+     * @param path - Module path.
+     * @returns Whether the module is a test.
+     */
+    isTest: (path) => matches(path, policy.tests),
+    computed: 0,
+  }
   for (let i = 0; i < files.length; i += batchFiles) {
     const batch = files.slice(i, i + batchFiles)
-    const blobs = read(batch)
-    for (const path of batch) {
-      const info = parseBlob(
-        blobs.get(path)?.after,
-        selection.modules.get(path),
+    const bodies = new Map(Array.from(read(batch), ([p, b]) => [p, b.after]))
+    for (const path of batch)
+      recordBlob(
+        collector,
+        path,
+        parseBlob(bodies.get(path), modules.get(path)),
       )
-      if (!info) selection.skipped.push(path)
-      else if ('pkg' in info) packages.set(path, info.pkg)
-      else {
-        computed += info.computed
-        pending.set(path, info.imports)
-        if (matches(path, policy.tests)) tests.add(path)
-      }
-    }
   }
+  const { tests, packages, pending, computed } = collector
   return { tests, packages, pending, computed }
 }
 
@@ -290,9 +236,58 @@ function parseSources(
  * @param refs - Literal imports of a module, grouped by loading mechanism.
  * @returns One specifier and loading kind per distinct request.
  */
-function* requests(refs: Requests) {
+function* requests(refs: Requests): Generator<Request> {
   for (const kind of Object.values(RequestKind))
     for (const specifier of refs[kind]) yield { kind, specifier }
+}
+
+/**
+ * Resolve a relative or workspace request to a tracked path.
+ * @param resolver - Parsed modules and local entry points.
+ * @param path - Importing module.
+ * @param request - Specifier and loading mechanism.
+ * @returns The target path, or undefined when nothing tracked matches.
+ */
+function resolveRequest(resolver: Resolver, path: string, request: Request) {
+  const { kind, specifier } = request
+  if (resolver.targets.has(specifier))
+    return resolver.targets.get(specifier)?.[kind]
+  return locate(posix.join(posix.dirname(path), specifier), resolver.modules)
+}
+
+/**
+ * Find or start the importer set of one module.
+ * @param consumers - Importers by module, extended in place.
+ * @param target - Imported module.
+ * @returns The mutable importer set.
+ */
+function importersOf(consumers: Map<string, Set<string>>, target: string) {
+  const reverse = consumers.get(target) ?? new Set<string>()
+  consumers.set(target, reverse)
+  return reverse
+}
+
+/**
+ * Add one local request as an edge, or record it as unresolved.
+ * @param graph - Adjacency lists and failures, extended in place.
+ * @param resolver - Parsed modules and local entry points.
+ * @param importer - Importing module and its outgoing edges.
+ * @param request - Specifier and loading mechanism.
+ */
+function connectRequest(
+  graph: Graph,
+  resolver: Resolver,
+  importer: Importer,
+  request: Request,
+) {
+  const { path, edges } = importer
+  const target = resolveRequest(resolver, path, request)
+  if (target === undefined || !resolver.pending.has(target)) {
+    graph.unresolved.push({ path, specifier: request.specifier })
+    return
+  }
+  edges.add(target)
+  importersOf(graph.consumers, target).add(path)
 }
 
 /**
@@ -307,45 +302,22 @@ function connect(
   targets: ReadonlyMap<string, Targets | undefined>,
   modules: ReadonlyMap<string, ScriptSyntax>,
 ) {
-  const dependencies = new Map<string, Set<string>>()
-  const consumers = new Map<string, Set<string>>()
-  const unresolved: { path: string; specifier: string }[] = []
+  const graph: Graph = {
+    dependencies: new Map(),
+    consumers: new Map(),
+    unresolved: [],
+  }
+  const resolver = { pending, targets, modules }
   for (const [path, refs] of pending) {
-    const edges = new Set<string>()
-    dependencies.set(path, edges)
-    for (const { kind, specifier } of requests(refs)) {
-      if (!specifier.startsWith('.') && !targets.has(specifier)) continue
-      const target = targets.has(specifier)
-        ? targets.get(specifier)?.[kind]
-        : locate(posix.join(posix.dirname(path), specifier), modules)
-      if (!target || !pending.has(target)) {
-        unresolved.push({ path, specifier })
-        continue
-      }
-      edges.add(target)
-      const reverse = consumers.get(target) ?? new Set<string>()
-      reverse.add(path)
-      consumers.set(target, reverse)
-    }
+    const importer = { path, edges: new Set<string>() }
+    graph.dependencies.set(path, importer.edges)
+    const local = [...requests(refs)].filter(
+      (r) => r.specifier.startsWith('.') || targets.has(r.specifier),
+    )
+    for (const request of local)
+      connectRequest(graph, resolver, importer, request)
   }
-  return { dependencies, consumers, unresolved }
-}
-
-/**
- * Apply explicitly configured aliases consistently for both request mechanisms.
- * @param targets - Workspace entry points to override.
- * @param aliases - Configured path targets.
- * @param modules - Candidate modules.
- */
-function addAliases(
-  targets: Map<string, Targets | undefined>,
-  aliases: Readonly<Record<string, string>>,
-  modules: ReadonlyMap<string, ScriptSyntax>,
-) {
-  for (const [name, path] of Object.entries(aliases)) {
-    const target = locate(posix.normalize(path), modules)
-    targets.set(name, { import: target, require: target })
-  }
+  return graph
 }
 
 /**

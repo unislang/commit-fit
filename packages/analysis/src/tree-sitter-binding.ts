@@ -3,7 +3,11 @@
 import type { Node } from 'web-tree-sitter'
 import type { SyntaxBinding, SyntaxLayout } from '@commit-fit/domain'
 import { grammarReader, type GrammarLanguage } from './tree-sitter-adapter.js'
-import { parentOf, treeSitterContract } from './tree-sitter-contract.js'
+import {
+  parentOf,
+  parentType,
+  treeSitterContract,
+} from './tree-sitter-contract.js'
 
 /**
  * Node types of the tree-sitter TypeScript and TSX grammars for each role.
@@ -45,6 +49,19 @@ export const treeSitterLayout = {
   documentation: { preceding: true },
 } as const satisfies SyntaxLayout
 
+const parameterTypes = new Set(['required_parameter', 'optional_parameter'])
+const keyTypes = new Set(['identifier', 'property_identifier'])
+const variableTypes = new Set(['identifier'])
+
+/**
+ * Report whether a parameter is a TypeScript `this` annotation.
+ * @param parameter - Parameter node.
+ * @returns True when the parameter's pattern is `this`.
+ */
+function isThis(parameter: Node) {
+  return parameter.childForFieldName('pattern')?.type === 'this'
+}
+
 /**
  * List the parameters a caller passes, excluding a TypeScript `this`
  * annotation. A bare arrow parameter, as in `x => x`, has no list.
@@ -56,9 +73,7 @@ export function parametersOf(fn: Node) {
   if (!list)
     return [fn.childForFieldName('parameter')].filter((p) => p !== null)
   return list.namedChildren.filter(
-    (p) =>
-      (p.type === 'required_parameter' || p.type === 'optional_parameter') &&
-      p.childForFieldName('pattern')?.type !== 'this',
+    (p) => parameterTypes.has(p.type) && !isThis(p),
   )
 }
 
@@ -70,9 +85,39 @@ export function parametersOf(fn: Node) {
  */
 export function continuesChain(node: Node) {
   const clause = parentOf(node)
-  return (
-    clause?.type === 'else_clause' && parentOf(clause)?.type === 'if_statement'
-  )
+  return clause?.type === 'else_clause' && parentType(clause) === 'if_statement'
+}
+
+/**
+ * Read a function's own name, unwrapping a computed key such as `[name]`.
+ * @param fn - Function node.
+ * @returns The name node, the first node of a computed key, or nothing.
+ */
+function keyOf(fn: Node) {
+  const name = fn.childForFieldName('name')
+  return name?.type === 'computed_property_name' ? name.namedChildren[0] : name
+}
+
+/**
+ * Read the name of the variable that a function initializes.
+ * @param fn - Function node.
+ * @returns The declarator's name node, or null for other functions.
+ */
+function variableOf(fn: Node) {
+  const parent = parentOf(fn)
+  return parent?.type === 'variable_declarator'
+    ? parent.childForFieldName('name')
+    : null
+}
+
+/**
+ * Read the text of a node of one of the accepted types.
+ * @param node - Candidate name node, when there is one.
+ * @param accepted - Node types that hold a plain name.
+ * @returns The node's text, or undefined for a missing or other node.
+ */
+function textOf(node: Node | null | undefined, accepted: ReadonlySet<string>) {
+  return node && accepted.has(node.type) ? node.text : undefined
 }
 
 /**
@@ -82,17 +127,11 @@ export function continuesChain(node: Node) {
  * @returns The function's label, or `(anonymous)`.
  */
 export function functionLabel(fn: Node) {
-  const name = fn.childForFieldName('name')
-  const key =
-    name?.type === 'computed_property_name' ? name.namedChildren[0] : name
-  if (key?.type === 'identifier' || key?.type === 'property_identifier')
-    return key.text
-  const parent = parentOf(fn)
-  const variable =
-    parent?.type === 'variable_declarator'
-      ? parent.childForFieldName('name')
-      : null
-  return variable?.type === 'identifier' ? variable.text : '(anonymous)'
+  return (
+    textOf(keyOf(fn), keyTypes) ??
+    textOf(variableOf(fn), variableTypes) ??
+    '(anonymous)'
+  )
 }
 
 /**

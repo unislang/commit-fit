@@ -11,6 +11,7 @@ import {
   vi,
 } from 'vitest'
 import type { Commit } from '@commit-fit/domain'
+import { ok as assertFixture } from 'node:assert/strict'
 
 describe('story.ts', async () => {
   type Click = (params: { name: string }) => void
@@ -103,10 +104,55 @@ describe('story.ts', async () => {
     commit('c3', '2025-01-07', 9, 3),
   ]
   /**
+   * Read the text of an element in the story markup.
+   * @param selector - CSS selector of the element.
+   * @returns Its text, or undefined when it is absent.
+   */
+  const text = (selector: string) =>
+    document.querySelector(selector)?.textContent
+  /**
+   * Read which concern the chooser marks as followed.
+   * @returns Concern identifier, or undefined when none is pressed.
+   */
+  const followed = () =>
+    document
+      .querySelector('#lens [aria-pressed=true]')
+      ?.getAttribute('data-concern')
+  /**
+   * Activate an element in the story markup.
+   * @param selector - CSS selector of the element.
+   * @throws If no element matches.
+   */
+  const press = (selector: string) => {
+    const target = document.querySelector<HTMLElement>(selector)
+    assertFixture(target, 'Missing ' + selector)
+    target.click()
+  }
+  /**
+   * Select a period as a pointer click on the growth chart would.
+   * @param name - Category label of the clicked point.
+   * @throws If the chart never registered a click listener.
+   */
+  const plotClick = (name: string) => {
+    const listener = clicks.get('growth-plot')
+    assertFixture(listener, 'Missing growth chart listener')
+    listener({ name })
+  }
+  /**
+   * Read the period markers drawn on the first growth series.
+   * @returns Marker data, or undefined when no marker is drawn.
+   * @throws If the growth chart was never drawn.
+   */
+  const marks = () => {
+    const first = drawn.get('growth-plot')?.series.at(0)
+    assertFixture(first, 'Missing growth chart series')
+    return first.markLine?.data
+  }
+  /**
    * Read the period shown by the codebase map.
    * @returns Period label.
    */
-  const when = () => document.querySelector('.cb-when b')?.textContent
+  const when = () => text('.cb-when b')
 
   afterEach(() => {
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
@@ -158,18 +204,12 @@ describe('story.ts', async () => {
       story(vi.fn())(rows)
 
       expect(document.querySelectorAll('#vitals .vital')).toHaveLength(5)
-      expect(
-        document
-          .querySelector('#lens [aria-pressed=true]')
-          ?.getAttribute('data-concern'),
-      ).toBe('complexity')
-      expect(document.querySelector('#growth-headline')?.textContent).toBe(
+      expect(followed()).toBe('complexity')
+      expect(text('#growth-headline')).toBe(
         'Complexity grew by +3 from 2025-01-05 to 2025-01-07',
       )
       expect(when()).toBe('2025-01-07')
-      expect(drawn.get('growth-plot')?.series[0]?.markLine?.data).toEqual([
-        { xAxis: '2025-01-07' },
-      ])
+      expect(marks()).toEqual([{ xAxis: '2025-01-07' }])
     })
 
     it('should move the map from the chart and reveal it from the headline', () => {
@@ -177,52 +217,40 @@ describe('story.ts', async () => {
       HTMLElement.prototype.scrollIntoView = scroll
       story(vi.fn())(rows)
 
-      clicks.get('growth-plot')?.({ name: '2025-01-05' })
+      plotClick('2025-01-05')
       expect(when()).toBe('2025-01-05')
       expect(scroll).toHaveBeenCalledTimes(0)
-      document.querySelector<HTMLElement>('#growth-peak')?.click()
+      press('#growth-peak')
 
       expect(when()).toBe('2025-01-06')
       expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'start' })
-      expect(document.activeElement?.id).toBe('codebase')
-      expect(drawn.get('growth-plot')?.series[0]?.markLine?.data).toEqual([
-        { xAxis: '2025-01-06' },
-      ])
+      expect(document.activeElement).toHaveProperty('id', 'codebase')
+      expect(marks()).toEqual([{ xAxis: '2025-01-06' }])
     })
 
     it('should follow another concern on the chart and the map, keeping the period', () => {
       const show = story(vi.fn())
       show(rows)
-      clicks.get('growth-plot')?.({ name: '2025-01-06' })
+      plotClick('2025-01-06')
 
-      document.querySelector<HTMLElement>('#lens [data-concern=churn]')?.click()
+      press('#lens [data-concern=churn]')
 
-      expect(document.querySelector('#growth-title')?.textContent).toBe(
-        'Change volume over time',
-      )
-      expect(document.querySelector('#growth-headline')?.textContent).toBe(
+      expect(text('#growth-title')).toBe('Change volume over time')
+      expect(text('#growth-headline')).toBe(
         '15 lines changed from 2025-01-05 to 2025-01-07',
       )
-      expect(
-        document
-          .querySelector('#lens [aria-pressed=true]')
-          ?.getAttribute('data-concern'),
-      ).toBe('churn')
+      expect(followed()).toBe('churn')
       expect(when()).toBe('2025-01-06')
-      expect(document.querySelector('.cb-followed')?.textContent).toMatch(
-        /Lines changed\s+10/,
-      )
+      expect(text('.cb-followed')).toMatch(/Lines changed\s+10/)
       show(rows.slice(0, 1))
-      expect(document.querySelector('#growth-headline')?.textContent).toBe(
-        '5 lines changed in 2025-01-05',
-      )
+      expect(text('#growth-headline')).toBe('5 lines changed in 2025-01-05')
     })
 
     it('should open evidence through the shared callback', () => {
       const open = vi.fn()
       story(open)(rows)
 
-      document.querySelector<HTMLElement>('.cb-open')?.click()
+      press('.cb-open')
 
       expect(open).toHaveBeenCalledExactlyOnceWith('Repository · 2025-01-07', [
         'c3',

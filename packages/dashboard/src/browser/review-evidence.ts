@@ -1,203 +1,13 @@
 /** @file Present a single historical observation with a local comparison scale and an explicit review action. */
 
-import { findPattern, type Commit } from '@commit-fit/domain'
+import type { Commit } from '@commit-fit/domain'
 import type { Reduction, ReviewItem } from '@commit-fit/reporting'
 import { el } from './element.js'
+import { findingAdvice, reductionAdvice } from './review-advice.js'
+import { bars, comparison, type Comparison } from './review-chart.js'
 
 type Evidence = ReviewItem | Reduction
-type Comparison = {
-  label: string
-  before: number
-  after: number
-  later?: number
-  threshold?: number
-}
-
-/**
- * Derive the metric only when both numeric observations are available.
- * @param entry - A ranked finding or a measured reduction.
- * @param threshold - Inclusive threshold for function complexity only.
- * @returns A chart comparison, or no chart when measurement data is unavailable.
- */
-function comparison(
-  entry: Evidence,
-  threshold: number,
-): Comparison | undefined {
-  const label = 'Cyclomatic complexity'
-  if (!('priority' in entry))
-    return { label, threshold, before: entry.before, after: entry.after }
-  const { before, after } = entry.location ?? {}
-  if (before === undefined || after === undefined) return
-  if (entry.rule === 'Complexity increase')
-    return {
-      label,
-      threshold,
-      before,
-      after,
-      ...(entry.later ? { later: entry.later.after } : {}),
-    }
-  const metric = findPattern(entry.rule)?.metric
-  if (metric) return { label: metric, before, after }
-  return undefined
-}
-
-/**
- * Compare one score to the policy in words, including the exact threshold boundary.
- * @param value - Measured function score at the indicated revision.
- * @param threshold - Inclusive review threshold for this report.
- * @returns Distance above or below the threshold, or equality.
- */
-function distance(value: number, threshold: number) {
-  if (value === threshold) return 'At the review threshold'
-  const amount = Math.abs(value - threshold)
-  return (
-    String(amount) +
-    (amount === 1 ? ' point ' : ' points ') +
-    (value > threshold ? 'above' : 'below') +
-    ' threshold'
-  )
-}
-
-/**
- * Show a zero-based comparison with an aligned reference line on each complexity bar.
- * @param parent - Container for the comparison.
- * @param values - Original, changed and optionally later measurements in a common unit.
- */
-function bars(parent: HTMLElement, values: Comparison) {
-  const { before, after, later, threshold, label } = values
-  const scale = Math.max(1, before, after, later ?? 0, threshold ?? 0)
-  const figure = el(parent, 'figure', undefined, 'review-chart')
-  const caption = el(figure, 'figcaption')
-  el(caption, 'b', label)
-  if (threshold !== undefined) {
-    el(caption, 'span', 'Review ≥ ' + String(threshold), 'review-marker')
-    figure.style.setProperty('--limit', String((threshold / scale) * 100) + '%')
-  }
-  const scores: [string, number][] = [
-    ['Before', before],
-    ['After', after],
-  ]
-  if (later !== undefined) scores.push(['Later', later])
-  for (const [index, reading] of scores.entries()) {
-    scoreBar(figure, values, scale, index, reading)
-  }
-  const note = el(figure, 'small', undefined, 'review-distance')
-  if (threshold !== undefined) {
-    note.textContent =
-      (later === undefined ? '' : 'Later · ') +
-      distance(later ?? after, threshold)
-  } else {
-    note.textContent = 'Change ' + signed(after - before)
-  }
-}
-
-/**
- * Format a change with a visible positive sign, leaving zero neutral.
- * @param value - Signed difference.
- * @returns Plain numeric label.
- */
-function signed(value: number) {
-  return (value > 0 ? '+' : '') + String(value)
-}
-
-/**
- * Reconcile the measured function delta with the net change in its containing file.
- * @param parent - Location below the immediate review action.
- * @param entry - Scores from the same file and revision.
- */
-function fileBalance(parent: HTMLElement, entry: Reduction) {
-  const note = el(parent, 'div', undefined, 'review-file')
-  const balance = el(note, 'dl')
-  for (const [label, amount] of [
-    ['Function', entry.delta],
-    ['Other code', entry.fileDelta - entry.delta],
-    ['Net file change', entry.fileDelta],
-  ] as const) {
-    const term = el(balance, 'div')
-    el(term, 'dt', label + ' ')
-    el(term, 'dd', signed(amount))
-  }
-  el(
-    note,
-    'span',
-    entry.fileDelta > 0
-      ? 'File complexity rose. Check where decisions moved.'
-      : entry.fileDelta < 0
-        ? 'File complexity also fell.'
-        : 'Total file complexity stayed the same.',
-  )
-}
-
-/**
- * Explain the difference between a local improvement and the net effect across the file.
- * @param parent - Action column for this revision.
- * @param entry - Measured change in one surviving named function.
- * @param threshold - Inclusive score that warrants review.
- */
-function reductionAdvice(
-  parent: HTMLElement,
-  entry: Reduction,
-  threshold: number,
-) {
-  const watch = entry.after >= threshold
-  el(
-    parent,
-    'b',
-    watch
-      ? 'Review remaining branches'
-      : entry.fileDelta > 0
-        ? 'Inspect file growth'
-        : 'Verify behavior with tests',
-  )
-  el(
-    parent,
-    'p',
-    watch
-      ? 'Start with the paths that are hardest to test.'
-      : entry.fileDelta > 0
-        ? 'Check which helpers added new branches.'
-        : 'Check that the same cases still pass.',
-  )
-  fileBalance(parent, entry)
-}
-
-/**
- * Keep scanner text available while drawing attention to the next verification step.
- * @param parent - Action column for this finding.
- * @param finding - Historical evidence and ranking rationale.
- * @param measured - Whether a chart already provides the before and after values.
- */
-function findingAdvice(
-  parent: HTMLElement,
-  finding: ReviewItem,
-  measured: boolean,
-) {
-  if (!measured) {
-    el(parent, 'b', 'What to check')
-    el(parent, 'p', finding.detail)
-    return
-  }
-  const callback = finding.location?.symbol?.includes('(anonymous)')
-  el(
-    parent,
-    'b',
-    callback
-      ? 'Verify the callback in the latest code'
-      : finding.rule === 'Complexity increase'
-        ? 'Check branch coverage'
-        : 'Inspect the changed logic',
-  )
-  el(
-    parent,
-    'p',
-    callback
-      ? 'Anonymous callbacks can move. This score applies to the linked change.'
-      : finding.reason,
-  )
-  const more = el(parent, 'details')
-  el(more, 'summary', 'Review guidance')
-  el(more, 'p', finding.detail)
-}
+type Named = { symbol?: string | undefined }
 
 /**
  * Add an actionable source link, preserving the full identifier for navigation.
@@ -219,6 +29,46 @@ function link(
 }
 
 /**
+ * Read the affected symbol from a location that may be absent.
+ * @param location - Source location, when the evidence has one.
+ * @returns Symbol name, when recorded.
+ */
+function symbolOf(location: Named | undefined) {
+  return location?.symbol
+}
+
+/**
+ * Prefer the affected symbol and fall back to the revision title.
+ * @param location - Source location, when the evidence has one.
+ * @param commit - Associated report revision.
+ * @returns Heading text, when either name is available.
+ */
+function sourceName(location: Named | undefined, commit: Commit | undefined) {
+  return symbolOf(location) || commit?.title
+}
+
+/**
+ * Find where the evidence applies: a finding's location or the reduction itself.
+ * @param entry - Finding or reduction.
+ * @returns Source location, when the evidence has one.
+ */
+function place(entry: Evidence) {
+  return 'priority' in entry ? entry.location : entry
+}
+
+/**
+ * Show the source path with its line number when one was recorded.
+ * @param parent - Source column for the row.
+ * @param entry - Finding or reduction.
+ */
+function sourcePath(parent: HTMLElement, entry: Evidence) {
+  const location = place(entry)
+  if (!location) return
+  const suffix = 'line' in location ? ' · Line ' + String(location.line) : ''
+  el(parent, 'div', location.path + suffix, 'review-path')
+}
+
+/**
  * Show the signal, affected symbol, source path and navigation in one column.
  * @param parent - Source column for the row.
  * @param entry - Finding or reduction.
@@ -234,14 +84,20 @@ function source(
   open: (id: string) => void,
 ) {
   sourceBadge(parent, entry, threshold)
-  const location = 'priority' in entry ? entry.location : entry
-  const name = location?.symbol || commit?.title
+  const name = sourceName(place(entry), commit)
   if (name) el(parent, 'h3', name)
-  if (location) {
-    const suffix = 'line' in location ? ' · Line ' + String(location.line) : ''
-    el(parent, 'div', location.path + suffix, 'review-path')
-  }
+  sourcePath(parent, entry)
   sourceLinks(parent, entry, open)
+}
+
+/**
+ * Decide whether a reduction still warrants caution in its function or file.
+ * @param entry - Function reduction at a specific revision.
+ * @param threshold - Inclusive function complexity review threshold.
+ * @returns Whether the function remains at the threshold or the file grew.
+ */
+function cautious(entry: Reduction, threshold: number) {
+  return entry.after >= threshold || entry.fileDelta > 0
 }
 
 /**
@@ -252,9 +108,37 @@ function source(
  */
 function rowSignal(entry: Evidence, threshold: number) {
   if ('priority' in entry) return entry.priority
-  return entry.after >= threshold || entry.fileDelta > 0
-    ? 'Caution'
-    : 'Improved'
+  return cautious(entry, threshold) ? 'Caution' : 'Improved'
+}
+
+/**
+ * Explain an unmeasured finding in words, flagging text-only matches.
+ * @param parent - Visual column for the row.
+ * @param finding - Ranked finding without a chart.
+ */
+function rationale(parent: HTMLElement, finding: ReviewItem) {
+  el(parent, 'b', 'Why it matters')
+  el(parent, 'p', finding.reason)
+  if (finding.location?.basis === 'pattern')
+    el(parent, 'small', 'Text match only · verify the source')
+}
+
+/**
+ * Fill the visual column with a chart, a written rationale or nothing.
+ * @param parent - Visual column for the row.
+ * @param entry - Full finding or complexity reduction.
+ * @param chart - Measured comparison, when available.
+ */
+function visual(
+  parent: HTMLElement,
+  entry: Evidence,
+  chart: Comparison | undefined,
+) {
+  if (chart) {
+    bars(parent, chart)
+    return
+  }
+  if ('priority' in entry) rationale(parent, entry)
 }
 
 /**
@@ -275,18 +159,34 @@ export function reviewEvidence(
   const li = el(list, 'li', undefined, 'tone-' + rowSignal(entry, threshold))
   source(el(li, 'div'), entry, commit, threshold, open)
   const chart = comparison(entry, threshold)
-  const visual = el(li, 'div')
-  if (chart) bars(visual, chart)
-  else if ('priority' in entry) {
-    el(visual, 'b', 'Why it matters')
-    el(visual, 'p', entry.reason)
-    if (entry.location?.basis === 'pattern')
-      el(visual, 'small', 'Text match only · verify the source')
-  }
+  visual(el(li, 'div'), entry, chart)
   const guidance = el(li, 'div', undefined, 'review-action')
   if ('priority' in entry) findingAdvice(guidance, entry, Boolean(chart))
   else reductionAdvice(guidance, entry, threshold)
 }
+
+/**
+ * Word how far a function score dropped.
+ * @param delta - Negative change in the function score.
+ * @returns Points lower, in singular or plural form.
+ */
+function lowered(delta: number) {
+  return String(-delta) + (delta === -1 ? ' point lower' : ' points lower')
+}
+
+/**
+ * Choose the status and rule labels for the source badge.
+ * @param entry - Evidence being examined.
+ * @param threshold - Review threshold.
+ * @returns Status label followed by rule label.
+ */
+function badgeLabels(entry: Evidence, threshold: number) {
+  if ('priority' in entry) return [entry.priority, entry.rule] as const
+  const status =
+    entry.after >= threshold ? 'Still needs review' : 'Below threshold'
+  return [status, lowered(entry.delta)] as const
+}
+
 /**
  * Label a reduction independently of the priority on a historical finding.
  * @param parent - Source heading.
@@ -294,58 +194,22 @@ export function reviewEvidence(
  * @param threshold - Review threshold.
  */
 function sourceBadge(parent: HTMLElement, entry: Evidence, threshold: number) {
-  const finding = 'priority' in entry
+  const [status, rule] = badgeLabels(entry, threshold)
   const badge = el(parent, 'div', undefined, 'review-source')
-  const atRisk = !finding && entry.after >= threshold
-  el(
-    badge,
-    'span',
-    finding
-      ? entry.priority
-      : atRisk
-        ? 'Still needs review'
-        : 'Below threshold',
-    'review-badge',
-  )
-  el(
-    badge,
-    'span',
-    finding
-      ? entry.rule
-      : String(-entry.delta) +
-          (entry.delta === -1 ? ' point lower' : ' points lower'),
-    'review-rule',
-  )
+  el(badge, 'span', status, 'review-badge')
+  el(badge, 'span', rule, 'review-rule')
 }
+
 /**
- * Draw one comparison value against the common scale and policy.
- * @param figure - Comparison container.
- * @param values - Reference readings and review threshold.
- * @param scale - Shared upper limit.
- * @param index - Position in chronological order.
- * @param reading - Ordered pair of label and observed score.
+ * Count repeated matches of the same finding below its links.
+ * @param parent - Source column.
+ * @param entry - Evidence that may repeat across revisions.
  */
-function scoreBar(
-  figure: HTMLElement,
-  values: Comparison,
-  scale: number,
-  index: number,
-  reading: readonly [string, number],
-) {
-  const [name, value] = reading
-  const { before, after, threshold } = values
-  const row = el(figure, 'div', undefined, 'review-bar')
-  el(row, 'span', name)
-  const track = el(row, 'span', undefined, 'review-track')
-  track.setAttribute('aria-hidden', 'true')
-  const mark = el(track, 'span')
-  mark.style.width = String((value / scale) * 100) + '%'
-  if (index !== 0 && threshold !== undefined) {
-    if (value >= threshold) mark.className = 'above'
-    else if (value < after || value < before) mark.className = 'below'
-  }
-  el(row, 'b', value)
+function occurrences(parent: HTMLElement, entry: Evidence) {
+  if ('priority' in entry && entry.occurrences > 1)
+    el(parent, 'small', String(entry.occurrences) + ' matching revisions')
 }
+
 /**
  * Offer direct navigation to all linked revisions for this observation.
  * @param parent - Source column.
@@ -361,6 +225,5 @@ function sourceLinks(
   link(links, 'Open', entry.id, open)
   if ('previous' in entry) link(links, 'Earlier match', entry.previous, open)
   if ('later' in entry) link(links, 'Later reduction', entry.later.id, open)
-  if ('priority' in entry && entry.occurrences > 1)
-    el(parent, 'small', String(entry.occurrences) + ' matching revisions')
+  occurrences(parent, entry)
 }

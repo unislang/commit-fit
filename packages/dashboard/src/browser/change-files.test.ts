@@ -49,7 +49,9 @@ describe('change-files.ts', async () => {
         })),
       })
       const [first, second, last] = [c.files[0], c.files[1], c.files.at(-1)]
-      assertFixture(!(!first || !second || !last))
+      assertFixture(first)
+      assertFixture(second)
+      assertFixture(last)
       first.ranges = Array.from({ length: 201 }, () => ({
         oldStart: 1,
         newStart: 4,
@@ -86,9 +88,9 @@ describe('change-files.ts', async () => {
         ],
       }
       changeFiles(root, c, (v) => String(v.delta))
-      expect(root.querySelector('.baseline')?.textContent).toContain(
-        'Initial measurement',
-      )
+      expect(
+        [...root.querySelectorAll('.baseline')].map((n) => n.textContent),
+      ).toEqual([expect.stringContaining('Initial measurement')])
       expect(showDiagram).toHaveBeenCalledTimes(0)
       expect(root.querySelectorAll('.fileChange')).toHaveLength(20)
       expect(root.querySelectorAll('.warn')).toHaveLength(20)
@@ -114,15 +116,17 @@ describe('change-files.ts', async () => {
       }
       const input = root.querySelector<HTMLInputElement>('input[type="search"]')
       const sort = root.querySelector('select')
-      assertFixture(!(!input || !sort), 'missing')
-      for (const index of [1, 2]) {
+      assertFixture(input, 'missing')
+      assertFixture(sort, 'missing')
+      const leading = [1, 2].map((index) => {
         sort.selectedIndex = index
         sort.dispatchEvent(new Event('input'))
-
-        expect(root.querySelector('.fileChange')?.textContent).toContain(
-          'file-5000',
-        )
-      }
+        return root.querySelectorAll('.fileChange').item(0).textContent
+      })
+      expect(leading).toEqual([
+        expect.stringContaining('file-5000'),
+        expect.stringContaining('file-5000'),
+      ])
       sort.selectedIndex = 3
       sort.dispatchEvent(new Event('input'))
       input.value = 'src-0/file-1'

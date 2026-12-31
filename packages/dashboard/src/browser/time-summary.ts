@@ -2,6 +2,44 @@
 import type { Period } from '@commit-fit/reporting'
 import { el } from './element.js'
 import { number } from './time-inspector.js'
+/** Units and captions that differ between complexity scores and affected shares. */
+interface Wording {
+  readonly suffix: string
+  readonly points: string
+  readonly caption: string
+  readonly label: string
+  readonly columns: readonly string[]
+}
+const SCORE: Wording = {
+  suffix: '',
+  points: '',
+  caption: 'Closing balance',
+  label: 'Balance',
+  columns: ['Open', 'Low', 'High', 'Close', 'Net'],
+}
+const SHARE: Wording = {
+  suffix: '%',
+  points: ' pp',
+  caption: 'Affected share',
+  label: 'Affected',
+  columns: ['Affected', 'Rate %'],
+}
+/**
+ * Choose the units and captions for the active measurement.
+ * @param cc - Whether the values are complexity scores.
+ * @returns Wording for scores or for affected shares.
+ */
+function wording(cc: boolean) {
+  return cc ? SCORE : SHARE
+}
+/**
+ * Format a difference with an explicit sign for increases.
+ * @param diff - Change between two measurements.
+ * @returns Signed, localized difference.
+ */
+function signed(diff: number) {
+  return (diff > 0 ? '+' : '') + number(diff)
+}
 /**
  * Describe a change from a comparable period in score or percentage points.
  * @param current - Closing measurement for the selected period.
@@ -11,8 +49,7 @@ import { number } from './time-inspector.js'
  */
 function difference(current: number | null, prior: number | null, cc: boolean) {
   if (current === null || prior === null) return '—'
-  const diff = current - prior
-  return (diff > 0 ? '+' : '') + number(diff) + (cc ? '' : ' pp')
+  return signed(current - prior) + wording(cc).points
 }
 
 /**
@@ -60,28 +97,18 @@ export function readout(
   prior: number | null,
 ) {
   const { numbers, snapshot, scale } = view
-  const suffix = cc ? '' : '%'
+  const words = wording(cc)
   /**
    * Format a measurement for the selected metric.
    * @param v - Observed value.
    * @returns Formatted value with appropriate unit.
    */
-  const fmt = (v: number | null) => number(v) + (v === null ? '' : suffix)
-  el(
-    numbers,
-    'small',
-    point.date + ' · ' + (cc ? 'Closing balance' : 'Affected share'),
-  )
+  const fmt = (v: number | null) => number(v) + (v === null ? '' : words.suffix)
+  el(numbers, 'small', point.date + ' · ' + words.caption)
   const change = difference(point.close, prior, cc)
 
   const value = point.close === null ? 'unmeasured' : fmt(point.close)
-  headline(
-    snapshot,
-    point,
-    scale,
-    change,
-    [cc ? 'Balance' : 'Affected', value].join(' '),
-  )
+  headline(snapshot, point, scale, change, [words.label, value].join(' '))
   el(numbers, 'strong', fmt(point.close))
   statistics(view, point, cc, change, fmt(point.average))
 }
@@ -167,6 +194,26 @@ function values(p: Period, cc: boolean) {
   ]
 }
 /**
+ * Append one period with its activating button and measurements.
+ * @param body - Table body.
+ * @param p - Displayed period.
+ * @param cc - Whether this view shows complexity.
+ * @param choose - Activate this period.
+ */
+function periodRow(
+  body: HTMLTableSectionElement,
+  p: Period,
+  cc: boolean,
+  choose: () => void,
+) {
+  const tr = body.insertRow()
+  const button = el(tr.insertCell(), 'button', p.date, 'link')
+  button.setAttribute('aria-pressed', 'false')
+
+  button.onclick = choose
+  for (const n of values(p, cc)) tr.insertCell().textContent = number(n)
+}
+/**
  * Render the visible time window as a keyboard-accessible table.
  * @param tableArea - Table region.
  * @param visible - Current page.
@@ -184,24 +231,11 @@ export function periodTable(
   tableArea.replaceChildren()
   const table = el(tableArea, 'table')
   const header = table.createTHead().insertRow()
-
-  for (const label of [
-    scale,
-    'Commits',
-    'Measured',
-    ...(cc ? ['Open', 'Low', 'High', 'Close', 'Net'] : ['Affected', 'Rate %']),
-    'Mean',
-  ])
-    el(header, 'th', label).scope = 'col'
+  const labels = [scale, 'Commits', 'Measured', ...wording(cc).columns, 'Mean']
+  for (const label of labels) el(header, 'th', label).scope = 'col'
   const body = table.createTBody()
-  for (const [i, p] of visible.entries()) {
-    const tr = body.insertRow()
-    const button = el(tr.insertCell(), 'button', p.date, 'link')
-    button.setAttribute('aria-pressed', 'false')
-
-    button.onclick = () => {
+  for (const [i, p] of visible.entries())
+    periodRow(body, p, cc, () => {
       select(i)
-    }
-    for (const n of values(p, cc)) tr.insertCell().textContent = number(n)
-  }
+    })
 }

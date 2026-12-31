@@ -55,6 +55,33 @@ export function lines(node: Node) {
 }
 
 /**
+ * Accept every node, for grammars whose decision nodes always add a path.
+ * @returns True.
+ */
+function always() {
+  return true
+}
+
+/**
+ * Reject every node, for grammars whose conditionals never continue a chain.
+ * @returns False.
+ */
+function never() {
+  return false
+}
+
+/**
+ * Report whether a node applies one of the operators that add a path.
+ * @param node - Syntax node.
+ * @param operators - Operator tokens that add one path.
+ * @returns True when the node has an operator field holding such a token.
+ */
+function hasOperator(node: Node, operators: ReadonlySet<string>) {
+  const operator = node.childForFieldName('operator')
+  return operator !== null && operators.has(operator.type)
+}
+
+/**
  * Build the test for nodes that add one path through their function.
  * @param language - Grammar description.
  * @returns A check that is true for a decision node or a decision operator.
@@ -62,11 +89,24 @@ export function lines(node: Node) {
 function decisionTest(language: GrammarLanguage) {
   const decisions = new Set(language.decisions)
   const operators = new Set(language.operators)
-  return (node: Node) => {
-    if (decisions.has(node.type)) return language.decides?.(node) ?? true
-    const operator = node.childForFieldName('operator')?.type
-    return operator !== undefined && operators.has(operator)
-  }
+  const decides = language.decides ?? always
+  return (node: Node) =>
+    decisions.has(node.type) ? decides(node) : hasOperator(node, operators)
+}
+
+/**
+ * List the nodes whose children hold a role: the wrappers that the layout
+ * names for the role, or the node itself.
+ * @param node - Parent syntax node.
+ * @param layout - Child placement for roles that are not nested directly.
+ * @param role - Role of the children to look for.
+ * @returns Nodes to read children from.
+ */
+function holdersOf(node: Node, layout: SyntaxLayout, role: SyntaxRole) {
+  const placement = layout[role]
+  return placement !== undefined && 'via' in placement
+    ? node.namedChildren.filter(({ type }) => type === placement.via)
+    : [node]
 }
 
 /**
@@ -90,6 +130,7 @@ function roleReader(language: GrammarLanguage) {
       )
       .reverse(),
   )
+  const continues = language.continues ?? never
   /**
    * Classify a node by its language-neutral role.
    * @param node - Named syntax node.
@@ -97,9 +138,7 @@ function roleReader(language: GrammarLanguage) {
    */
   return (node: Node) => {
     const role = roles.get(node.type)
-    return role === 'conditional' && language.continues?.(node)
-      ? 'branch'
-      : role
+    return role === 'conditional' && continues(node) ? 'branch' : role
   }
 }
 
@@ -109,8 +148,15 @@ function roleReader(language: GrammarLanguage) {
  * @returns Readers shared by pattern evaluation and complexity scoring.
  */
 export function grammarReader(language: GrammarLanguage) {
-  const { layout } = language
   const roleOf = roleReader(language)
+  /**
+   * Count the parameters a caller passes to a function node.
+   * @param node - Syntax node.
+   * @returns Number of parameters, or zero for a node that is not a function.
+   */
+  function parameterCount(node: Node) {
+    return roleOf(node) === 'function' ? language.parameters(node).length : 0
+  }
   /**
    * Count the children of a node that hold a role, looking inside the
    * wrapper that the layout names for that role. A branch also counts the
@@ -120,14 +166,8 @@ export function grammarReader(language: GrammarLanguage) {
    * @returns Number of matching child nodes.
    */
   function childrenOf(node: Node, role: SyntaxRole): number {
-    if (role === 'parameter')
-      return roleOf(node) === 'function' ? language.parameters(node).length : 0
-    const placement = layout[role]
-    const holders =
-      placement !== undefined && 'via' in placement
-        ? node.namedChildren.filter(({ type }) => type === placement.via)
-        : [node]
-    const found = holders
+    if (role === 'parameter') return parameterCount(node)
+    const found = holdersOf(node, language.layout, role)
       .flatMap(({ namedChildren }) => namedChildren)
       .filter((child) => roleOf(child) === role)
     return role === 'branch'

@@ -46,32 +46,78 @@ export function transition(
  * @returns Statistic lines in display order.
  */
 export function summaryStats(c: Commit, signed: (delta: number) => string) {
-  const lines: Line[] = [
-    c.diffUnavailable
-      ? { text: text('logDiffUnavailable'), cls: 'warn' }
-      : {
-          text: text('logFileStats', {
-            files: c.files.length,
-            lines: number(c.added + c.deleted),
-            added: number(c.added),
-            deleted: number(c.deleted),
-          }),
-          cls: 'mono',
-        },
+  return [sizeLine(c), ...scoreLines(c, signed), ...alertLines(c)]
+}
+
+/**
+ * Describe the changed files and lines, or warn that the diff is missing.
+ * @param c - Commit to summarize.
+ * @returns One size line.
+ */
+function sizeLine(c: Commit): Line {
+  if (c.diffUnavailable)
+    return { text: text('logDiffUnavailable'), cls: 'warn' }
+  return {
+    text: text('logFileStats', {
+      files: c.files.length,
+      lines: number(c.added + c.deleted),
+      added: number(c.added),
+      deleted: number(c.deleted),
+    }),
+    cls: 'mono',
+  }
+}
+
+/**
+ * Describe the complexity score of a measured commit.
+ * @param c - Commit to summarize.
+ * @param signed - Formatter for signed deltas.
+ * @returns The starting score for a baseline, the change otherwise, or no line when unmeasured.
+ */
+function scoreLines(c: Commit, signed: (delta: number) => string): Line[] {
+  const { complexity } = c
+  if (!complexity) return []
+  const score = c.baseline
+    ? text('logBaselineScore', { score: number(complexity.after) })
+    : text('logScoreDelta', { delta: signed(complexity.delta) })
+  return [{ text: score, cls: 'mono' }]
+}
+
+/**
+ * Count the review alerts of a commit.
+ * @param c - Commit to summarize.
+ * @returns One warning line, or none without alerts.
+ */
+function alertLines(c: Commit): Line[] {
+  if (!c.findings.length) return []
+  return [
+    { text: text('logAlerts', { count: c.findings.length }), cls: 'warn' },
   ]
-  if (c.complexity)
-    lines.push({
-      text: c.baseline
-        ? text('logBaselineScore', { score: number(c.complexity.after) })
-        : text('logScoreDelta', { delta: signed(c.complexity.delta) }),
-      cls: 'mono',
-    })
-  if (c.findings.length)
-    lines.push({
-      text: text('logAlerts', { count: c.findings.length }),
-      cls: 'warn',
-    })
-  return lines
+}
+
+/**
+ * Describe how much of a commit was measured and how its complexity moved.
+ * @param c - Commit to describe.
+ * @param signed - Formatter for signed deltas.
+ * @returns One line for a measured commit, otherwise none.
+ */
+function complexityLines(c: Commit, signed: (delta: number) => string): Line[] {
+  const { complexity } = c
+  if (!complexity) return []
+  const counts = {
+    measured: number(complexity.measured),
+    files: number(c.files.length),
+  }
+  const line = c.baseline
+    ? text('logComplexityBaseline', {
+        ...counts,
+        score: number(complexity.after),
+      })
+    : text('logComplexityChange', {
+        ...counts,
+        change: transition(complexity, signed),
+      })
+  return [{ text: line }]
 }
 
 /**
@@ -81,27 +127,11 @@ export function summaryStats(c: Commit, signed: (delta: number) => string) {
  * @returns Detail lines in display order.
  */
 export function detailLines(c: Commit, signed: (delta: number) => string) {
-  const lines: Line[] = []
-  const { complexity } = c
-  if (complexity) {
-    const counts = {
-      measured: number(complexity.measured),
-      files: number(c.files.length),
-    }
-    lines.push({
-      text: c.baseline
-        ? text('logComplexityBaseline', {
-            ...counts,
-            score: number(complexity.after),
-          })
-        : text('logComplexityChange', {
-            ...counts,
-            change: transition(complexity, signed),
-          }),
-    })
-  }
-  lines.push({ text: c.id + ' · ' + c.subject })
-  lines.push({ text: c.feature + ' · ' + c.reviewed + ' · ' + c.summary })
+  const lines: Line[] = [
+    ...complexityLines(c, signed),
+    { text: c.id + ' · ' + c.subject },
+    { text: c.feature + ' · ' + c.reviewed + ' · ' + c.summary },
+  ]
   if (c.reviewed === 'partial')
     lines.push({ text: text('logPartialReview'), cls: 'warn' })
   return lines

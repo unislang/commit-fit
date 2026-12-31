@@ -31,6 +31,34 @@ export function automationInventory(
   }
 }
 type Key = { name: string; updated_at: string }
+
+const ageStates = [
+  [1, 'Dependabot older'],
+  [-1, 'Actions older'],
+] as const
+
+/**
+ * Order the modification dates of a secret present in both services.
+ * @param actions - Actions modification timestamp.
+ * @param dependabot - Dependabot modification timestamp.
+ * @returns Which copy is older, or the same date when they cannot be ordered.
+ */
+function relativeAge(actions: string, dependabot: string) {
+  const order = Math.sign(Date.parse(actions) - Date.parse(dependabot))
+  return ageStates.find(([sign]) => sign === order)?.[1] ?? 'Same date'
+}
+
+/**
+ * Describe where a secret exists and which copy is fresher.
+ * @param actions - Actions modification timestamp, if present.
+ * @param dependabot - Dependabot modification timestamp, if present.
+ * @returns Key presence or relative freshness.
+ */
+function secretState(actions?: string, dependabot?: string) {
+  if (!actions) return 'Dependabot only'
+  if (!dependabot) return 'Actions only'
+  return relativeAge(actions, dependabot)
+}
 /**
  * Compare corresponding keys across Actions and Dependabot.
  * @param actions - Actions metadata.
@@ -52,15 +80,11 @@ export function compareSecretDates(actions: Key[], dependabot: Key[]) {
     .map((name): SecretKey => {
       const actions = a.get(name),
         dependabot = d.get(name)
-      const state = !actions
-        ? 'Dependabot only'
-        : !dependabot
-          ? 'Actions only'
-          : Date.parse(actions) > Date.parse(dependabot)
-            ? 'Dependabot older'
-            : Date.parse(actions) < Date.parse(dependabot)
-              ? 'Actions older'
-              : 'Same date'
-      return { name, actions, dependabot, state }
+      return {
+        name,
+        actions,
+        dependabot,
+        state: secretState(actions, dependabot),
+      }
     })
 }

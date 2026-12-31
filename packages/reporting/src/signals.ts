@@ -1,7 +1,7 @@
 /** @file Detect dispersed changes, frequently co-edited files and concentrated churn. */
 
 import { locatedPaths } from './file-scope.js'
-import type { Commit, Reporting } from '@commit-fit/domain'
+import type { ChangedFile, Commit, Reporting } from '@commit-fit/domain'
 
 // Relative dispersion of changed lines, independent of the absolute diff size.
 /**
@@ -31,17 +31,91 @@ export function entropy(commit: Commit) {
  * @returns commit dispersion without building the path or coupling indexes.
  */
 export function dispersion(commits: Commit[], policy: Reporting) {
-  const spread = []
-  for (const c of commits) {
-    const measure = entropy(c)
-    if (
-      measure.files >= policy.entropyFiles &&
-      measure.share >= policy.entropyShare
+  return commits
+    .map((c) => ({ id: c.id, title: c.title, ...entropy(c) }))
+    .filter(
+      (measure) =>
+        measure.files >= policy.entropyFiles &&
+        measure.share >= policy.entropyShare,
     )
-      spread.push({ id: c.id, title: c.title, ...measure })
-  }
-  return spread.sort((a, b) => b.bits - a.bits)
+    .sort((a, b) => b.bits - a.bits)
 }
+
+type FileHistory = {
+  ids: string[]
+  authors: Map<string, string>
+  peak: number | null
+  churn: number
+  flags: number
+  associatedOnly: number
+}
+
+/**
+ * Append a value to the list stored under a key, creating the list on first use.
+ * @param lists - Lists indexed by key.
+ * @param key - Entry to extend.
+ * @param value - Item to append.
+ */
+function append<T>(lists: Map<string, T[]>, key: string, value: T) {
+  const list = lists.get(key) ?? []
+  list.push(value)
+  lists.set(key, list)
+}
+
+/**
+ * Find the accumulated history of a path, starting an empty one on first sight.
+ * @param files - Histories indexed by path.
+ * @param path - Repository-relative file name.
+ * @returns Mutable history registered for the path.
+ */
+function historyOf(files: Map<string, FileHistory>, path: string) {
+  const file = files.get(path) ?? {
+    ids: [],
+    authors: new Map<string, string>(),
+    peak: null,
+    churn: 0,
+    flags: 0,
+    associatedOnly: 0,
+  }
+  files.set(path, file)
+  return file
+}
+
+/**
+ * Raise a file's observed peak to the highest function score measured in one change.
+ * @param peak - Highest score seen so far, null before any measurement.
+ * @param changed - Changed file with optional complexity measurements.
+ * @returns Updated peak, unchanged without measured functions.
+ */
+function peakAfter(peak: number | null, changed: ChangedFile) {
+  const functions = changed.complexity?.functions ?? []
+  return functions.reduce<number | null>(
+    (max, fn) => Math.max(max ?? 0, fn.after),
+    peak,
+  )
+}
+
+/**
+ * Add one change of a file to its history.
+ * @param file - Accumulated history of the path.
+ * @param c - Revision that changed the file.
+ * @param changed - The file as changed by the revision.
+ * @param direct - Whether a finding of the revision names this path.
+ */
+function record(
+  file: FileHistory,
+  c: Commit,
+  changed: ChangedFile,
+  direct: boolean,
+) {
+  file.ids.push(c.id)
+  file.authors.set(c.author, c.name)
+  file.churn += changed.added + changed.deleted
+  if (direct) file.flags++
+  else if (c.findings.length) file.associatedOnly++
+  file.peak = peakAfter(file.peak, changed)
+}
+
 /**
  * Collect file history with churn, ownership and observed peak complexity.
  * @param commits - Selected revisions.
@@ -49,37 +123,11 @@ export function dispersion(commits: Commit[], policy: Reporting) {
  * @returns file history with churn, ownership and observed peak complexity.
  */
 export function inventory(commits: Commit[], policy: Reporting) {
-  const files = new Map<
-    string,
-    {
-      ids: string[]
-      authors: Map<string, string>
-      peak: number | null
-      churn: number
-      flags: number
-      associatedOnly: number
-    }
-  >()
+  const files = new Map<string, FileHistory>()
   for (const c of commits) {
     const direct = locatedPaths(c)
-    for (const f of c.files) {
-      const file = files.get(f.path) ?? {
-        ids: [],
-        authors: new Map<string, string>(),
-        peak: null,
-        churn: 0,
-        flags: 0,
-        associatedOnly: 0,
-      }
-      file.ids.push(c.id)
-      file.authors.set(c.author, c.name)
-      file.churn += f.added + f.deleted
-      if (direct.has(f.path)) file.flags++
-      else if (c.findings.length) file.associatedOnly++
-      for (const fn of f.complexity?.functions ?? [])
-        file.peak = Math.max(file.peak ?? 0, fn.after)
-      files.set(f.path, file)
-    }
+    for (const f of c.files)
+      record(historyOf(files, f.path), c, f, direct.has(f.path))
   }
   return [...files]
     .map(([path, file]) => ({
@@ -91,6 +139,44 @@ export function inventory(commits: Commit[], policy: Reporting) {
     }))
     .sort((a, b) => b.ids.length - a.ids.length || b.churn - a.churn)
 }
+type PairIndex = {
+  index: Map<string, Commit[]>
+  skipped: number
+  budgetSkipped: number
+  remaining: number
+}
+
+/**
+ * List a revision under every path it changed.
+ * @param index - Path postings to extend.
+ * @param c - Admitted revision.
+ */
+function post(index: Map<string, Commit[]>, c: Commit) {
+  for (const file of c.files) append(index, file.path, c)
+}
+
+/**
+ * Post one multi-file revision to the index unless it exceeds the file cap or the pair budget.
+ * @param c - Revision touching at least two files.
+ * @param state - Postings, omission counts and remaining pair budget.
+ * @param maxFiles - Largest revision considered for co-change.
+ */
+function admit(c: Commit, state: PairIndex, maxFiles: number) {
+  const count = c.files.length
+  if (count > maxFiles) {
+    state.skipped++
+    return
+  }
+  const pairs = (count * (count - 1)) / 2
+  if (pairs > state.remaining) {
+    state.remaining = 0
+    state.budgetSkipped++
+    return
+  }
+  state.remaining -= pairs
+  post(state.index, c)
+}
+
 /**
  * Index whole revisions newest first. Count a pair once per revision against the budget
  * and omit the remaining older batches when the next one cannot fit.
@@ -99,31 +185,15 @@ export function inventory(commits: Commit[], policy: Reporting) {
  * @returns Path postings and separate counts for each kind of omission.
  */
 function pairIndex(commits: Commit[], policy: Reporting) {
-  const index = new Map<string, Commit[]>()
-  let skipped = 0,
-    budgetSkipped = 0
-  let remaining = policy.cochangePairBudget
-  for (let i = commits.length - 1; i >= 0; i--) {
-    const c = commits[i]
-    if (!c || c.files.length < 2) continue
-    const count = c.files.length
-    if (count > policy.cochangeMaxFiles) {
-      skipped++
-      continue
-    }
-    const pairs = (count * (count - 1)) / 2
-    if (pairs > remaining) {
-      remaining = 0
-      budgetSkipped++
-      continue
-    }
-    remaining -= pairs
-    for (const file of c.files) {
-      const rows = index.get(file.path) ?? []
-      rows.push(c)
-      index.set(file.path, rows)
-    }
+  const state: PairIndex = {
+    index: new Map(),
+    skipped: 0,
+    budgetSkipped: 0,
+    remaining: policy.cochangePairBudget,
   }
+  for (const c of [...commits].reverse())
+    if (c.files.length > 1) admit(c, state, policy.cochangeMaxFiles)
+  const { index, skipped, budgetSkipped } = state
   return { index, skipped, budgetSkipped }
 }
 
@@ -142,15 +212,29 @@ function sharedRevisions(
   minimum: number,
 ) {
   const peers = new Map<string, string[]>()
-  for (const c of rows) {
-    for (const { path } of c.files) {
-      if (path <= source || (index.get(path)?.length ?? 0) < minimum) continue
-      const ids = peers.get(path) ?? []
-      ids.push(c.id)
-      peers.set(path, ids)
-    }
-  }
+  /**
+   * Accept a later-sorting path that was touched often enough to qualify.
+   * @param file - Candidate neighbor.
+   * @returns Whether the path can form a qualifying pair with the source.
+   */
+  const eligible = (file: ChangedFile) =>
+    file.path > source && (index.get(file.path) ?? []).length >= minimum
+  for (const c of rows)
+    for (const file of c.files.filter(eligible)) append(peers, file.path, c.id)
   return peers
+}
+
+/**
+ * Keep the peers of one source that were co-edited often enough.
+ * @param a - Source path.
+ * @param peers - Shared revisions per neighboring path, newest first.
+ * @param minimum - Required count of simultaneous touches.
+ * @returns Qualifying edges with revision IDs in report order.
+ */
+function qualifying(a: string, peers: Map<string, string[]>, minimum: number) {
+  return [...peers]
+    .filter(([, ids]) => ids.length >= minimum)
+    .map(([b, ids]) => ({ a, b, ids: ids.reverse() }))
 }
 
 /**
@@ -160,14 +244,12 @@ function sharedRevisions(
  * @returns Qualifying edges with revision IDs in report order.
  */
 function frequentPairs(index: Map<string, Commit[]>, minimum: number) {
-  const coupled: { a: string; b: string; ids: string[] }[] = []
-  for (const [a, rows] of index) {
-    if (rows.length < minimum) continue
-    const peers = sharedRevisions(index, a, rows, minimum)
-    for (const [b, ids] of peers)
-      if (ids.length >= minimum) coupled.push({ a, b, ids: ids.reverse() })
-  }
-  return coupled.sort((a, b) => b.ids.length - a.ids.length)
+  return [...index]
+    .filter(([, rows]) => rows.length >= minimum)
+    .flatMap(([a, rows]) =>
+      qualifying(a, sharedRevisions(index, a, rows, minimum), minimum),
+    )
+    .sort((a, b) => b.ids.length - a.ids.length)
 }
 
 /**
@@ -187,9 +269,7 @@ export function coupling(commits: Commit[], policy: Reporting) {
    * @param count - Shared change count.
    */
   function connect(path: string, peer: string, count: number) {
-    const edges = neighbors.get(path) ?? []
-    edges.push({ path: peer, count })
-    neighbors.set(path, edges)
+    append(neighbors, path, { path: peer, count })
   }
   for (const pair of coupled) {
     connect(pair.a, pair.b, pair.ids.length)
@@ -211,6 +291,6 @@ export function coupling(commits: Commit[], policy: Reporting) {
 export function sinceRevision(commits: Commit[], revision: string) {
   const omitted = new Set([revision])
   for (const c of [...commits].reverse())
-    if (omitted.has(c.id)) for (const id of c.parents) omitted.add(id)
+    if (omitted.has(c.id)) c.parents.forEach((id) => omitted.add(id))
   return commits.filter((c) => !omitted.has(c.id))
 }

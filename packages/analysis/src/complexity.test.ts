@@ -253,8 +253,8 @@ describe('complexity.ts', () => {
         )
       })
       expect(calls).toBe(38)
-      expect(c.complexity?.measured).toBe(1201)
-      expect(c.files.at(-1)?.complexity?.delta).toBe(2)
+      expect(c.complexity).toMatchObject({ measured: 1201 })
+      expect(c.files.at(-1)).toMatchObject({ complexity: { delta: 2 } })
     })
     it('should replace old measurements without mutating frozen inputs', () => {
       const input = commit('a.ts')
@@ -281,8 +281,8 @@ describe('complexity.ts', () => {
       const missing = measureComplexity(first, () => new Map())
       expect(missing.complexity).toBeUndefined()
       expect(missing.findings).toEqual([])
-      expect(missing.files[0]?.complexity).toBeUndefined()
-      expect(first.files[0]?.complexity?.delta).toBe(5)
+      expect(missing.files.map((file) => file.complexity)).toEqual([undefined])
+      expect(first.files).toMatchObject([{ complexity: { delta: 5 } }])
       expect(() =>
         measureComplexity(input, read, {
           ...defaults.analysis.complexity,

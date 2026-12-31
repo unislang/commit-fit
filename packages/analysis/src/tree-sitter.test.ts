@@ -10,13 +10,8 @@ import {
   it,
   vi,
 } from 'vitest'
-import type { Node } from 'web-tree-sitter'
-import {
-  patternEntries,
-  patternIds,
-  patterns,
-  type SyntaxRole,
-} from '@commit-fit/domain'
+import type { Node, Query } from 'web-tree-sitter'
+import { patternIds, patterns, type SyntaxRole } from '@commit-fit/domain'
 import { measureStructure } from './babel-structure.js'
 import { childrenOf, roleOf } from './tree-sitter-binding.js'
 import {
@@ -132,6 +127,49 @@ describe('tree-sitter.ts', () => {
    */
   function queried(role: SyntaxRole | undefined): (SyntaxRole | undefined)[] {
     return role === 'conditional' ? ['conditional', 'branch'] : [role]
+  }
+
+  type Captured = Map<number, { node: Node; ids: Set<number> }>
+
+  /**
+   * Add the children captured in one match to those known for a root node.
+   * @param children - Captured child ids by root node id.
+   * @param node - Root node of the match.
+   * @param ids - Child node ids captured in the match.
+   */
+  function merge(children: Captured, node: Node, ids: readonly number[]) {
+    const known = children.get(node.id) ?? { node, ids: new Set<number>() }
+    for (const id of ids) known.ids.add(id)
+    children.set(node.id, known)
+  }
+
+  /**
+   * Count the distinct children a query captures for each root node. A `*`
+   * capture yields one match per partial repetition, so matches are merged.
+   * @param query - Compiled pattern query.
+   * @param tree - Program node.
+   * @param anchor - Capture name of the root nodes.
+   * @param capture - Capture name of the children.
+   * @returns Each root node with its number of captured children.
+   */
+  function capturedChildren(
+    query: Query,
+    tree: Node,
+    anchor: string,
+    capture: string,
+  ) {
+    const children: Captured = new Map()
+    for (const { captures } of query.matches(tree)) {
+      const ids = captures
+        .filter(({ name }) => name === capture)
+        .map((c) => c.node.id)
+      for (const { node } of captures.filter(({ name }) => name === anchor))
+        merge(children, node, ids)
+    }
+    return [...children.values()].map(({ node, ids }) => ({
+      node,
+      query: ids.size,
+    }))
   }
 
   /**
@@ -383,12 +421,10 @@ describe('tree-sitter.ts', () => {
           ([id, syntax]) => id !== 'Switch Statements' || syntax !== 'go',
         ),
     )('should compile the %s query for the %s grammar', (id, syntax) => {
-      const entry = patternEntries.find(([key]) => key === id)
-      const query = entry && ts.query(entry[1].signature.query, syntax)
-      expect(query?.captureNames).toContain(
-        entry?.[1].signature.measure.capture,
-      )
-      query?.delete()
+      const { signature } = patterns[id]
+      const query = ts.query(signature.query, syntax)
+      expect(query.captureNames).toContain(signature.measure.capture)
+      query.delete()
     })
 
     it('should refuse the Go switch query, as no case type fits every switch', () => {
@@ -422,32 +458,30 @@ describe('tree-sitter.ts', () => {
         (['ts', 'tsx'] as const).map((s) => [id, s] as const),
       ),
     )('should compile the %s query for the %s grammar', (id, syntax) => {
-      const entry = patternEntries.find(([key]) => key === id)
-      const query = entry && ts.query(entry[1].signature.query, syntax)
-      expect(query?.captureNames).toContain(
-        entry?.[1].signature.measure.capture,
-      )
-      query?.delete()
+      const { signature } = patterns[id]
+      const query = ts.query(signature.query, syntax)
+      expect(query.captureNames).toContain(signature.measure.capture)
+      query.delete()
     })
 
     it.each(patternIds)(
       'should match the %s query root once per adapter anchor or branch',
       (id) => {
-        const entry = patternEntries.find(([key]) => key === id)
+        const root = patterns[id].signature.query
         const tree = ts.parse(fixture, 'ts')
-        const query = entry && ts.query(entry[1].signature.query, 'ts')
-        const root = entry?.[1].signature.query
+        const query = ts.query(root, 'ts')
         const matched = new Set(
-          (query?.captures(tree.rootNode) ?? [])
-            .filter(({ name }) => name === root?.capture)
+          query
+            .captures(tree.rootNode)
+            .filter(({ name }) => name === root.capture)
             .map(({ node }) => node.id),
         )
         const expected = visited(tree.rootNode)
-          .filter((node) => queried(root?.role).includes(roleOf(node)))
+          .filter((node) => queried(root.role).includes(roleOf(node)))
           .map(({ id }) => id)
         expect(expected.length).toBeGreaterThan(0)
         expect([...matched].sort()).toEqual(expected.sort())
-        query?.delete()
+        query.delete()
         tree.delete()
       },
     )
@@ -465,27 +499,9 @@ describe('tree-sitter.ts', () => {
     ] as const)(
       'should capture %s children as the adapter counts them, except known cases',
       (id, root, capture, divergent) => {
-        const entry = patternEntries.find(([key]) => key === id)
         const tree = ts.parse(fixture, 'ts')
-        const query = entry && ts.query(entry[1].signature.query, 'ts')
-        // A `*` capture yields one match per partial repetition, so merge
-        // the distinct children captured for each root node.
-        const children = new Map<number, { node: Node; ids: Set<number> }>()
-        for (const { captures } of query?.matches(tree.rootNode) ?? [])
-          for (const { node } of captures.filter(({ name }) => name === root))
-            children.set(node.id, {
-              node,
-              ids: new Set([
-                ...(children.get(node.id)?.ids ?? []),
-                ...captures
-                  .filter(({ name }) => name === capture)
-                  .map((c) => c.node.id),
-              ]),
-            })
-        const rows = [...children.values()].map(({ node, ids }) => ({
-          node,
-          query: ids.size,
-        }))
+        const query = ts.query(patterns[id].signature.query, 'ts')
+        const rows = capturedChildren(query, tree.rootNode, root, capture)
         const differing = rows
           .filter(({ node, query: n }) => childrenOf(node, capture) !== n)
           .map(
@@ -498,7 +514,7 @@ describe('tree-sitter.ts', () => {
           )
         expect(rows.length).toBeGreaterThan(0)
         expect(differing.sort()).toEqual(divergent)
-        query?.delete()
+        query.delete()
         tree.delete()
       },
     )

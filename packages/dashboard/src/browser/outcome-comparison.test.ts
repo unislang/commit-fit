@@ -4,6 +4,7 @@
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import type { Outcome } from '@commit-fit/reporting'
 import { comparisons } from './outcome-comparison.js'
+import { ok as assertFixture } from 'node:assert/strict'
 
 describe('outcome-comparison.ts', () => {
   const base: Outcome = {
@@ -17,6 +18,19 @@ describe('outcome-comparison.ts', () => {
     action: 'Inspect changes',
     samples: 10,
     minimum: 3,
+  }
+
+  /**
+   * Find a rendered element that the scenario requires.
+   * @param host - Rendered comparison region.
+   * @param selector - CSS selector for the element.
+   * @returns The first matching element.
+   * @throws When nothing matches.
+   */
+  function find(host: HTMLElement, selector: string) {
+    const node = host.querySelector<HTMLElement>(selector)
+    assertFixture(node, 'Missing ' + selector)
+    return node
   }
 
   beforeEach(vi.clearAllMocks)
@@ -37,18 +51,12 @@ describe('outcome-comparison.ts', () => {
       }
       const rows = [base, concern]
       comparisons(host, rows, false)
-      expect(host.querySelector('h3')?.textContent).toBe(
+      expect(find(host, 'h3').textContent).toBe(
         'Repeat paths · 15% vs a prior median of 4%',
       )
-      expect(host.querySelector('.outcome-label')?.textContent).toBe(
-        'Repeat paths',
-      )
-      expect(
-        host.querySelector<HTMLElement>('.outcome-band')?.style.width,
-      ).toContain('66.66')
-      expect(host.querySelector('details small')?.textContent).toContain(
-        'Middle half',
-      )
+      expect(find(host, '.outcome-label').textContent).toBe('Repeat paths')
+      expect(find(host, '.outcome-band').style.width).toContain('66.66')
+      expect(find(host, 'details small').textContent).toContain('Middle half')
       expect(rows[0]).toBe(base)
       host.replaceChildren()
       comparisons(host, [base], false)
@@ -66,9 +74,7 @@ describe('outcome-comparison.ts', () => {
       comparisons(host, [unknown, { ...unknown, current: null }], false)
       expect(host.textContent).toContain('More evidence needed')
       expect(host.textContent).toContain('2 measures need')
-      expect(host.querySelector('.outcome-missing')?.hasAttribute('open')).toBe(
-        false,
-      )
+      expect(find(host, '.outcome-missing').hasAttribute('open')).toBe(false)
       host.replaceChildren()
       comparisons(host, [{ ...unknown, reference: 1 }], false)
       expect(host.textContent).toContain('1 measure needs')
@@ -84,12 +90,10 @@ describe('outcome-comparison.ts', () => {
         higherIsBetter: true,
       }
       comparisons(host, [saving], true)
-      expect(host.querySelector('h3')?.textContent).toContain('fell')
+      expect(find(host, 'h3').textContent).toContain('fell')
       expect(host.textContent).toContain('-0.0010 CC')
       expect(host.textContent).toContain('accepted pairs')
-      expect(host.querySelector<HTMLElement>('.outcome-tick')?.style.left).toBe(
-        '100%',
-      )
+      expect(find(host, '.outcome-tick').style.left).toBe('100%')
       host.replaceChildren()
       comparisons(host, [{ ...base, low: null, high: null }], true, true)
       expect(host.textContent).toContain('Acceptance fell')
@@ -108,16 +112,14 @@ describe('outcome-comparison.ts', () => {
         ],
         true,
       )
-      expect(host.querySelector('h3')?.textContent).toBe(
+      expect(find(host, 'h3').textContent).toBe(
         'Tool calls per pass rose from 10 to 13',
       )
     })
     it('should avoid a reassuring headline when neither variant succeeded', () => {
       const root = document.createElement('div')
       comparisons(root, [base], true, false, true)
-      expect(root.querySelector('h3')?.textContent).toContain(
-        'Neither variant passed',
-      )
+      expect(find(root, 'h3').textContent).toContain('Neither variant passed')
     })
   })
 })

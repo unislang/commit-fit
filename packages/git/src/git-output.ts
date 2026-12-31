@@ -10,7 +10,7 @@ export function numstat(row: string) {
   const [added, deleted, ...parts] = row.split('\t')
   const path = parts.join('\t')
   if (!path) throw Error('Missing Git file path')
-  if (added === '-' && deleted === '-')
+  if ([added, deleted].every((value) => value === '-'))
     return { path, added: 0, deleted: 0, binary: true }
   return { path, added: count(added), deleted: count(deleted), binary: false }
 }
@@ -21,9 +21,10 @@ export function numstat(row: string) {
  * @throws If the text is missing, malformed or exceeds safe precision.
  */
 function count(value: string | undefined) {
-  if (!value || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)))
+  const digits = String(value)
+  if (!/^\d+$/.test(digits) || !Number.isSafeInteger(Number(digits)))
     throw Error('Invalid Git count')
-  return Number(value)
+  return Number(digits)
 }
 /**
  * Read a batch header while preserving the missing-object sentinel.
@@ -49,6 +50,43 @@ export function batchSizes(data: Buffer, expected: number) {
     throw Error('Incomplete Git size batch')
   return rows.map((header) => sizeOf(header) ?? 0)
 }
+type Cursor = { readonly bytes: Buffer; offset: number }
+/**
+ * Consume one object header up to its terminating newline.
+ * @param cursor - Batch bytes and the current read position.
+ * @returns Header text without the newline.
+ * @throws If the header lacks its terminating newline.
+ */
+function readHeader(cursor: Cursor) {
+  const end = cursor.bytes.indexOf(10, cursor.offset)
+  if (end < 0) throw Error('Incomplete Git object header')
+  const header = cursor.bytes.toString('utf8', cursor.offset, end)
+  cursor.offset = end + 1
+  return header
+}
+/**
+ * Consume an object body of a declared byte length and its newline.
+ * @param cursor - Batch bytes and the current read position.
+ * @param size - Declared body length in bytes.
+ * @returns Source text.
+ * @throws If the body is truncated or lacks its terminating newline.
+ */
+function readBody(cursor: Cursor, size: number) {
+  const stop = cursor.offset + size
+  if (cursor.bytes[stop] !== 10) throw Error('Incomplete Git object body')
+  const source = cursor.bytes.toString('utf8', cursor.offset, stop)
+  cursor.offset = stop + 1
+  return source
+}
+/**
+ * Consume exactly one record at the byte cursor.
+ * @param cursor - Batch bytes and the current read position.
+ * @returns Source text or an empty string for a missing revision.
+ */
+function readObject(cursor: Cursor) {
+  const size = sizeOf(readHeader(cursor))
+  return size === undefined ? '' : readBody(cursor, size)
+}
 /**
  * Decode corresponding revisions using byte lengths before UTF-8 conversion.
  * @param bytes - Batch output buffer.
@@ -62,31 +100,16 @@ export function sourcePairs(
   paths: readonly string[],
   hasParent: boolean,
 ) {
-  let offset = 0
-  /**
-   * Consume exactly one record at the byte cursor.
-   * @returns Source text or an empty string for a missing revision.
-   * @throws If the record is malformed or lacks its terminating newline.
-   */
-  function next() {
-    const end = bytes.indexOf(10, offset)
-    if (end < 0) throw Error('Incomplete Git object header')
-    const header = bytes.toString('utf8', offset, end)
-    offset = end + 1
-    const size = sizeOf(header)
-    if (size === undefined) return ''
-    const stop = offset + size
-    if (bytes[stop] !== 10) throw Error('Incomplete Git object body')
-    const source = bytes.toString('utf8', offset, stop)
-    offset = stop + 1
-    return source
-  }
+  const cursor: Cursor = { bytes, offset: 0 }
   const pairs = new Map(
     paths.map((path) => [
       path,
-      { before: hasParent ? next() : '', after: next() },
+      {
+        before: hasParent ? readObject(cursor) : '',
+        after: readObject(cursor),
+      },
     ]),
   )
-  if (offset !== bytes.length) throw Error('Unexpected Git batch output')
+  if (cursor.offset !== bytes.length) throw Error('Unexpected Git batch output')
   return pairs
 }

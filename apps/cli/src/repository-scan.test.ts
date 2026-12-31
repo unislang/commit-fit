@@ -77,16 +77,16 @@ describe('repository-scan.ts', async () => {
           'knowledge.json': JSON.stringify(report, null, 2),
         }),
       )
-      const files = vi.mocked(saveBundle).mock.lastCall?.[1]
-      expect(files?.['insights.json']).toContain('"repositoryGrade"')
-      expect(files?.['grade.csv']).toContain('version,window,from_exclusive')
+      const files = { ...vi.mocked(saveBundle).mock.lastCall?.[1] }
+      expect(files['insights.json']).toContain('"repositoryGrade"')
+      expect(files['grade.csv']).toContain('version,window,from_exclusive')
+      expect(files['findings.csv']).toContain('commit,priority')
+      expect(files['file-evidence.csv']).toContain(
+        'path,touches,direct,associated_only',
+      )
       expect(console.log).toHaveBeenCalledTimes(2)
       expect(console.log).toHaveBeenCalledWith(
         expect.stringContaining('Repository grade · Unrated'),
-      )
-      expect(files?.['findings.csv']).toContain('commit,priority')
-      expect(files?.['file-evidence.csv']).toContain(
-        'path,touches,direct,associated_only',
       )
       expect(save).toHaveBeenCalledExactlyOnceWith(
         expect.any(String),

@@ -65,6 +65,69 @@ const enrich = inventory(
   },
   defaults.analysis.discovery,
 )
+const leadPaths = new Map([
+  [79, 'services/catalog/Search.java'],
+  [78, 'services/etl/orders.py'],
+  [77, 'services/mobile/Payment.kt'],
+  [82, client],
+  [81, 'services/catalog/pom.xml'],
+])
+/**
+ * Name one fixture of the large catalog migration.
+ * @param n - File position after the first.
+ * @returns Repository-relative path in one of five rotating folders.
+ * @throws If the fixture folder is missing.
+ */
+function fixturePath(n: number) {
+  const folder = ['catalog', 'store', 'mobile', 'search', 'backup'][n % 5]
+  return required(folder) + '/fixtures/item-' + String(n) + '.json'
+}
+/**
+ * Name a later file of an ordinary commit: the retry policy that accompanies
+ * every fourth commit, or a numbered sibling of the area's source.
+ * @param i - Commit number.
+ * @param n - File position after the first.
+ * @param path - Source path of the commit's area.
+ * @returns Repository-relative path.
+ */
+function siblingPath(i: number, n: number, path: string) {
+  return n === 1 && i % 4 === 0
+    ? 'src/checkout/retry-policy.ts'
+    : path.replace(/(\.[^.]+)$/, '-' + String(n) + '$1')
+}
+/**
+ * Name a file after the first one of a commit.
+ * @param i - Commit number.
+ * @param n - File position after the first.
+ * @param path - Source path of the commit's area.
+ * @returns Repository-relative path.
+ * @throws If a fixture is missing.
+ */
+function laterPath(i: number, n: number, path: string) {
+  return i === 79 ? fixturePath(n) : siblingPath(i, n, path)
+}
+/**
+ * Name the first file of a commit, which a few commits replace with a manifest
+ * or a source in another language.
+ * @param i - Commit number.
+ * @param path - Source path of the commit's area.
+ * @returns Repository-relative path.
+ */
+function firstPath(i: number, path: string) {
+  return leadPaths.get(i) ?? path
+}
+/**
+ * Name one changed file of a synthetic commit.
+ * @param i - Commit number.
+ * @param n - File position within the commit.
+ * @param path - Source path of the commit's area.
+ * @returns Repository-relative path.
+ * @throws If a fixture is missing.
+ */
+function filePath(i: number, n: number, path: string) {
+  if (i === 80) return 'src/checkout/payment.ts'
+  return n ? laterPath(i, n, path) : firstPath(i, path)
+}
 const areas = [
   ['checkout', 'src/checkout/payment.ts', 'validate payment retry limits'],
   ['catalog', 'src/catalog/search.ts', 'add filters to product search'],
@@ -103,31 +166,7 @@ for (let i = 0; i < 84; i++) {
         i === 79 ? 2504 : required([1, 1, 2, 3, 4, 6, 9, 14, 25, 54][i % 10]),
     },
     (_, n) => ({
-      path:
-        i === 79 && n
-          ? required(
-              ['catalog', 'store', 'mobile', 'search', 'backup'][n % 5],
-            ) +
-            '/fixtures/item-' +
-            String(n) +
-            '.json'
-          : i === 80
-            ? 'src/checkout/payment.ts'
-            : n === 1 && i % 4 === 0
-              ? 'src/checkout/retry-policy.ts'
-              : !n && i === 79
-                ? 'services/catalog/Search.java'
-                : !n && i === 78
-                  ? 'services/etl/orders.py'
-                  : !n && i === 77
-                    ? 'services/mobile/Payment.kt'
-                    : !n && i === 82
-                      ? 'apps/storefront/workspaces/identity/session-management/client/package.json'
-                      : !n && i === 81
-                        ? 'services/catalog/pom.xml'
-                        : n
-                          ? path.replace(/(\.[^.]+)$/, '-' + String(n) + '$1')
-                          : path,
+      path: filePath(i, n, path),
       binary: false,
       added: i === 79 ? 1 : 1 + ((i * 17 + n) % 39),
       deleted: i === 79 ? 1 : (i * 7 + n) % 15,
@@ -193,28 +232,26 @@ for (let i = 0; i < 84; i++) {
   // Include reductions on both sides of the configured complexity threshold.
   const reduction = i === 1 || i === 7
   const finalDecisions = i === 7 ? 11 : i % 9
+  const firstBefore = reduction
+    ? 17
+    : i < 79 && (i % 19 < 4 || i % 16 === 0)
+      ? 6
+      : 2
+  const nested =
+    i === 80
+      ? '\n'.repeat(82) +
+        'function validate(orders,retries){for(const order of orders){\nfor(const retry of retries){if(order.id===retry.id)check(order)}}}'
+      : undefined
+  // Only the first file of a commit carries the commit's own complexity change.
+  const first = {
+    before: code(firstBefore),
+    after: nested ?? code(finalDecisions),
+  }
+  const others = { before: code(2), after: nested ?? code(2) }
   const measured = measureComplexity(
     c,
     (paths) =>
-      new Map(
-        paths.map((path, index) => [
-          path,
-          {
-            before: code(
-              index === 0 && reduction
-                ? 17
-                : index === 0 && i < 79 && (i % 19 < 4 || i % 16 === 0)
-                  ? 6
-                  : 2,
-            ),
-            after:
-              i === 80
-                ? '\n'.repeat(82) +
-                  'function validate(orders,retries){for(const order of orders){\nfor(const retry of retries){if(order.id===retry.id)check(order)}}}'
-                : code(index === 0 ? finalDecisions : 2),
-          },
-        ]),
-      ),
+      new Map(paths.map((path, index) => [path, index ? others : first])),
   )
   const enriched = enrich(measured, message)
   projects = enriched.projects()

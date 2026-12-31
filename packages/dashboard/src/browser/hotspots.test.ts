@@ -5,6 +5,27 @@ import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { hotspotList, type Group } from './hotspots.js'
 
 describe('hotspots.ts', () => {
+  /**
+   * Require the first filter action.
+   * @param container - Hotspot list.
+   * @returns Filter button.
+   * @throws When no hotspot is listed.
+   */
+  function action(container: HTMLElement) {
+    const button = container.querySelector('button')
+    if (!button) throw Error('Missing hotspot')
+    return button
+  }
+
+  /**
+   * Read the first unabridged path.
+   * @param container - Hotspot list.
+   * @returns Path text, when full paths are displayed.
+   */
+  function fullPath(container: HTMLElement) {
+    return container.querySelector('.full')?.textContent
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -35,14 +56,12 @@ describe('hotspots.ts', () => {
       render([...groups, [name, { flags: 2, total: 3 }]])
       expect(container.textContent).toContain('…')
       expect(container.textContent).toContain('.tsx')
-      expect(
-        container.querySelector('button')?.getAttribute('aria-label'),
-      ).toContain(name)
-      container.querySelector('button')?.click()
+      expect(action(container).getAttribute('aria-label')).toContain(name)
+      action(container).click()
       expect(select).toHaveBeenCalledExactlyOnceWith(name)
       expand.checked = true
       expand.dispatchEvent(new Event('change'))
-      expect(container.querySelector('.full')?.textContent).toBe(name)
+      expect(fullPath(container)).toBe(name)
       next.click()
       next.click()
       expect(next.disabled).toBe(true)
@@ -53,7 +72,7 @@ describe('hotspots.ts', () => {
       find.dispatchEvent(new Event('input'))
       expect(status.textContent).toContain('1 of 1')
       render(Object.freeze(groups))
-      expect(groups[0]?.[0]).toBe('file0')
+      expect(groups.at(0)).toStrictEqual(['file0', { flags: 0, total: 1 }])
       expect(status.textContent).toContain('No matching')
       find.value = ''
       find.dispatchEvent(new Event('input'))

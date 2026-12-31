@@ -187,10 +187,17 @@ export function contributorHistory(
   const matches = profiles.filter((p) => visible.has(p.author))
   const controls = el(root, 'div')
   paginate(controls, matches, message('authorUnit'), { size: 20 }, (rows) => {
-    while (controls.nextSibling) controls.nextSibling.remove()
+    clearAfter(controls)
     for (const p of rows) {
       profile(root, p, filter, open)
     }
     if (!rows.length) el(root, 'p', message('noContributors'), 'profile-empty')
   })
+}
+/**
+ * Remove everything rendered after the paging controls.
+ * @param controls - Paging controls that stay in place.
+ */
+function clearAfter(controls: HTMLElement) {
+  while (controls.nextSibling) controls.nextSibling.remove()
 }

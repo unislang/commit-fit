@@ -3,6 +3,7 @@
 import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
 import { drawMetrics } from './metrics.js'
 import { createMessages } from '@commit-fit/i18n'
+import { ok as assertFixture } from 'node:assert/strict'
 describe('metrics.ts', () => {
   const browse = vi.fn()
   beforeEach(vi.clearAllMocks)
@@ -29,16 +30,20 @@ describe('metrics.ts', () => {
         createMessages('es'),
       )
       const [log, flagged] = root.querySelectorAll('a')
-      expect(log?.hash).toBe('#changes')
-      expect(flagged?.hash).toBe('#changes/flagged')
-      expect(flagged?.getAttribute('aria-label')).toBe(
+      assertFixture(log)
+      assertFixture(flagged)
+      expect(log.hash).toBe('#changes')
+      expect(flagged.hash).toBe('#changes/flagged')
+      expect(flagged.getAttribute('aria-label')).toBe(
         'Commits marcados · 1 · Abrir registro de cambios',
       )
       const [history, files] = root.querySelectorAll('button')
-      history?.click()
+      assertFixture(history)
+      assertFixture(files)
+      history.click()
       expect(document.activeElement).toBe(timeline)
       expect(browse).toHaveBeenCalledTimes(0)
-      files?.click()
+      files.click()
       expect(document.activeElement).toBe(hotspots)
       expect(browse).toHaveBeenCalledExactlyOnceWith()
       expect(scroll).toHaveBeenCalledTimes(2)

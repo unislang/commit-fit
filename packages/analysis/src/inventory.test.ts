@@ -109,10 +109,14 @@ describe('inventory.ts', () => {
       expect(c.managers).toEqual(['Gradle', 'Maven', 'pnpm'])
       expect(c.libraries).toEqual(['demo'])
       expect(c.tools).toEqual(['TypeScript'])
-      expect(snapshot.find((p) => p.root === 'bad')?.unparsed).toEqual([
-        'bad/package.json',
-      ])
-      snapshot.find((p) => p.root === 'web')?.managers.push('leak')
+      expect(
+        snapshot.filter((p) => p.root === 'bad').map((p) => p.unparsed),
+      ).toEqual([['bad/package.json']])
+      snapshot
+        .filter((p) => p.root === 'web')
+        .forEach((p) => {
+          p.managers.push('leak')
+        })
       expect(scan('next', ['first'], ['web/package.json']).c.managers).toEqual([
         'Maven',
         'npm',
@@ -125,8 +129,10 @@ describe('inventory.ts', () => {
       expect(reader.tree).toHaveBeenNthCalledWith(1, 'first')
       expect(reader.tree).toHaveBeenNthCalledWith(2, 'next')
       expect(
-        scan('removed', ['first'], ['web/package.json']).c.files[0]?.project,
-      ).toBe('web')
+        scan('removed', ['first'], ['web/package.json']).c.files.map(
+          (file) => file.project,
+        ),
+      ).toEqual(['web'])
       expect(run.restore('removed')).toEqual([])
       for (let i = 0; i < 66; i++) run.restore(String(i))
     })
@@ -162,5 +168,45 @@ describe('inventory.ts', () => {
         'package.json',
       ])
     })
+    it.each([
+      [new Set(['parent']), 'parent'],
+      [new Set<string>(), 'child'],
+      [undefined, 'child'],
+    ])(
+      'should inspect an uncached first parent only when %o selects it',
+      (selected, inspected) => {
+        const reader = {
+          tree: vi.fn(() => [{ path: 'web/package.json', bytes: 5 }]),
+          sources: vi.fn(() => new Map<string, { after: string }>()),
+        }
+        const c = analyze({
+          name: 'a',
+          email: 'a',
+          id: 'child',
+          date: '',
+          subject: '',
+          message: '',
+          parents: ['parent'],
+          files: ['web/src/a.ts', 'other/b.ts'].map((path) => ({
+            path,
+            added: 1,
+            deleted: 0,
+            binary: false,
+          })),
+          diff: '',
+        })
+        const run = inventory(reader, defaults.analysis.discovery)
+        const enriched = run(c, 'subject only', selected)
+        expect(reader.tree).toHaveBeenCalledExactlyOnceWith(inspected)
+        expect(enriched.commit.files.map((file) => file.project)).toEqual([
+          'web',
+          '.',
+        ])
+        expect(enriched.commit.tags).toContain('Cross-project')
+        expect(enriched.commit.tags).not.toContain('Configuration')
+        expect(enriched.commit.trailers).toEqual([])
+        expect(enriched.commit.coauthored).toBe(false)
+      },
+    )
   })
 })

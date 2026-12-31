@@ -1,8 +1,43 @@
 /** @file Share GitHub request deadlines between independent CLI processes on the same computer. */
 
+import type { DatabaseSync } from 'node:sqlite'
 import type { CacheSettings } from '@commit-fit/domain'
 import { fingerprint } from '../fingerprint.js'
 import { exclusive, withDatabase } from './database.js'
+
+/**
+ * Read the published deadline of one quota key.
+ * @param db - Open limits database.
+ * @param key - Hashed host, channel and group.
+ * @returns Stored deadline in epoch milliseconds, or zero when none exists.
+ */
+function storedDeadline(db: DatabaseSync, key: string) {
+  const row = db.prepare('SELECT until_ms FROM deadlines WHERE key=?').get(key)
+  return Number(row?.until_ms ?? 0)
+}
+
+/**
+ * Sleep through one cooldown and charge it against the remaining wait budget.
+ * @param delay - Milliseconds until the next attempt.
+ * @param remaining - Unspent wait budget in milliseconds.
+ * @param channel - Independent REST or Git budget.
+ * @param wait - Delay implementation in milliseconds.
+ * @returns The budget left after waiting.
+ * @throws When the delay exceeds the remaining budget.
+ */
+async function waitWithin(
+  delay: number,
+  remaining: number,
+  channel: string,
+  wait: (ms: number) => Promise<void>,
+) {
+  if (delay > remaining)
+    throw Error(
+      'Shared GitHub ' + channel + ' cooldown exceeds the wait budget',
+    )
+  await wait(delay)
+  return remaining - delay
+}
 
 /**
  * Coordinate starts and server-imposed cooldowns without holding a lock during network work.
@@ -31,10 +66,7 @@ export function quota(
           'CREATE TABLE IF NOT EXISTS deadlines (key TEXT PRIMARY KEY, until_ms INTEGER NOT NULL)',
         )
         const now = Date.now()
-        const current = Number(
-          db.prepare('SELECT until_ms FROM deadlines WHERE key=?').get(key)
-            ?.until_ms ?? 0,
-        )
+        const current = storedDeadline(db, key)
         if (!cooldown && current > now) return current - now
         db.prepare('INSERT OR REPLACE INTO deadlines VALUES (?,?)').run(
           key,
@@ -66,16 +98,26 @@ export function quota(
       wait: (ms: number) => Promise<void>,
     ) {
       let remaining = budget
-      for (;;) {
-        const delay = await reserve(interval, false)
-        if (!delay) return
-        if (delay > remaining)
-          throw Error(
-            'Shared GitHub ' + channel + ' cooldown exceeds the wait budget',
-          )
-        await wait(delay)
-        remaining -= delay
+      let delay = await reserve(interval, false)
+      while (delay) {
+        remaining = await waitWithin(delay, remaining, channel, wait)
+        delay = await reserve(interval, false)
       }
     },
   }
+}
+
+/**
+ * Share a budget with other processes only when coordination is enabled.
+ * @param settings - Optional shared scheduling policy.
+ * @param host - GitHub host.
+ * @param channel - Independent REST or Git budget.
+ * @returns The shared quota, or undefined for an uncoordinated command.
+ */
+export function sharedQuota(
+  settings: CacheSettings | undefined,
+  host: string,
+  channel: 'rest' | 'git',
+) {
+  return settings?.coordinate ? quota(settings, host, channel) : undefined
 }

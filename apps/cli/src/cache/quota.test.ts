@@ -23,7 +23,7 @@ describe('quota.ts', async () => {
     exclusive: vi.fn((_connection: unknown, work: () => unknown) => work()),
   }))
 
-  const { quota } = await import('./quota.js')
+  const { quota, sharedQuota } = await import('./quota.js')
 
   afterAll(() => {
     vi.doUnmock('./database.js')
@@ -59,6 +59,29 @@ describe('quota.ts', async () => {
       const limit = quota(settings, 'example.org', 'git')
       await limit.defer(50)
       await expect(limit.enter(0, 49, wait)).rejects.toThrow(
+        'exceeds the wait budget',
+      )
+      expect(wait).toHaveBeenCalledTimes(0)
+    })
+  })
+
+  describe('sharedQuota', () => {
+    it.each([
+      ['no cache policy', undefined],
+      ['coordination turned off', { ...settings, coordinate: false }],
+    ])('should stay uncoordinated with %s', (_label, policy) => {
+      expect(sharedQuota(policy, 'example.org', 'rest')).toBeUndefined()
+    })
+    it('should publish deadlines when coordination is enabled', async () => {
+      vi.spyOn(Date, 'now').mockReturnValue(100)
+      const wait = vi.fn()
+      const limit = sharedQuota(
+        { ...settings, coordinate: true },
+        'example.org',
+        'git',
+      )
+      await limit?.defer(50)
+      await expect(limit?.enter(0, 49, wait)).rejects.toThrow(
         'exceeds the wait budget',
       )
       expect(wait).toHaveBeenCalledTimes(0)

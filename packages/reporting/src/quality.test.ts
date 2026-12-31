@@ -2,7 +2,8 @@
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import type { Commit } from '@commit-fit/domain'
-import { qualitySeries, previousPeriod } from './quality.js'
+import { ok as assertFixture } from 'node:assert/strict'
+import { qualitySeries, previousPeriod, type Period } from './quality.js'
 
 describe('quality.ts', () => {
   /**
@@ -35,6 +36,19 @@ describe('quality.ts', () => {
     if (delta !== undefined)
       c.complexity = { before: 20, after: 20 + delta, delta, measured: 1 }
     return c
+  }
+
+  /**
+   * Read one period that the scenario expects the series to contain.
+   * @param series - Chronological periods.
+   * @param index - Position, negative from the end.
+   * @returns The period at that position.
+   * @throws If the series has no period there.
+   */
+  function period(series: Period[], index: number) {
+    const found = series.at(index)
+    assertFixture(found, 'Expected a period at ' + String(index))
+    return found
   }
 
   beforeEach(vi.clearAllMocks)
@@ -73,8 +87,8 @@ describe('quality.ts', () => {
         close: 1,
         reversal: 9,
       })
-      expect(series[1]?.average).toBe(3)
-      expect(series[3]?.close).toBeNull()
+      expect(period(series, 1).average).toBe(3)
+      expect(period(series, 3).close).toBeNull()
       expect(previousPeriod(series, 0)).toBeNull()
       expect(previousPeriod(series, 1)).toBe(1)
       expect(previousPeriod(series, 3)).toBeNull()
@@ -94,12 +108,16 @@ describe('quality.ts', () => {
       a.findings = [signal, signal]
       const rows = [a, b, c, d]
       expect(
-        qualitySeries(rows, 'DIFF defect signals', 2)[1]?.average,
+        period(qualitySeries(rows, 'DIFF defect signals', 2), 1).average,
       ).toBeCloseTo(100 / 3)
-      expect(qualitySeries(rows, 'Review findings', 2)[1]?.average).toBe(25)
-      expect(qualitySeries(rows, 'Corrective changes', 2)[1]?.average).toBe(100)
+      expect(period(qualitySeries(rows, 'Review findings', 2), 1).average).toBe(
+        25,
+      )
       expect(
-        qualitySeries([d], 'DIFF defect signals', 1)[0]?.average,
+        period(qualitySeries(rows, 'Corrective changes', 2), 1).average,
+      ).toBe(100)
+      expect(
+        period(qualitySeries([d], 'DIFF defect signals', 1), 0).average,
       ).toBeNull()
     })
     it('should preserve the measured balance when zooming across calendar boundaries', () => {
@@ -109,18 +127,22 @@ describe('quality.ts', () => {
         change('2025-01-03', 4),
       ]
       expect(
-        qualitySeries(rows, 'Cyclomatic complexity', 2, 4)[1]?.average,
+        period(qualitySeries(rows, 'Cyclomatic complexity', 2, 4), 1).average,
       ).toBe(5)
       expect(
-        qualitySeries(rows, 'Cyclomatic complexity', 2, 10, '2025-01')[0]
-          ?.close,
+        period(
+          qualitySeries(rows, 'Cyclomatic complexity', 2, 10, '2025-01'),
+          0,
+        ).close,
       ).toBe(2)
       expect(
-        qualitySeries(rows, 'Cyclomatic complexity', 2, 10, '2025-01').at(-1)
-          ?.close,
+        period(
+          qualitySeries(rows, 'Cyclomatic complexity', 2, 10, '2025-01'),
+          -1,
+        ).close,
       ).toBe(6)
       expect(
-        qualitySeries(rows, 'Cyclomatic complexity', 2, 10)[1]?.average,
+        period(qualitySeries(rows, 'Cyclomatic complexity', 2, 10), 1).average,
       ).toBe(3)
     })
     it('should exclude missing boundary diffs from rate denominators', () => {

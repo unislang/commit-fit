@@ -55,6 +55,27 @@ describe('growth-panel.ts', async () => {
   const read = (selector: string) =>
     document.querySelector(selector)?.textContent
   /**
+   * Read the accessible name of a panel control.
+   * @param selector - CSS selector.
+   * @returns Label, when the control exists.
+   */
+  const label = (selector: string) =>
+    document.querySelector(selector)?.getAttribute('aria-label')
+  /**
+   * Read whether a panel element is concealed.
+   * @param selector - CSS selector.
+   * @returns Hidden state, when the element exists.
+   */
+  const concealed = (selector: string) =>
+    document.querySelector<HTMLElement>(selector)?.hidden
+  /**
+   * Simulate choosing a point on the chart.
+   * @param name - Period label of the point.
+   */
+  const choose = (name: string) => {
+    chart.on.mock.calls[0]?.[1]({ name })
+  }
+  /**
    * Click a panel control.
    * @param selector - CSS selector.
    */
@@ -113,9 +134,7 @@ describe('growth-panel.ts', async () => {
       panel.update(totals, 'complexity')
 
       expect(read('#growth-title')).toBe('Complexity over time')
-      expect(
-        document.querySelector('#growth-toggle')?.getAttribute('aria-label'),
-      ).toBe('View data for Complexity over time')
+      expect(label('#growth-toggle')).toBe('View data for Complexity over time')
       expect(read('#growth-method')).toMatch(
         /^The line adds up measured complexity changes.* Select a point to move the codebase map to that period.$/,
       )
@@ -125,9 +144,7 @@ describe('growth-panel.ts', async () => {
       expect(read('#growth-detail')).toBe(
         'Largest increase: 2025-02 (+15) · Measured level now 25',
       )
-      expect(document.querySelector<HTMLElement>('#growth-peak')?.hidden).toBe(
-        false,
-      )
+      expect(concealed('#growth-peak')).toBe(false)
       expect(chart.setOption).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ aria: { enabled: true } }),
         true,
@@ -140,15 +157,14 @@ describe('growth-panel.ts', async () => {
       const select = vi.fn()
       const panel = growthPanel(select)
       panel.update(totals, 'complexity')
-      const click = chart.on.mock.calls[0]?.[1]
 
-      click?.({ name: '2025-01' })
-      click?.({ name: 'unknown' })
+      choose('2025-01')
+      choose('unknown')
       press('#growth-toggle')
       panel.update(totals, 'churn')
-      expect(
-        document.querySelector('#growth-toggle')?.getAttribute('aria-label'),
-      ).toBe('View chart for Change volume over time')
+      expect(label('#growth-toggle')).toBe(
+        'View chart for Change volume over time',
+      )
       press('#growth-data button')
       press('#growth-peak')
 
@@ -189,9 +205,7 @@ describe('growth-panel.ts', async () => {
       panel.mark(0)
       panel.mark(0)
 
-      expect(document.querySelector<HTMLElement>('#growth-peak')?.hidden).toBe(
-        true,
-      )
+      expect(concealed('#growth-peak')).toBe(true)
       expect(chart.setOption).toHaveBeenCalledTimes(2)
     })
   })

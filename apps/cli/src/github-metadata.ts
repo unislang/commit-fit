@@ -34,16 +34,23 @@ export async function downloadSbom(
   }
 }
 /**
+ * Keep only the HTTP status that a transport error reports.
+ * @param error - Transport or schema error.
+ * @returns Status label such as `(HTTP 404)`, or undefined when none is present.
+ */
+function httpStatus(error: unknown) {
+  return error instanceof Error
+    ? error.message.match(/\(HTTP \d+\)/)?.[0]
+    : undefined
+}
+/**
  * Discard response bodies and credentials from dependency export errors.
  * @param repository - Repository being queried.
  * @param error - Transport or schema error.
  * @returns A public error with an optional HTTP status.
  */
 function exportFailure(repository: string, error: unknown) {
-  const status =
-    error instanceof Error
-      ? error.message.match(/\(HTTP \d+\)/)?.[0]
-      : undefined
+  const status = httpStatus(error)
   return Error(
     'SBOM export failed for ' +
       repository +
@@ -59,6 +66,14 @@ const pageSchema = z.object({
   total_count: z.int().nonnegative(),
   secrets: z.array(secret),
 })
+/**
+ * Stop paging when a page adds nothing before the declared total is reached.
+ * @param rows - Secrets on the latest page.
+ * @throws If the page is empty.
+ */
+function requireRows(rows: readonly unknown[]) {
+  if (!rows.length) throw Error('Incomplete secret metadata')
+}
 /**
  * Compare secret names and modification dates across both automation services.
  * @param rest - Authenticated REST session.
@@ -82,7 +97,7 @@ export async function downloadKeyDates(rest: GithubRest, repository: string) {
       const data = pageSchema.parse(response.data)
       entries.push(...data.secrets)
       if (entries.length >= data.total_count) return entries
-      if (!data.secrets.length) throw Error('Incomplete secret metadata')
+      requireRows(data.secrets)
     }
   }
   const captured = new Date().toISOString()

@@ -15,6 +15,7 @@ import { pathToFileURL } from 'node:url'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { cacheSchema, defaults } from '@commit-fit/domain'
+import { ok as assertFixture } from 'node:assert/strict'
 
 describe('scan-history.ts', async () => {
   const generate = vi.fn()
@@ -27,6 +28,18 @@ describe('scan-history.ts', async () => {
     vi.doUnmock('@commit-fit/ai')
     vi.resetModules()
   })
+
+  /**
+   * Require the first item of a list.
+   * @param items - List expected to hold at least one item.
+   * @returns The first item.
+   * @throws If the list is empty.
+   */
+  function first<T>(items: readonly T[]) {
+    const [item] = items
+    assertFixture(item !== undefined)
+    return item
+  }
 
   beforeEach(vi.clearAllMocks)
 
@@ -87,16 +100,17 @@ describe('scan-history.ts', async () => {
         analyzed: 1,
         requests: 1,
       })
-      expect(resumed.commits[0]?.baseline).toBeDefined()
-      expect(resumed.commits[1]?.baseline).toBeUndefined()
-      expect(resumed.profiles[0]?.signals).toHaveLength(1)
+      expect(
+        resumed.commits.map((commit) => commit.baseline !== undefined),
+      ).toEqual([true, false])
+      expect(first(resumed.profiles).signals).toHaveLength(1)
       expect(generate).toHaveBeenCalledTimes(3)
       git('tag', '--no-sign', 'release')
       const repeat = await scanHistory(cwd, options, vi.fn())
       expect(repeat.reuse).toMatchObject({ commits: 2, requests: 0 })
       expect(repeat.commits).toEqual(resumed.commits)
       expect(repeat.projects).toEqual(resumed.projects)
-      expect(repeat.revisions?.[0]?.name).toBe('release')
+      expect(repeat.revisions).toMatchObject([{ name: 'release' }])
       const updated = await scanHistory(
         cwd,
         {
@@ -125,7 +139,7 @@ describe('scan-history.ts', async () => {
         analyzed: 1,
         requests: 1,
       })
-      expect(rewritten.profiles[0]?.signals).toHaveLength(0)
+      expect(first(rewritten.profiles).signals).toHaveLength(0)
       expect(rewritten.revisions).toHaveLength(0)
       const fresh = await scanHistory(
         cwd,
@@ -146,7 +160,7 @@ describe('scan-history.ts', async () => {
         },
         vi.fn(),
       )
-      expect(strict.commits[0]?.baseline).toBeUndefined()
+      expect(first(strict.commits).baseline).toBeUndefined()
       const limited = await scanHistory(cwd, { ...offline, limit: 1 }, vi.fn())
       expect(limited.reuse).toMatchObject({ analyzed: 1, commits: 0 })
       const full = await scanHistory(cwd, offline, vi.fn())
@@ -190,9 +204,9 @@ describe('scan-history.ts', async () => {
         offline,
         vi.fn(),
       )
-      expect(shallow.commits[0]?.baseline).toBeUndefined()
+      expect(first(shallow.commits).baseline).toBeUndefined()
       expect(shallow.reuse).toMatchObject({ commits: 0, analyzed: 1 })
-      expect(shallow.activity?.limited).toBe(true)
+      expect(shallow.activity).toMatchObject({ limited: true })
       expect(shallow.commits[0]).toMatchObject({
         diffUnavailable: 'shallow',
         parents: [git('rev-parse', 'HEAD~')],
@@ -212,16 +226,17 @@ describe('scan-history.ts', async () => {
         },
         vi.fn(),
       )
-      expect(partial.reuse?.requests).toBe(0)
+      expect(partial.reuse).toMatchObject({ requests: 0 })
       git('-C', 'shallow.git', 'fetch', '--unshallow', 'origin')
       const deep = await scanHistory(
         join(cwd, 'shallow.git'),
         { provider: 'offline' },
         vi.fn(),
       )
-      expect(deep.activity?.limited).toBe(false)
-      expect(deep.commits.at(-1)).toMatchObject({ added: 1 })
-      expect(deep.commits.at(-1)?.diffUnavailable).toBeUndefined()
+      expect(deep.activity).toMatchObject({ limited: false })
+      const latest = first(deep.commits.slice(-1))
+      expect(latest).toMatchObject({ added: 1 })
+      expect(latest.diffUnavailable).toBeUndefined()
       const bare = join(cwd, 'shallow.git')
       const bareOptions = { ...offline, identity: 'bare-test' }
       await scanHistory(bare, bareOptions, vi.fn())

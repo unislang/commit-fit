@@ -5,7 +5,7 @@ Start with [llm.txt](llm.txt) for task routes and [quality gates](docs/quality-g
 ## Source and testing contract
 
 - Use strict TypeScript and ESM. Keep dependencies one-way, import public package APIs, and avoid circular references. Check the smallest domain README before changing its boundaries.
-- Limit functions to 35 lines of code and five parameters. Limit source files to 350 lines of code. Exclude comments and blank lines. Test files are exempt from the file limit. Only `describe`, `it` and `test` callbacks are exempt from the function limit. Test helpers keep the same limits as production code.
+- Limit functions to 35 lines of code, five parameters and a cyclomatic complexity of 3, tests included. Limit source files to 350 lines of code. Exclude comments and blank lines. Test files are exempt from the file limit. Only `describe`, `it` and `test` callbacks are exempt from the function limit. Test helpers keep the same limits as production code.
 - Add a file description and JSDoc for every named JavaScript or TypeScript function, including local helpers, methods, constructors and function-valued variables or properties. Describe behavior, each `@param` in signature order, `@returns` for results and `@throws` for failure conditions. Anonymous callbacks are exempt.
 - Colocate `name.test.ts` with `name.ts`. Apply the same test and coverage requirements to JavaScript, including `.mjs` and `.cjs`. Require **95% per file** for statements, branches, functions and lines independently.
 - Put imports first. Use one root `describe('name.ts')` and scope immutable values, mocks, setup and teardown there. Group cases under a nested `describe` for each function. Use `it('should …')` or `it.each` for concrete success, false, edge and error cases.

@@ -45,6 +45,37 @@ describe('file-map.ts', async () => {
     vi.resetModules()
   })
 
+  /**
+   * Simulate choosing a treemap tile.
+   * @param name - Tile label.
+   */
+  function select(name: string) {
+    chart.on.mock.calls[0]?.[1]({ name })
+  }
+
+  /**
+   * Format the first tile of the latest drawing.
+   * @param part - Tile text to format.
+   * @returns Formatted text, when a tile was drawn.
+   */
+  function formatted(part: 'label' | 'tooltip') {
+    return chart.setOption.mock.calls
+      .slice(-1)
+      .flatMap(([option]) => option.series)
+      .flatMap((series) => series.data)
+      .map((tile) => tile[part].formatter())
+      .at(0)
+  }
+
+  /**
+   * Read the folder shown in the breadcrumb.
+   * @param root - Timeline frame.
+   * @returns Folder text, when the map is mounted.
+   */
+  function location(root: HTMLElement) {
+    return root.querySelector('.file-tools b')?.textContent
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -98,20 +129,11 @@ describe('file-map.ts', async () => {
       const rows = [commit, { ...commit, id: 'b' }]
       view.update(rows)
       view.update(rows)
-      const click = chart.on.mock.calls[0]?.[1]
-      click?.({ name: 'unknown' })
-      click?.({ name: 'src/' })
-      expect(root.querySelector('.file-tools b')?.textContent).toBe('src/')
-      expect(
-        chart.setOption.mock.calls
-          .at(-1)?.[0]
-          .series[0]?.data[0]?.label.formatter(),
-      ).toContain('+2')
-      expect(
-        chart.setOption.mock.calls
-          .at(-1)?.[0]
-          .series[0]?.data[0]?.tooltip.formatter(),
-      ).toContain('Commits · 2')
+      select('unknown')
+      select('src/')
+      expect(location(root)).toBe('src/')
+      expect(formatted('label')).toContain('+2')
+      expect(formatted('tooltip')).toContain('Commits · 2')
       expect(root.querySelectorAll('.file-list button')).toHaveLength(24)
       /**
        * Click a file map control if present.

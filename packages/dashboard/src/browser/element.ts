@@ -28,7 +28,17 @@ export const el = <T extends keyof HTMLElementTagNameMap>(
  * @throws If the selector is invalid or the element is absent.
  */
 export function requiredElement(selector: string) {
-  const node = document.querySelector(selector)
+  return requiredWithin(document, selector)
+}
+/**
+ * Locate a required HTML node inside a subtree.
+ * @param root - Document, fragment or element to search.
+ * @param selector - CSS selector.
+ * @returns First matching element.
+ * @throws If the selector is invalid or no HTML element matches.
+ */
+export function requiredWithin(root: ParentNode, selector: string) {
+  const node = root.querySelector(selector)
   if (!(node instanceof HTMLElement)) throw Error('Missing element ' + selector)
   return node
 }
@@ -54,15 +64,25 @@ export function controls() {
   const status = requiredElement('#status')
   const tag = requiredElement('#tag')
   const dim = requiredElement('#dimension')
-  if (!(
-    search instanceof HTMLInputElement &&
-    type instanceof HTMLSelectElement &&
-    status instanceof HTMLSelectElement &&
-    tag instanceof HTMLSelectElement &&
-    dim instanceof HTMLSelectElement
-  ))
-    throw Error('Invalid controls')
-  return { search, type, status, tag, dim }
+  return {
+    search: control(search, HTMLInputElement),
+    type: control(type, HTMLSelectElement),
+    status: control(status, HTMLSelectElement),
+    tag: control(tag, HTMLSelectElement),
+    dim: control(dim, HTMLSelectElement),
+  }
+}
+
+/**
+ * Require a located filter control to be of the expected native type.
+ * @param node - Element found in the template.
+ * @param type - Expected element class.
+ * @returns The element narrowed to that class.
+ * @throws If the element has a different type.
+ */
+function control<T extends HTMLElement>(node: HTMLElement, type: new () => T) {
+  if (!(node instanceof type)) throw Error('Invalid controls')
+  return node
 }
 
 /**

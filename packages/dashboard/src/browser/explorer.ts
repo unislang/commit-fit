@@ -49,6 +49,33 @@ function groupRange(start: number, count: number, total: number) {
 function caption(select: HTMLSelectElement) {
   return select.selectedOptions.item(0)?.text ?? select.value
 }
+/**
+ * Label a two-state action and disable its inactive state while nothing is selected.
+ * @param button - Pin or breakdown control.
+ * @param on - Whether the state is active and can be left.
+ * @param labels - Captions for leaving and entering the state.
+ * @param empty - Whether the current selection has no commits.
+ */
+function toggleAction(
+  button: HTMLButtonElement,
+  on: boolean,
+  labels: { on: string; off: string },
+  empty: boolean,
+) {
+  button.textContent = on ? labels.on : labels.off
+  button.disabled = !on && empty
+}
+/**
+ * Compare two commit lists by identity and order.
+ * @param current - Commits already shown.
+ * @param next - Commits about to be shown.
+ * @returns Whether both lists hold the same commits in the same order.
+ */
+function sameRows(current: readonly Commit[], next: readonly Commit[]) {
+  return (
+    current.length === next.length && next.every((c, i) => current[i] === c)
+  )
+}
 /** Keep one report's selection and baseline independent of other explorers. */
 class ActivityExplorer {
   private readonly ui = activityView()
@@ -102,12 +129,13 @@ class ActivityExplorer {
   /** Render the selected totals and enable only meaningful actions. */
   private updateInspector() {
     const { info, pin, zoom, go } = this.ui
+    const empty = !this.active.rows.length
+    const pinning = { on: text('clearPin'), off: text('pin') }
+    const zooming = { on: text('back'), off: text('breakdown') }
     inspection(info, this.active, this.baseline, this.focus?.selection.label)
-    pin.textContent = this.baseline ? text('clearPin') : text('pin')
-    pin.disabled = !this.baseline && !this.active.rows.length
-    zoom.textContent = this.focus ? text('back') : text('breakdown')
-    zoom.disabled = !this.focus && !this.active.rows.length
-    go.disabled = !this.active.rows.length
+    toggleAction(pin, Boolean(this.baseline), pinning, empty)
+    toggleAction(zoom, Boolean(this.focus), zooming, empty)
+    go.disabled = empty
   }
 
   /**
@@ -230,7 +258,7 @@ class ActivityExplorer {
     this.page = 0
     search.value = ''
     this.model = activityMap(
-      this.focus?.selection.rows ?? this.rows,
+      this.focus ? this.focus.selection.rows : this.rows,
       group.value,
       metric.value,
       this.labels,
@@ -372,14 +400,25 @@ class ActivityExplorer {
    */
   mount(root: HTMLElement, items: Commit[], role: Preset = standard) {
     root.append(this.ui.panel)
-    const changed =
-      this.preset.title !== role.title ||
-      items.length !== this.rows.length ||
-      items.some((c, i) => this.rows[i] !== c)
+    const stale = this.stale(items, role)
     this.rows = items
     this.preset = role
-    if (changed || !this.ui.table.tHead) this.reset()
+    if (stale) this.reset()
     else this.draw()
+  }
+
+  /**
+   * Decide whether the mounted state no longer matches the requested view.
+   * @param items - Visible commits.
+   * @param role - Active role preset.
+   * @returns Whether the role or history changed, or nothing was drawn yet.
+   */
+  private stale(items: Commit[], role: Preset) {
+    return (
+      this.preset.title !== role.title ||
+      !sameRows(this.rows, items) ||
+      !this.ui.table.tHead
+    )
   }
 }
 

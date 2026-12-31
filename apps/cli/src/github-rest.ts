@@ -7,7 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { CacheSettings, GitHubSettings } from '@commit-fit/domain'
 import { logger, LogLevel } from './logger.js'
 import { count } from './presentation.js'
-import { quota } from './cache/quota.js'
+import { sharedQuota } from './cache/quota.js'
 import { z } from 'zod'
 
 const Client = Octokit.plugin(retry, throttling)
@@ -17,6 +17,7 @@ const failure = z.object({
   response: z.object({ headers: z.record(z.string(), z.string()) }).optional(),
 })
 type Headers = Record<string, string | number | undefined>
+type Query = Record<string, string | number>
 /**
  * Convert an exhausted primary quota to a delay past the reset time.
  * @param headers - GitHub response headers.
@@ -29,6 +30,58 @@ function resetDelay(headers: Headers) {
     ? Math.max(1, Math.ceil(reset - Date.now() / 1000) + 1)
     : 60
 }
+type Failure = z.infer<typeof failure>
+/**
+ * Reduce an Octokit failure to its status, message and headers.
+ * @param error - Octokit failure.
+ * @returns Validated failure details.
+ * @throws When the error does not describe an HTTP response.
+ */
+function parseFailure(error: unknown) {
+  const parsed = failure.safeParse(error)
+  if (!parsed.success) throw Error('GitHub request failed')
+  return parsed.data
+}
+/**
+ * Read both server hints for the wait before a retry.
+ * @param failed - Validated failure details.
+ * @returns Seconds until the quota resets and seconds from Retry-After, zero when absent.
+ */
+function serverDelays(failed: Failure) {
+  const headers = failed.response?.headers ?? {}
+  return [resetDelay(headers), retryAfter(headers)]
+}
+/**
+ * Read the Retry-After hint.
+ * @param headers - GitHub response headers.
+ * @returns Seconds to wait, or zero when the header is absent or malformed.
+ */
+function retryAfter(headers: Headers) {
+  return Number(headers['retry-after']) || 0
+}
+/**
+ * Recognize a forbidden response that GitHub uses for rate limiting.
+ * @param failed - Validated failure details.
+ * @param delays - Server hints in seconds.
+ * @returns Whether a hint or the message marks the 403 as a rate limit.
+ */
+function limitedForbidden(failed: Failure, delays: readonly number[]) {
+  return (
+    failed.status === 403 &&
+    (delays.some(Boolean) || /rate limit/i.test(failed.message))
+  )
+}
+/**
+ * Fail on any response that does not indicate throttling.
+ * @param failed - Validated failure details.
+ * @param delays - Server hints in seconds.
+ * @throws When the response is neither a 429 nor a rate-limited 403.
+ */
+function requireThrottled(failed: Failure, delays: readonly number[]) {
+  if (failed.status === 429) return
+  if (limitedForbidden(failed, delays)) return
+  throw Error(`GitHub request failed (HTTP ${String(failed.status)})`)
+}
 /**
  * Interpret throttling responses without propagating request credentials.
  * @param error - Octokit failure.
@@ -37,19 +90,66 @@ function resetDelay(headers: Headers) {
  * @throws When the response does not indicate throttling.
  */
 function retryDelay(error: unknown, attempt: number) {
-  const parsed = failure.safeParse(error)
-  if (!parsed.success) throw Error('GitHub request failed')
-  const { status, response, message } = parsed.data
-  const headers = response?.headers ?? {}
-  const reset = resetDelay(headers)
-  const after = Number(headers['retry-after']) || 0
-  if (
-    status !== 429 &&
-    !(status === 403 && (reset || after || /rate limit/i.test(message)))
-  )
-    throw Error(`GitHub request failed (HTTP ${String(status)})`)
-
-  return Math.max(reset, after) || 60 * 2 ** attempt
+  const failed = parseFailure(error)
+  const delays = serverDelays(failed)
+  requireThrottled(failed, delays)
+  return Math.max(...delays) || 60 * 2 ** attempt
+}
+/**
+ * Choose the REST root for GitHub.com, a data residency tenant or a server.
+ * @param hostname - Configured GitHub host.
+ * @returns Base URL of the REST API.
+ */
+function apiBase(hostname: string) {
+  if (hostname === 'github.com') return 'https://api.github.com'
+  if (hostname.endsWith('.ghe.com')) return `https://api.${hostname}`
+  return `https://${hostname}/api/v3`
+}
+/**
+ * Detect a pagination link to a following page.
+ * @param link - Link response header, if any.
+ * @returns Whether the server announced another page.
+ */
+function hasNext(link: string | undefined) {
+  return /rel="next"/.test(link ?? '')
+}
+/**
+ * Stop paging when the server announces more rows but returns none.
+ * @param rows - Rows on the latest page.
+ * @throws If the page is empty.
+ */
+function requireRows(rows: readonly unknown[]) {
+  if (!rows.length) throw Error('Incomplete GitHub repository listing')
+}
+/**
+ * Build the transport for one host. It keeps the transport queue but leaves
+ * the rate-limit retry loop to the caller, so that every attempt receives a
+ * fresh timeout and both reset headers apply.
+ * @param config - Server and retry limits.
+ * @param token - Credential for this host.
+ * @returns An Octokit client that never retries a rate limit itself.
+ */
+function createClient(config: GitHubSettings, token: string) {
+  return new Client({
+    baseUrl: apiBase(config.hostname),
+    auth: token,
+    retry: {
+      retries: config.retries,
+      doNotRetry: [400, 401, 403, 404, 410, 422, 429, 451],
+    },
+    throttle: {
+      /**
+       * Leave primary quota timing to the shared request loop.
+       * @returns False to suppress a second retry loop.
+       */
+      onRateLimit: () => false,
+      /**
+       * Leave secondary delays to the same request budget.
+       * @returns False to prevent overlapping retries.
+       */
+      onSecondaryRateLimit: () => false,
+    },
+  })
 }
 /**
  * Create a host-bound client that shares quota state across repositories.
@@ -66,32 +166,8 @@ export function githubRest(
   cache?: CacheSettings,
 ) {
   const { hostname, retries, maxRetryAfterSeconds, timeoutMs } = config
-  const shared = cache?.coordinate ? quota(cache, hostname, 'rest') : undefined
-  const baseUrl =
-    hostname === 'github.com'
-      ? 'https://api.github.com'
-      : hostname.endsWith('.ghe.com')
-        ? `https://api.${hostname}`
-        : `https://${hostname}/api/v3`
-  // Keep the transport queue, but own the rate-limit retry loop so that
-  // every attempt receives a fresh timeout and both reset headers apply.
-  const client = new Client({
-    baseUrl,
-    auth: token,
-    retry: { retries, doNotRetry: [400, 401, 403, 404, 410, 422, 429, 451] },
-    throttle: {
-      /**
-       * Leave primary quota timing to the shared request loop.
-       * @returns False to suppress a second retry loop.
-       */
-      onRateLimit: () => false,
-      /**
-       * Leave secondary delays to the same request budget.
-       * @returns False to prevent overlapping retries.
-       */
-      onSecondaryRateLimit: () => false,
-    },
-  })
+  const shared = sharedQuota(cache, hostname, 'rest')
+  const client = createClient(config, token)
   let blocked = false
   let availableAt = 0
   /**
@@ -101,7 +177,7 @@ export function githubRest(
    * @returns A promise resolving after the pause.
    * @throws If the session has to suspend subsequent reads.
    */
-  async function pause(seconds: number, exhausted = false) {
+  async function pause(seconds: number, exhausted: boolean) {
     if (exhausted || seconds > maxRetryAfterSeconds) {
       blocked = true
       logger.log(
@@ -121,48 +197,89 @@ export function githubRest(
     await wait(seconds * 1000)
   }
   /**
+   * Refuse reads after a suspension and sit out a known quota reset.
+   * @returns A promise resolving once the session may send.
+   * @throws If the session is suspended or the reset exceeds the delay ceiling.
+   */
+  async function ready() {
+    if (blocked)
+      throw Error('GitHub API requests suspended after rate limiting')
+    const remaining = availableAt - Date.now()
+    if (remaining > 0) await pause(Math.ceil(remaining / 1000), false)
+  }
+  /**
+   * Send one request with its own timeout and without following redirects.
+   * @param path - Relative API route.
+   * @param query - Query parameters for this page.
+   * @returns The Octokit response.
+   * @throws On any transport or HTTP failure.
+   */
+  function send(path: string, query?: Query) {
+    return client.request(`GET /${path}`, {
+      ...query,
+      request: { signal: AbortSignal.timeout(timeoutMs), redirect: 'error' },
+    })
+  }
+  /**
+   * Publish and sit out the delay that a throttled attempt requires.
+   * @param error - Octokit failure.
+   * @param attempt - Zero-based retry index.
+   * @returns A promise resolving when the next attempt may start.
+   * @throws If the failure is not throttling or the retry budget is spent.
+   */
+  async function recover(error: unknown, attempt: number) {
+    const delay = retryDelay(error, attempt)
+    await shared?.defer(delay * 1000)
+    await pause(delay, attempt >= retries)
+  }
+  /**
+   * Take a shared start slot and try the request once.
+   * @param path - Relative API route.
+   * @param query - Query parameters for this page.
+   * @param attempt - Zero-based retry index.
+   * @returns The response, or undefined after waiting out a rate limit.
+   * @throws If access fails or the session exceeds its quota policy.
+   */
+  async function attemptRequest(
+    path: string,
+    query: Query | undefined,
+    attempt: number,
+  ) {
+    await shared?.enter(config.apiIntervalMs, maxRetryAfterSeconds * 1000, wait)
+    try {
+      return await send(path, query)
+    } catch (error) {
+      await recover(error, attempt)
+      return undefined
+    }
+  }
+  /**
+   * Record an exhausted quota announced by a successful response.
+   * @param response - The Octokit response.
+   * @returns Untrusted payload and presence of a next link.
+   * @throws If the shared deadline cannot be published.
+   */
+  async function settle(response: Awaited<ReturnType<typeof send>>) {
+    const delay = resetDelay(response.headers) * 1000
+    availableAt = Date.now() + delay
+    if (delay) await shared?.defer(delay)
+    return {
+      data: response.data as unknown,
+      more: hasNext(response.headers.link),
+    }
+  }
+  /**
    * Fetch one page with a fresh abort signal for each rate-limit attempt.
    * @param path - Relative API route.
    * @param query - Query parameters for this page.
    * @returns Untrusted payload and presence of a next link.
    * @throws If access fails or the session exceeds its quota policy.
    */
-  async function get(
-    path: string,
-    query: Record<string, string | number> = {},
-  ) {
-    if (blocked)
-      throw Error('GitHub API requests suspended after rate limiting')
-    const remaining = availableAt - Date.now()
-    if (remaining > 0) await pause(Math.ceil(remaining / 1000))
+  async function get(path: string, query?: Query) {
+    await ready()
     for (let attempt = 0; ; attempt++) {
-      await shared?.enter(
-        config.apiIntervalMs,
-        maxRetryAfterSeconds * 1000,
-        wait,
-      )
-      let response
-      try {
-        response = await client.request(`GET /${path}`, {
-          ...query,
-          request: {
-            signal: AbortSignal.timeout(timeoutMs),
-            redirect: 'error',
-          },
-        })
-      } catch (error) {
-        const delay = retryDelay(error, attempt)
-        await shared?.defer(delay * 1000)
-        await pause(delay, attempt >= retries)
-        continue
-      }
-      const delay = resetDelay(response.headers) * 1000
-      availableAt = Date.now() + delay
-      if (delay) await shared?.defer(delay)
-      return {
-        data: response.data as unknown,
-        more: /rel="next"/.test(response.headers.link ?? ''),
-      }
+      const response = await attemptRequest(path, query, attempt)
+      if (response) return settle(response)
     }
   }
   /**
@@ -178,7 +295,7 @@ export function githubRest(
       const rows = z.array(z.unknown()).parse(data)
       items.push(...rows)
       if (!more) return items
-      if (!rows.length) throw Error('Incomplete GitHub repository listing')
+      requireRows(rows)
     }
   }
   return { get, pages }

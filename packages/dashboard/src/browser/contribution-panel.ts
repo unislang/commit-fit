@@ -27,24 +27,30 @@ const concerns = new Set<Measure>(['growth', 'losses', 'followups'])
  * @returns A measured rate or an explicit missing-data state.
  */
 function rate(row: ContributorRow, key: Measure, active: Measure) {
-  const { hits, eligible } = row.rates[key]
-  const width = `${String((100 * hits) / Math.max(1, eligible))}%`
   return html`<span
     class=${key === active ? 'contribution-rate chosen' : 'contribution-rate'}
   >
     <span>${message(key)}</span>
-    ${
-      eligible
-        ? html`<b>${message('fraction', { hits, eligible })}</b>
-            <span class="rate-track" aria-hidden="true"
-              ><i
-                class=${concerns.has(key) ? 'review' : 'observed'}
-                style=${styleMap({ width })}
-              ></i
-            ></span>`
-        : html`<span>${message('noData')}</span>`
-    }
+    ${proportion(row, key)}
   </span>`
+}
+/**
+ * Show exact counts above a proportional bar, or say that nothing was eligible.
+ * @param row - One contributor in this selection.
+ * @param key - Signal represented by this column.
+ * @returns A fraction with its bar, or a missing-data label.
+ */
+function proportion(row: ContributorRow, key: Measure) {
+  const { hits, eligible } = row.rates[key]
+  if (!eligible) return html`<span>${message('noData')}</span>`
+  const width = `${String((100 * hits) / eligible)}%`
+  return html`<b>${message('fraction', { hits, eligible })}</b>
+    <span class="rate-track" aria-hidden="true"
+      ><i
+        class=${concerns.has(key) ? 'review' : 'observed'}
+        style=${styleMap({ width })}
+      ></i
+    ></span>`
 }
 /**
  * Summarize the denominator of a contributor's test and documentation rates.
@@ -182,18 +188,51 @@ function examples(
  */
 function identityCell(row: ContributorRow, comparison: Comparison) {
   const { metric, minimumChanges } = comparison
-  const name = row.name || row.author
   const { hits, eligible } = row.rates[metric]
   const pct = eligible ? precise(hits / eligible) : message('noData')
   const label = eligible < minimumChanges ? message('small') : message(metric)
   return html`<span class="contribution-id">
-    <b
-      >${row.rank === null ? name : message('rankedName', { rank: row.rank, name })}</b
-    >
+    <b>${rankedName(row)}</b>
     <span>${pct} · ${label}</span>
-    ${eligible && (metric === 'tests' || metric === 'docs') ? html`<span class="contribution-gap">${message('missing', { count: eligible - hits })}</span>` : nothing}
-    ${hits && concerns.has(metric) ? html`<span class="contribution-gap">${message('reviewEvidence')}</span>` : nothing}
+    ${missingNote(metric, hits, eligible)} ${reviewNote(metric, hits)}
   </span>`
+}
+const coverage = new Set<Measure>(['tests', 'docs'])
+/**
+ * Name a contributor, prefixed by rank when the sample supports ranking.
+ * @param row - Contributor selected by the pager.
+ * @returns Display name with an optional rank.
+ */
+function rankedName(row: ContributorRow) {
+  const name = row.name || row.author
+  return row.rank === null
+    ? name
+    : message('rankedName', { rank: row.rank, name })
+}
+/**
+ * Count eligible changes that lack tests or documentation.
+ * @param metric - Active measure.
+ * @param hits - Changes showing the signal.
+ * @param eligible - Changes where the signal could appear.
+ * @returns A gap label for coverage measures with eligible changes, otherwise nothing.
+ */
+function missingNote(metric: Measure, hits: number, eligible: number) {
+  if (!eligible || !coverage.has(metric)) return nothing
+  return html`<span class="contribution-gap"
+    >${message('missing', { count: eligible - hits })}</span
+  >`
+}
+/**
+ * Ask for review of the evidence behind an observed concern.
+ * @param metric - Active measure.
+ * @param hits - Changes showing the signal.
+ * @returns A review label for concerns with observations, otherwise nothing.
+ */
+function reviewNote(metric: Measure, hits: number) {
+  if (!hits || !concerns.has(metric)) return nothing
+  return html`<span class="contribution-gap"
+    >${message('reviewEvidence')}</span
+  >`
 }
 /**
  * Show available observations even when ranking would be misleading.

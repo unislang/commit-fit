@@ -17,6 +17,47 @@ export type ImpactModule = ImpactStep & {
 export type LinkedTest = ImpactStep & { changed: boolean }
 
 /**
+ * Check a neighbour against the visited set and the optional subgraph.
+ * @param path - Neighbouring vertex.
+ * @param seen - Vertices already queued.
+ * @param allowed - Optional subgraph to search.
+ * @returns Whether the vertex should be queued.
+ */
+function unseen(
+  path: string,
+  seen: ReadonlySet<string>,
+  allowed?: ReadonlySet<string>,
+) {
+  if (seen.has(path)) return false
+  return !allowed || allowed.has(path)
+}
+
+/**
+ * Queue the unvisited neighbours of one vertex and mark them visited.
+ * @param current - Vertex being expanded.
+ * @param edges - Adjacency list oriented in the direction of travel.
+ * @param seen - Vertices already queued, extended in place.
+ * @param allowed - Optional subgraph to search.
+ * @returns The next steps, one further from the seeds.
+ */
+function expand(
+  current: ImpactStep,
+  edges: ModuleLinks,
+  seen: Set<string>,
+  allowed?: ReadonlySet<string>,
+) {
+  const fresh = [...(edges.get(current.path) ?? [])].filter((path) =>
+    unseen(path, seen, allowed),
+  )
+  for (const path of fresh) seen.add(path)
+  return fresh.map((path): ImpactStep => ({
+    path,
+    distance: current.distance + 1,
+    via: current.path,
+  }))
+}
+
+/**
  * Traverse each reachable vertex once, retaining a shortest predecessor for display.
  * @param seeds - Distinct starting vertices.
  * @param edges - Adjacency list oriented in the direction of travel.
@@ -34,13 +75,8 @@ function walk(
     distance: 0,
     via: null,
   }))
-  for (const current of queue) {
-    for (const path of edges.get(current.path) ?? []) {
-      if (seen.has(path) || (allowed && !allowed.has(path))) continue
-      seen.add(path)
-      queue.push({ path, distance: current.distance + 1, via: current.path })
-    }
-  }
+  for (const current of queue)
+    queue.push(...expand(current, edges, seen, allowed))
   return queue
 }
 

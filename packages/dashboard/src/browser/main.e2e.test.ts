@@ -8,6 +8,25 @@ import { pathToFileURL } from 'node:url'
 import { ok as assertFixture } from 'node:assert/strict'
 
 test.describe('main.ts', () => {
+  /**
+   * Find the calendar month named by the active filter.
+   * @param chips - Visible filter text.
+   * @returns Month in ISO form, when one is selected.
+   */
+  function month(chips: string) {
+    return chips.match(/\d{4}-\d{2}/)?.[0]
+  }
+
+  /**
+   * Read the commit count that the accessible table lists for a month.
+   * @param rows - Cell text of each table row.
+   * @param selected - Month in ISO form.
+   * @returns Listed count, when the month has a row.
+   */
+  function monthTotal(rows: (string | null)[][], selected: string) {
+    return rows.find(([date]) => date === selected)?.[1]
+  }
+
   test.describe('dashboard', () => {
     // Open the local report offline.
     // Follow the file and line buckets to verify that both constraints apply to the same commits.
@@ -84,14 +103,9 @@ test.describe('main.ts', () => {
       assert.equal(byMonth.length, 14)
       await page.locator('#chart-toggle').click()
       await page.locator('#chart svg path[fill="#00725f"]').first().click()
-      const selected = (await page.locator('#chips').innerText()).match(
-        /\d{4}-\d{2}/,
-      )?.[0]
+      const selected = month(await page.locator('#chips').innerText())
       assert.ok(selected)
-      assert.equal(
-        await count(),
-        byMonth.find(([date]) => date === selected)?.[1],
-      )
+      assert.equal(await count(), monthTotal(byMonth, selected))
       await page.locator('#reset').click()
       await page.locator('#complexity svg path[fill="#b13325"]').first().click()
       assert.equal(await count(), '1')

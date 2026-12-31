@@ -33,6 +33,41 @@ const totals = (t: Tile) => '+' + number(t.added) + '   −' + number(t.deleted)
 const pageSize = 24
 
 /**
+ * Name the immediate child of a folder that contains a path.
+ * @param path - Repository-relative file path inside the folder.
+ * @param folder - Current directory prefix.
+ * @returns File name, or subfolder name with a trailing slash.
+ */
+function childName(path: string, folder: string) {
+  const rest = path.slice(folder.length)
+  return rest.slice(0, rest.indexOf('/') + 1) || rest
+}
+/**
+ * Find a child tile, creating an empty one on first use.
+ * @param entries - Tiles by child name in first-seen order.
+ * @param name - Child file or folder name.
+ * @returns Tile accumulating the child’s changes.
+ */
+function tileFor(entries: Map<string, Tile>, name: string) {
+  const known = entries.get(name)
+  if (known) return known
+  const tile = { name, added: 0, deleted: 0, commits: new Set<string>() }
+  entries.set(name, tile)
+  return tile
+}
+/**
+ * Describe the visible slice of a folder’s changed paths.
+ * @param page - Zero-based index of the first visible path.
+ * @param shown - Visible path count.
+ * @param total - Changed path count in the folder.
+ * @returns Status text.
+ */
+function pageStatus(page: number, shown: number, total: number) {
+  return shown
+    ? number(page + 1) + '–' + number(page + shown) + ' of ' + number(total)
+    : 'No changes here in this period'
+}
+/**
  * Aggregate immediate descendants without expanding deeper folders.
  * @param rows - Period commits.
  * @param folder - Current directory prefix.
@@ -41,20 +76,11 @@ const pageSize = 24
 function children(rows: Commit[], folder: string) {
   const entries = new Map<string, Tile>()
   for (const c of rows)
-    for (const file of c.files) {
-      if (!file.path.startsWith(folder)) continue
-      const rest = file.path.slice(folder.length)
-      const name = rest.slice(0, rest.indexOf('/') + 1) || rest
-      const tile = entries.get(name) ?? {
-        name,
-        added: 0,
-        deleted: 0,
-        commits: new Set<string>(),
-      }
+    for (const file of c.files.filter((f) => f.path.startsWith(folder))) {
+      const tile = tileFor(entries, childName(file.path, folder))
       tile.added += file.added
       tile.deleted += file.deleted
       tile.commits.add(c.id)
-      entries.set(name, tile)
     }
   return [...entries.values()].sort(
     (a, b) => size(b) - size(a) || a.name.localeCompare(b.name),
@@ -113,17 +139,11 @@ function seriesFor(tiles: Tile[]): TreemapSeriesOption {
 }
 
 /**
- * Create a time-aware file navigator that can pause playback.
+ * Build the hidden navigator with its breadcrumb, pager, plot and path list.
  * @param frame - Timeline frame.
- * @param open - Callback opening matching commits.
- * @param pause - Playback pause handler.
- * @returns An updater accepting a period’s commits.
+ * @returns Elements refreshed on each drawing.
  */
-export function fileMap(
-  frame: HTMLElement,
-  open: OpenCommits,
-  pause: () => void,
-) {
+function controls(frame: HTMLElement) {
   const root = el(frame, 'div', undefined, 'file-map')
   root.hidden = true
   const bar = el(root, 'div', undefined, 'file-tools')
@@ -145,6 +165,33 @@ export function fileMap(
   const detail = el(root, 'details')
   el(detail, 'summary', 'Browse paths and line counts')
   const list = el(detail, 'div', undefined, 'file-list')
+  return { root, parent, location, prev, status, next, plot, key, detail, list }
+}
+
+/**
+ * Create a time-aware file navigator that can pause playback.
+ * @param frame - Timeline frame.
+ * @param open - Callback opening matching commits.
+ * @param pause - Playback pause handler.
+ * @returns An updater accepting a period’s commits.
+ */
+export function fileMap(
+  frame: HTMLElement,
+  open: OpenCommits,
+  pause: () => void,
+) {
+  const {
+    root,
+    parent,
+    location,
+    prev,
+    status,
+    next,
+    plot,
+    key,
+    detail,
+    list,
+  } = controls(frame)
   let chart: ReturnType<typeof init> | undefined
   let folder = ''
   let rows: Commit[] = []
@@ -172,6 +219,35 @@ export function fileMap(
     location.focus({ preventScroll: true })
   }
   /**
+   * Add the text control equivalent to one treemap tile.
+   * @param t - Visible tile.
+   */
+  function listTile(t: Tile) {
+    const btn = el(list, 'button')
+    el(btn, 'span', t.name)
+    el(btn, 'b', totals(t))
+    btn.onclick = () => {
+      choose(t)
+    }
+  }
+  /**
+   * Create the treemap on first use and keep it sized to its plot.
+   * @returns Mounted chart.
+   */
+  function mounted() {
+    if (chart) return chart
+    const created = init(plot, undefined, { renderer: 'canvas' })
+    chart = created
+    created.on('click', (p) => {
+      const t = tiles.find((item) => item.name === p.name)
+      if (t) choose(t)
+    })
+    new ResizeObserver(() => {
+      created.resize()
+    }).observe(plot)
+    return created
+  }
+  /**
    * Refresh treemap tiles, breadcrumbs and equivalent text controls.
    * @param offset - First tile to display.
    */
@@ -183,35 +259,15 @@ export function fileMap(
     prev.hidden = next.hidden = entries.length <= pageSize
     prev.disabled = page === 0
     next.disabled = page + pageSize >= entries.length
-    status.textContent = tiles.length
-      ? number(page + 1) +
-        '–' +
-        number(page + tiles.length) +
-        ' of ' +
-        number(entries.length)
-      : 'No changes here in this period'
+    status.textContent = pageStatus(page, tiles.length, entries.length)
     plot.hidden = key.hidden = detail.hidden = !tiles.length
     list.replaceChildren()
     if (!tiles.length) return
-    for (const t of tiles) {
-      const btn = el(list, 'button')
-      el(btn, 'span', t.name)
-      el(btn, 'b', totals(t))
-      btn.onclick = () => {
-        choose(t)
-      }
-    }
-    if (!chart) {
-      chart = init(plot, undefined, { renderer: 'canvas' })
-      chart.on('click', (p) => {
-        const t = tiles.find((item) => item.name === p.name)
-        if (t) choose(t)
-      })
-      new ResizeObserver(() => chart?.resize()).observe(plot)
-    }
-    chart.clear()
-    chart.resize()
-    chart.setOption(
+    tiles.forEach(listTile)
+    const view = mounted()
+    view.clear()
+    view.resize()
+    view.setOption(
       {
         animation: false,
         tooltip: { renderMode: 'richText', confine: true },

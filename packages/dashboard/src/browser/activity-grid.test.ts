@@ -2,6 +2,7 @@
 /** @file Check grid drill-down, missing months and roving focus. */
 import { describe, it, beforeEach, afterEach, vi, expect } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
+import { ok as assertFixture } from 'node:assert/strict'
 import { drawGrid, monthlyBuckets, syncSelection } from './activity-grid.js'
 
 describe('activity-grid.ts', () => {
@@ -34,7 +35,9 @@ describe('activity-grid.ts', () => {
     it('should preserve empty months without creating a baseline from invalid dates', () => {
       const row = monthlyBuckets(item, months, 'Commits')
       expect(row.series).toEqual([[commit], []])
-      expect(row.contexts.get('invalid')?.band).toBe('sparse')
+      expect([...row.contexts].map(([month, c]) => [month, c.band])).toEqual([
+        ['invalid', 'sparse'],
+      ])
     })
   })
   describe('drawGrid', () => {
@@ -45,10 +48,12 @@ describe('activity-grid.ts', () => {
         [{ ...row, contexts: new Map() }],
         layout,
       )
-      expect(cells[0]?.title).toBe('private <name> · invalid')
-      cells[0]?.click()
+      const [cell] = cells
+      assertFixture(cell)
+      expect(cell.title).toBe('private <name> · invalid')
+      cell.click()
       expect(select).toHaveBeenCalledExactlyOnceWith({
-        label: cells[0]?.title,
+        label: cell.title,
         rows: [commit],
         context: undefined,
       })
@@ -73,10 +78,11 @@ describe('activity-grid.ts', () => {
         '<tbody><tr><td><button data-label="a"></button></td></tr></tbody>'
       syncSelection(table, 'unknown')
       const button = table.querySelector('button')
-      expect(button?.tabIndex).toBe(0)
-      button?.remove()
+      assertFixture(button)
+      expect(button.tabIndex).toBe(0)
+      button.remove()
       expect(
-        button?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' })),
+        button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' })),
       ).toBe(true)
     })
   })

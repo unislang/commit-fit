@@ -38,35 +38,94 @@ describe('architecture.ts', () => {
    */
   function imports(path: string, text: string) {
     const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true)
-    const found: { name: string; types: boolean }[] = []
+    const found: Reference[] = []
     /**
      * Include literal module references regardless of lexical depth.
      * @param node - Syntax node.
      */
     function visit(node: ts.Node) {
-      if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-        const ref = node.moduleSpecifier
-        if (ref && ts.isStringLiteral(ref))
-          found.push({
-            name: ref.text,
-            types: ts.isExportDeclaration(node)
-              ? node.isTypeOnly
-              : node.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword,
-          })
-      }
-      if (
-        ts.isCallExpression(node) &&
-        (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-          node.expression.getText(file) === 'require')
-      ) {
-        const ref = node.arguments[0]
-        if (ref && ts.isStringLiteral(ref))
-          found.push({ name: ref.text, types: false })
-      }
+      found.push(...declarationReference(node), ...callReference(node, file))
       ts.forEachChild(node, visit)
     }
     visit(file)
     return found
+  }
+
+  type Reference = { name: string; types: boolean }
+
+  /**
+   * Read a module name that is written as a string literal.
+   * @param node - Module specifier or first call argument, if any.
+   * @returns The literal text, or nothing for a computed or missing name.
+   */
+  function literal(node: ts.Node | undefined) {
+    return node && ts.isStringLiteral(node) ? [node.text] : []
+  }
+
+  /**
+   * Tell a declaration-only import or export from a runtime one.
+   * @param node - Import or export declaration.
+   * @returns Whether the declaration is erased at runtime.
+   */
+  function typesOnly(node: ts.ImportDeclaration | ts.ExportDeclaration) {
+    if (ts.isExportDeclaration(node)) return node.isTypeOnly
+    return node.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword
+  }
+
+  /**
+   * Read the module named by a static import or a re-export.
+   * @param node - Syntax node.
+   * @returns The reference, or nothing for other syntax.
+   */
+  function declarationReference(node: ts.Node): Reference[] {
+    if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node))
+      return []
+    const types = typesOnly(node)
+    return literal(node.moduleSpecifier).map((name) => ({ name, types }))
+  }
+
+  /**
+   * Recognize a dynamic import or a CommonJS require call.
+   * @param node - Call expression.
+   * @param file - Module that contains the call.
+   * @returns Whether the call loads a module.
+   */
+  function loads(node: ts.CallExpression, file: ts.SourceFile) {
+    return (
+      node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+      node.expression.getText(file) === 'require'
+    )
+  }
+
+  /**
+   * Read the module named by a dynamic import or a require call.
+   * @param node - Syntax node.
+   * @param file - Module that contains the node.
+   * @returns The runtime reference, or nothing for other syntax.
+   */
+  function callReference(node: ts.Node, file: ts.SourceFile): Reference[] {
+    if (!ts.isCallExpression(node) || !loads(node, file)) return []
+    return literal(node.arguments[0]).map((name) => ({ name, types: false }))
+  }
+
+  /**
+   * Tell an object from null and from primitive values.
+   * @param value - Candidate value.
+   * @returns Whether the value can carry properties.
+   */
+  function isObject(value: unknown): value is object {
+    return typeof value === 'object' && value !== null
+  }
+
+  /**
+   * Read the export map of a parsed package manifest.
+   * @param manifest - Parsed package.json content.
+   * @returns The `exports` value, or undefined when the manifest has none.
+   */
+  function exportsOf(manifest: unknown): unknown {
+    return isObject(manifest) && 'exports' in manifest
+      ? manifest.exports
+      : undefined
   }
 
   /**
@@ -79,14 +138,54 @@ describe('architecture.ts', () => {
     const manifest: unknown = JSON.parse(
       readFileSync('packages/' + name + '/package.json', 'utf8'),
     )
-    return (
-      typeof manifest === 'object' &&
-      manifest !== null &&
-      'exports' in manifest &&
-      typeof manifest.exports === 'object' &&
-      manifest.exports !== null &&
-      './' + subpath in manifest.exports
-    )
+    const entries = exportsOf(manifest)
+    return isObject(entries) && './' + subpath in entries
+  }
+
+  /**
+   * Check that a package or application declares a workspace dependency.
+   * @param owner - Importing package root.
+   * @param dependency - Imported package directory under packages.
+   * @returns Whether the dependency direction is permitted.
+   */
+  function allowed(owner: string, dependency: string) {
+    return Boolean(dependencies[owner]?.includes(dependency))
+  }
+
+  /**
+   * Check that an import stays on a package's public entries.
+   * @param dependency - Imported package directory under packages.
+   * @param subpath - Entry after the package name, or an empty string for the root.
+   * @returns Whether the root or a published subpath is imported.
+   */
+  function published(dependency: string, subpath: string) {
+    return !subpath || exported(dependency, subpath)
+  }
+
+  /**
+   * Name the source module behind a package entry.
+   * @param subpath - Entry after the package name, or an empty string for the root.
+   * @returns The subpath, or the barrel for the package root.
+   */
+  function entry(subpath: string) {
+    return subpath || 'index'
+  }
+
+  /**
+   * Resolve an import of a workspace package to its source entry.
+   * @param file - Importing source path.
+   * @param specifier - Module name beginning with the workspace scope.
+   * @param owner - Importing package root.
+   * @returns Source path of the imported entry.
+   * @throws For an undeclared dependency or an unpublished subpath.
+   */
+  function resolvePackage(file: string, specifier: string, owner: string) {
+    const parts = specifier.slice('@commit-fit/'.length).split('/')
+    const dependency = parts.slice(0, 1).join('')
+    const subpath = parts.slice(1).join('/')
+    if (!allowed(owner, dependency) || !published(dependency, subpath))
+      throw Error(file + ' cannot import ' + specifier)
+    return 'packages/' + dependency + '/src/' + entry(subpath) + '.ts'
   }
 
   /**
@@ -98,19 +197,21 @@ describe('architecture.ts', () => {
    */
   function resolveImport(file: string, specifier: string) {
     const owner = file.split('/').slice(0, 2).join('/')
-    if (specifier.startsWith('@commit-fit/')) {
-      const [dependency = '', ...rest] = specifier
-        .slice('@commit-fit/'.length)
-        .split('/')
-      const subpath = rest.join('/')
-      if (
-        !dependencies[owner]?.includes(dependency) ||
-        (subpath && !exported(dependency, subpath))
-      )
-        throw Error(file + ' cannot import ' + specifier)
-      return 'packages/' + dependency + '/src/' + (subpath || 'index') + '.ts'
-    }
+    if (specifier.startsWith('@commit-fit/'))
+      return resolvePackage(file, specifier, owner)
     if (!specifier.startsWith('.')) return ''
+    return resolveRelative(file, specifier, owner)
+  }
+
+  /**
+   * Resolve a relative import inside the importing package and check its layer.
+   * @param file - Importing source path.
+   * @param specifier - Relative module name.
+   * @param owner - Importing package root.
+   * @returns Source path of the imported module.
+   * @throws When the path leaves the package or points back into a dependent layer.
+   */
+  function resolveRelative(file: string, specifier: string, owner: string) {
     const target = posix
       .join(posix.dirname(file), specifier)
       .replace(/\.js$/, '.ts')
@@ -128,32 +229,113 @@ describe('architecture.ts', () => {
    * @throws If an import points back into a dependent layer.
    */
   function checkLayers(file: string, target: string, owner: string) {
-    if (
+    const rule = layerRules.find((item) => item.broken(file, target, owner))
+    if (rule) throw Error(rule.message + (rule.named ? target : ''))
+  }
+
+  /**
+   * Detect a CLI service that imports a command module.
+   * @param file - Importing source path.
+   * @param target - Resolved target in the same package.
+   * @returns Whether a module other than the entry point or a command reaches a command.
+   */
+  function serviceToCommand(file: string, target: string) {
+    return (
       target.startsWith('apps/cli/src/commands/') &&
       file !== 'apps/cli/src/index.ts' &&
       !file.includes('/commands/')
     )
-      throw Error('A CLI service cannot depend on a command')
-    if (target === owner + '/src/index.ts' && file !== target)
-      throw Error('Internal module imports its own public barrel')
-    if (
+  }
+
+  /**
+   * Detect an internal module that imports its package's public barrel.
+   * @param file - Importing source path.
+   * @param target - Resolved target in the same package.
+   * @param owner - Package root.
+   * @returns Whether another module of the package reaches the barrel.
+   */
+  function ownBarrel(file: string, target: string, owner: string) {
+    return target === owner + '/src/index.ts' && file !== target
+  }
+
+  /**
+   * Detect a presentation module that imports an I/O module.
+   * @param file - Importing source path.
+   * @param target - Resolved target in the same package.
+   * @returns Whether presentation reaches output, logging or scanning.
+   */
+  function presentationToIo(file: string, target: string) {
+    return (
       file.endsWith('/presentation.ts') &&
       /\/(?:output|logger|repository-scan)\.ts$/.test(target)
     )
-      throw Error('Presentation cannot perform I/O')
-    if (
-      file.includes('/browser/shared/') &&
-      !target.includes('/browser/shared/')
-    )
-      throw Error('Shared UI must be independent')
-    if (
-      !file.endsWith('/browser/main.ts') &&
-      (target.endsWith('/browser/main.ts') ||
-        (target.includes('/browser/application/') &&
-          !file.includes('/browser/application/')))
-    )
-      throw Error('Application dependency ' + target)
   }
+
+  /**
+   * Detect shared browser UI that imports from outside the shared folder.
+   * @param file - Importing source path.
+   * @param target - Resolved target in the same package.
+   * @returns Whether shared UI depends on a feature or the application.
+   */
+  function sharedToOutside(file: string, target: string) {
+    return (
+      file.includes('/browser/shared/') && !target.includes('/browser/shared/')
+    )
+  }
+
+  /**
+   * Detect an import into the browser application layer from outside it.
+   * @param file - Importing source path.
+   * @param target - Resolved target in the same package.
+   * @returns Whether the import crosses into the application folder.
+   */
+  function entersApplication(file: string, target: string) {
+    return (
+      target.includes('/browser/application/') &&
+      !file.includes('/browser/application/')
+    )
+  }
+
+  /**
+   * Detect a lower-level browser module that imports the application or its entry point.
+   * @param file - Importing source path.
+   * @param target - Resolved target in the same package.
+   * @returns Whether a module other than the entry point depends on the application.
+   */
+  function towardApplication(file: string, target: string) {
+    return (
+      !file.endsWith('/browser/main.ts') &&
+      (target.endsWith('/browser/main.ts') || entersApplication(file, target))
+    )
+  }
+
+  const layerRules = [
+    {
+      broken: serviceToCommand,
+      message: 'A CLI service cannot depend on a command',
+      named: false,
+    },
+    {
+      broken: ownBarrel,
+      message: 'Internal module imports its own public barrel',
+      named: false,
+    },
+    {
+      broken: presentationToIo,
+      message: 'Presentation cannot perform I/O',
+      named: false,
+    },
+    {
+      broken: sharedToOutside,
+      message: 'Shared UI must be independent',
+      named: false,
+    },
+    {
+      broken: towardApplication,
+      message: 'Application dependency ',
+      named: true,
+    },
+  ]
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)

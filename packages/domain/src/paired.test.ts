@@ -43,29 +43,46 @@ describe('paired.ts', () => {
     ],
   }
 
+  /**
+   * Read one metric's saving from a comparison.
+   * @param result - Paired comparison.
+   * @param metric - Metric identifier.
+   * @returns Saved amount, or undefined for an unknown metric.
+   */
+  function saved(result: ReturnType<typeof compare>, metric: string) {
+    return result.reductions.find((row) => row.metric === metric)?.saved
+  }
+
+  /**
+   * Convert a pass flag to an acceptance score.
+   * @param passes - Whether the trial was accepted.
+   * @returns One for an accepted trial, otherwise zero.
+   */
+  function outcome(passes: boolean) {
+    return passes ? (1 as const) : (0 as const)
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
 
   describe('compare', () => {
     it('should compare only nonempty identical measured sets and skip failed or partial costs', () => {
-      for (const measuredPaths of [
-        undefined,
-        [],
-        ['a'],
-        ['b', 'b'],
-        ['a', 'z'],
-      ]) {
-        const record = { ...trial, measuredPaths }
-        expect(compare(record, candidate).reductions.at(-1)?.saved).toBeNull()
-        expect(
-          compare(trial, { ...candidate, measuredPaths }).reductions.at(-1)
-            ?.saved,
-        ).toBeNull()
-      }
+      const scopes = [undefined, [], ['a'], ['b', 'b'], ['a', 'z']]
+      const unavailable = scopes.map(() => null)
       expect(
-        compare({ ...trial, tokens: 0 }, candidate).reductions[0]?.percent,
-      ).toBeNull()
+        scopes.map((measuredPaths) =>
+          saved(compare({ ...trial, measuredPaths }, candidate), 'complexity'),
+        ),
+      ).toEqual(unavailable)
+      expect(
+        scopes.map((measuredPaths) =>
+          saved(compare(trial, { ...candidate, measuredPaths }), 'complexity'),
+        ),
+      ).toEqual(unavailable)
+      expect(
+        compare({ ...trial, tokens: 0 }, candidate).reductions[0],
+      ).toMatchObject({ metric: 'tokens', percent: null })
       expect(
         compare(trial, { ...candidate, acceptance: 0 }).reductions.every(
           (r) => r.saved === null,
@@ -73,7 +90,8 @@ describe('paired.ts', () => {
       ).toBe(true)
     })
     it('should reverse savings when accepted rounds swap', () => {
-      for (let i = 1; i <= 90; i++) {
+      const sums = Array.from({ length: 90 }, (_, index) => {
+        const i = index + 1
         const a = { ...trial, tokens: i, inputTokens: i, outputTokens: 0 }
         const b = {
           ...candidate,
@@ -81,11 +99,13 @@ describe('paired.ts', () => {
           inputTokens: 0,
           outputTokens: 91 - i,
         }
-        const forward = compare(a, b).reductions
-        const reverse = compare(b, a).reductions
-        for (const [index, value] of forward.entries())
-          expect(Number(value.saved) + Number(reverse[index]?.saved)).toBe(0)
-      }
+        const reverse = compare(b, a)
+        return compare(a, b).reductions.map(
+          (row) => Number(row.saved) + Number(saved(reverse, row.metric)),
+        )
+      })
+      expect(sums).toHaveLength(90)
+      expect(sums.flat().filter((sum) => sum !== 0)).toEqual([])
     })
   })
 
@@ -128,36 +148,35 @@ describe('paired.ts', () => {
 
     it('should omit incomplete cost observations', () => {
       const a = { ...trial, inputTokens: 50, outputTokens: 50 }
-      for (const key of ['inputTokens', 'outputTokens'] as const) {
-        expect(
-          compare({ ...a, [key]: undefined }, a).reductions.find(
-            (row) => row.metric === key,
-          )?.saved,
-        ).toBeNull()
-        expect(
-          compare(a, { ...a, [key]: undefined }).reductions.find(
-            (row) => row.metric === key,
-          )?.saved,
-        ).toBeNull()
-      }
-      for (const empty of [[], undefined]) {
-        const unmeasured = { ...a, measuredPaths: empty }
-        const values = compare(unmeasured, unmeasured).reductions
-        expect(values.at(-1)?.saved).toBeNull()
-        expect(values[0]?.saved).toBe(0)
-      }
-      for (const [left, right] of [
-        [{ ...a, tokens: null }, a],
-        [a, { ...a, tokens: null }],
-      ] as const) {
-        const partial = compare(left, right).reductions
-        expect(
-          partial
-            .slice(0, 3)
-            .every((r) => r.saved === null && r.percent === null),
-        ).toBe(true)
-        expect(partial.at(-1)?.saved).toBe(0)
-      }
+      const costs = ['inputTokens', 'outputTokens'] as const
+      expect(
+        costs.flatMap((key) => [
+          saved(compare({ ...a, [key]: undefined }, a), key),
+          saved(compare(a, { ...a, [key]: undefined }), key),
+        ]),
+      ).toEqual([null, null, null, null])
+      expect(
+        [[], undefined].map((empty) => {
+          const unmeasured = { ...a, measuredPaths: empty }
+          const result = compare(unmeasured, unmeasured)
+          return [saved(result, 'complexity'), saved(result, 'tokens')]
+        }),
+      ).toEqual([
+        [null, 0],
+        [null, 0],
+      ])
+      const partials = [
+        compare({ ...a, tokens: null }, a),
+        compare(a, { ...a, tokens: null }),
+      ]
+      expect(
+        partials.flatMap((partial) =>
+          partial.reductions.slice(0, 3).map((r) => [r.saved, r.percent]),
+        ),
+      ).toEqual(Array.from({ length: 6 }, () => [null, null]))
+      expect(partials.map((partial) => saved(partial, 'complexity'))).toEqual([
+        0, 0,
+      ])
       expect(
         compare({ ...a, acceptance: 0 }, a).reductions.every(
           (row) => row.saved === null,
@@ -212,7 +231,7 @@ describe('paired.ts', () => {
               const left = { ...trial, complexity: a }
               const right = {
                 ...candidate,
-                acceptance: passes ? (1 as const) : (0 as const),
+                acceptance: outcome(passes),
                 measuredPaths: same ? ['b', 'a'] : ['c', 'a'],
                 complexity: b,
               }

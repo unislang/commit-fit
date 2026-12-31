@@ -27,6 +27,30 @@ type Options = {
 }
 
 /**
+ * Detect any coverage input, including provenance without an artifact.
+ * @param opts - Coverage path, producing commit and optional checkout directory.
+ * @returns Whether at least one coverage option was supplied.
+ */
+function wantsCoverage(opts: Options) {
+  return [opts.coverage, opts.coverageCommit, opts.coverageRoot].some(Boolean)
+}
+
+/**
+ * Accept a coverage artifact only with provenance for the selected commit.
+ * @param opts - Coverage path and producing commit.
+ * @param id - Selected full Git commit ID.
+ * @returns Path of the coverage artifact.
+ * @throws If the artifact is missing or was produced by another commit.
+ */
+function coverageFile(opts: Options, id: string) {
+  if (!opts.coverage || opts.coverageCommit !== id)
+    throw Error(
+      'Pair --coverage with --coverage-commit matching the full selected commit ID',
+    )
+  return opts.coverage
+}
+
+/**
  * Require the caller to identify the checkout used for Istanbul instrumentation.
  * @param opts - Coverage path, producing commit and optional checkout directory.
  * @param id - Selected full Git commit ID.
@@ -35,14 +59,10 @@ type Options = {
  * @throws If provenance is missing, mismatched or the artifact cannot be parsed.
  */
 function coverageFor(opts: Options, id: string, repo: string) {
-  if (!opts.coverage && !opts.coverageCommit && !opts.coverageRoot)
-    return new Map<string, Map<number, number>>()
-  if (!opts.coverage || opts.coverageCommit !== id)
-    throw Error(
-      'Pair --coverage with --coverage-commit matching the full selected commit ID',
-    )
+  if (!wantsCoverage(opts)) return new Map<string, Map<number, number>>()
+  const file = coverageFile(opts, id)
   return lineCoverage(
-    JSON.parse(readFileSync(opts.coverage, 'utf8')),
+    JSON.parse(readFileSync(file, 'utf8')),
     resolve(opts.coverageRoot ?? repo),
   )
 }
@@ -55,17 +75,52 @@ function coverageFor(opts: Options, id: string, repo: string) {
  * @returns Dependency graph with parsing diagnostics.
  * @throws If the tree or source blobs cannot be read.
  */
-function graphAt(
-  git: ReturnType<typeof repository>,
-  id: string,
-  policy: AnalysisSettings,
-) {
+function graphAt(git: Git, id: string, policy: AnalysisSettings) {
   return importGraph(
     git.tree(id),
     (batch) =>
       git.sources({ id, parents: [] }, batch, policy.complexity.maxBytes),
     policy,
   )
+}
+
+type Git = ReturnType<typeof repository>
+
+/**
+ * Pin the requested revision to a full commit ID.
+ * @param git - Reader for the selected repository.
+ * @param revision - User-selected revision, defaulting to HEAD.
+ * @returns Full commit ID.
+ * @throws If the revision cannot be resolved.
+ */
+function selectCommit(git: Git, revision: string | undefined) {
+  return revision === undefined ? git.head : git.resolveCommit(revision)
+}
+
+/**
+ * Read the changed files of a commit whose first parent is available.
+ * @param git - Reader for the selected repository.
+ * @param id - Full commit ID.
+ * @returns Patch metadata for the commit.
+ * @throws If the parent lies beyond a shallow boundary.
+ */
+function patchAt(git: Git, id: string) {
+  const patch = git.inspect(id, false)
+  if (patch.diffUnavailable) throw Error('Missing parent at shallow boundary')
+  return patch
+}
+
+/**
+ * Record the comparison base and the commit that produced the coverage.
+ * @param parents - Parent IDs of the selected commit.
+ * @param opts - Coverage inputs.
+ * @returns Explicit nulls for a root commit or absent coverage.
+ */
+function provenance(parents: readonly string[], opts: Options) {
+  return {
+    base: parents[0] ?? null,
+    coverageCommit: opts.coverageCommit ?? null,
+  }
 }
 
 /**
@@ -83,19 +138,29 @@ async function analyzeRevision(
 ) {
   const { repo, settings } = paths(cli)
   const git = repository(repo, settings.git)
-  const id = revision === undefined ? git.head : git.resolveCommit(revision)
-  const patch = git.inspect(id, false)
-  if (patch.diffUnavailable) throw Error('Missing parent at shallow boundary')
+  const id = selectCommit(git, revision)
+  const patch = patchAt(git, id)
   const counts = coverageFor(opts, id, repo)
   const reader = patchReader(patch.files, 0)
   if (opts.coverage) await git.streamDiff(patch, reader.accept)
   const graph = graphAt(git, id, settings.analysis)
   return {
     id,
-    base: patch.parents[0] ?? null,
-    coverageCommit: opts.coverageCommit ?? null,
+    ...provenance(patch.parents, opts),
     ...changeImpact(graph, reader.result().files, counts, opts.file),
   }
+}
+
+type Analysis = Awaited<ReturnType<typeof analyzeRevision>>
+
+/**
+ * Describe the impact as text headed by the revision and its comparison scope.
+ * @param result - Impact with revision metadata.
+ * @returns Multi-line summary.
+ */
+function summary(result: Analysis) {
+  const scope = result.base ? 'first-parent change' : 'root inventory'
+  return lines([row(`Impact ${result.id}`, scope), describeImpact(result)])
 }
 
 /**
@@ -104,19 +169,12 @@ async function analyzeRevision(
  * @param opts - Mutually exclusive output flags.
  * @param writer - Command result destination.
  */
-function printImpact(
-  result: Awaited<ReturnType<typeof analyzeRevision>>,
-  opts: Options,
-  writer: Writer,
-) {
-  if (opts.json) writer.json(result)
-  else if (opts.mermaid) writer.write(diagram(result))
-  else {
-    const scope = result.base ? 'first-parent change' : 'root inventory'
-    writer.write(
-      lines([row(`Impact ${result.id}`, scope), describeImpact(result)]),
-    )
+function printImpact(result: Analysis, opts: Options, writer: Writer) {
+  if (opts.json) {
+    writer.json(result)
+    return
   }
+  writer.write(opts.mermaid ? diagram(result) : summary(result))
 }
 
 /**
