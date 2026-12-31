@@ -2,7 +2,8 @@
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import fc from 'fast-check'
-import { compare, matchedRounds, verifyPairs } from './paired.js'
+import { matchedRounds } from './matched-rounds.js'
+import { compare, verifyPairs } from './paired.js'
 
 describe('paired.ts', () => {
   const trial = {
