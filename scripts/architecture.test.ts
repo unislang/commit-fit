@@ -1,6 +1,6 @@
 /** @file Enforce workspace imports, application layering and an acyclic module graph including type imports. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { globSync, readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 import ts from 'typescript'
@@ -336,9 +336,6 @@ describe('architecture.ts', () => {
       named: true,
     },
   ]
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('cyclicComponents', () => {
     it('should reject circular and forbidden runtime and type dependencies', () => {

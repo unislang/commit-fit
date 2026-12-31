@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test trend line geometry and rendering. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { render } from 'lit-html'
 import { sparkline, sparkPoints } from './sparkline.js'
 
@@ -16,9 +16,6 @@ describe('sparkline.ts', () => {
   function attribute(host: Element, selector: string, name: string) {
     return host.querySelector(selector)?.getAttribute(name)
   }
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('sparkPoints', () => {
     it.each([[[]], [[5]]])('should draw nothing for %j', (values) => {

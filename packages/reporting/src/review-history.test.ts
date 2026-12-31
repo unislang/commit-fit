@@ -1,6 +1,6 @@
 /** @file Check branch isolation, evidence ranking and credit for measured reductions. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { type Commit, type Finding } from '@commit-fit/domain'
 import { reviewHistory } from './review-history.js'
 
@@ -45,10 +45,6 @@ describe('review-history.ts', () => {
       files: [],
     }
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('reviewHistory', () => {
     it('should count each rule once per ancestor, restore fork state and respect a missing parent boundary', () => {

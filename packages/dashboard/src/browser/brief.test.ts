@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test role panels and experiment summaries. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { brief, projects } from './brief.js'
 import { defaults, type Report } from '@commit-fit/domain'
 import { analyze } from '@commit-fit/analysis'
@@ -9,10 +9,6 @@ import { ok as assertFixture } from 'node:assert/strict'
 import { requiredWithin as found } from './element.js'
 
 describe('brief.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('brief', () => {
     it('should report support print, paging, review evidence, experiments and inventory', () => {
       const root = document.createElement('div')

@@ -1,15 +1,11 @@
 /** @file Test paired replay statistics and comparison coverage. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { compare, evaluateComplexity, summarize } from './evaluate.js'
 import type { Trial } from './mastra/workflows/pr-replay/trial.schema.js'
 import { defaults } from '@commit-fit/domain'
 
 describe('evaluate.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('compare', () => {
     it('should withhold unmeasured and failing savings', () => {
       const a: Trial = {

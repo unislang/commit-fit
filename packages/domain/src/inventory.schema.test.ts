@@ -1,13 +1,9 @@
 /** @file Test discovery configuration. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { discoverySchema } from './inventory.schema.js'
 
 describe('inventory.schema.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('discoverySchema.parse', () => {
     it('should validate ecosystem discovery settings', () => {
       const config = discoverySchema.parse({

@@ -1,15 +1,11 @@
 /** @file Test SBOM export and paginated key timestamps. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { githubRest } from './github-rest.js'
 import { githubSchema } from '@commit-fit/domain'
 import { downloadSbom, downloadKeyDates } from './github-metadata.js'
 
 describe('github-metadata.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('downloadSbom', () => {
     it('should redact non-standard export failures', async () => {
       const rest = { get: vi.fn().mockRejectedValue('private'), pages: vi.fn() }

@@ -1,12 +1,9 @@
 /** @file Test the shared review evidence fixtures. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { finding, measured, reduction } from './review.fixtures.js'
 
 describe('review.fixtures.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('reduction', () => {
     it('should describe a consistent fall in one function and its file', () => {
       expect(reduction.after - reduction.before).toBe(reduction.delta)

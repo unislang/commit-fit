@@ -1,6 +1,6 @@
 /** @file Test external evidence validation and scope. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Report } from '@commit-fit/domain'
@@ -9,10 +9,6 @@ import { attachEvidence } from './evidence.js'
 import { scratch } from './workspace.fixtures.js'
 
 describe('evidence.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('attachEvidence', () => {
     it('should check provenance and exclude generated code from imported experiments', (t) => {
       const directory = scratch(t, 'cf-import-')

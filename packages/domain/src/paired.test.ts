@@ -1,6 +1,6 @@
 /** @file Verify reconstruction of alternating rounds, unavailable measurements and paired invariants. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import fc from 'fast-check'
 import { compare, verifyPairs } from './paired.js'
 
@@ -61,10 +61,6 @@ describe('paired.ts', () => {
   function outcome(passes: boolean) {
     return passes ? (1 as const) : (0 as const)
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('compare', () => {
     it('should compare only nonempty identical measured sets and skip failed or partial costs', () => {

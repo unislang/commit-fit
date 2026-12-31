@@ -1,6 +1,6 @@
 /** @file Enforce documentation coverage across authored TypeScript and its domain folders. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, extname } from 'node:path'
 import ts from 'typescript'
@@ -444,10 +444,6 @@ describe('documentation.ts', () => {
     const target = name ? join(dirname(file), name) : file
     return !existsSync(target) || missingAnchor(target, anchor)
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('missingDocumentation', () => {
     it('should document all source files and named implementations', () => {

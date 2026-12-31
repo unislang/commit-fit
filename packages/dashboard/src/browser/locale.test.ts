@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 /** @file Check language navigation without network access. */
-import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
+import { describe, it, afterEach, expect, vi } from 'vitest'
 import { languagePicker } from './locale.js'
 describe('locale.ts', () => {
   const go = vi.fn()
-  beforeEach(vi.clearAllMocks)
   afterEach(() => {
     vi.restoreAllMocks()
     document.body.replaceChildren()

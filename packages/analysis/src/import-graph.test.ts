@@ -1,6 +1,6 @@
 /** @file Verify bounded graph construction, alias resolution and incomplete evidence. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { defaults } from '@commit-fit/domain'
 import { importGraph } from './import-graph.js'
 
@@ -44,10 +44,6 @@ describe('import-graph.ts', () => {
       },
     )
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('importGraph', () => {
     it('should trace conditional exports independently by request kind', () => {

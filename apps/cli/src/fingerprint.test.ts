@@ -1,13 +1,9 @@
 /** @file Check identity stability, namespace separation and malformed key handling. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { fingerprint } from './fingerprint.js'
 
 describe('fingerprint.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('fingerprint', () => {
     it('should preserve the existing checkpoint key format and separate ordered fields', () => {
       expect(fingerprint('a')).toBe('ac8d8342bbb2362d13f0a559a3621bb4')

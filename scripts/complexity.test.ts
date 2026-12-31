@@ -1,6 +1,6 @@
 /** @file Block new or growing function size and complexity violations across workspace source. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { z } from 'zod'
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { ESLint, type Linter } from 'eslint'
@@ -84,10 +84,6 @@ describe('complexity.ts', () => {
       .array(z.object({ key: z.string(), score }))
       .parse(JSON.parse(readFileSync(file, 'utf8')))
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('compareScores', () => {
     const reading = { key: 'callback', score: 16 }

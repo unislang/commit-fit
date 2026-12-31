@@ -1,15 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test entrance and counting motion with and without the reduced-motion preference. */
 
-import {
-  afterAll,
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 
 describe('motion.ts', async () => {
   type Options = {
@@ -68,9 +60,6 @@ describe('motion.ts', async () => {
     vi.doUnmock('animejs')
     vi.resetModules()
   })
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('motionAllowed', () => {
     it('should decline motion when the browser cannot report a preference', () => {

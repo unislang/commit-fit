@@ -1,13 +1,10 @@
 /** @file Test fitting conventional commit titles into 72 units. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { fitTitle } from './commit-title.js'
 
 describe('commit-title.ts', () => {
   const heading = 'feat(core): '
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('fitTitle', () => {
     it.each([

@@ -1,6 +1,6 @@
 /** @file Ensure selected projections match full exports and retain at most one immutable selection. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import fc from 'fast-check'
 import { ok as assertFixture } from 'node:assert/strict'
 import { revision } from './commit.fixtures.js'
@@ -43,9 +43,6 @@ describe('query.ts', () => {
       ranges: [],
     }
   }
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('roleQuery', () => {
     it('should derive all default role projections incrementally without leaking unrequested panels', () => {

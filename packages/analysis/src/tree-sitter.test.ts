@@ -1,15 +1,6 @@
 /** @file Verify tree-sitter measurements match Babel and that every printed query compiles. */
 
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Node, Query } from 'web-tree-sitter'
 import { patternIds, patterns, type SyntaxRole } from '@commit-fit/domain'
 import { measureStructure } from './babel-structure.js'
@@ -211,8 +202,6 @@ describe('tree-sitter.ts', () => {
   afterAll(() => {
     ts.dispose()
   })
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('walk', () => {
     it('should enter parents first, leave them last and skip anonymous tokens', () => {

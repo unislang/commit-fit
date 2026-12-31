@@ -1,6 +1,6 @@
 /** @file Test in-memory trial tools and edit permissions. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { trialFiles } from './trial-files.js'
 
 describe('trial-files.ts', () => {
@@ -14,10 +14,6 @@ describe('trial-files.ts', () => {
     if (execute === undefined) throw Error('Expected an executable tool')
     return execute
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('trialFiles', () => {
     it('should restrict changes to approved paths', async () => {

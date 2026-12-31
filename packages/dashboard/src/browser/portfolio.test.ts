@@ -1,15 +1,11 @@
 // @vitest-environment jsdom
 /** @file Test repository sorting and organization filters. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { showPortfolio } from './portfolio.js'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('portfolio.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('showPortfolio', () => {
     it('should compare independent organizations and preserve the chosen role in report links', () => {
       const root = document.createElement('section')

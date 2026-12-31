@@ -1,6 +1,6 @@
 /** @file Verify paired guidance comparisons count failed costs and suppress misleading gains. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import type { TaskResult } from '@commit-fit/domain'
 import { replayOutcomes } from './replay-outcomes.js'
 
@@ -63,10 +63,6 @@ describe('replay-outcomes.ts', () => {
   function currents(result: ReturnType<typeof replayOutcomes>) {
     return result.rows.map((row) => row.current)
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('replayOutcomes', () => {
     it('should charge failures to successful work and guard apparent efficiency wins', () => {

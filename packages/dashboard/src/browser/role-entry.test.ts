@@ -1,14 +1,10 @@
 // @vitest-environment jsdom
 /** @file The worker entry only publishes completed requests. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import type { RoleMessage } from './role-worker.js'
 
 describe('role-entry.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('onmessage', () => {
     it('should respond only after a view request', async () => {
       const send = vi

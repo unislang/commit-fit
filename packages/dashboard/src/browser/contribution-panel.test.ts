@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Verify that each comparison row, evidence filter and correction opens the right data. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { defaults, type Commit, type Report } from '@commit-fit/domain'
 import { contributionPanel } from './contribution-panel.js'
 import { ok as assertFixture } from 'node:assert/strict'
@@ -76,10 +76,6 @@ describe('contribution-panel.ts', () => {
       { ...base, id: 'tip', date: '2024-03-02' },
     ],
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('contributionPanel', () => {
     it('should count documentation in the original revision when a language filter hides it', () => {

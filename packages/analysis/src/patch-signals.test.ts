@@ -1,6 +1,6 @@
 /** @file Regress false positives from Commit Fit's own fixtures and preserve executable test signals. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { defaults, type SourcePair } from '@commit-fit/domain'
 import { analyze } from './analyze-commit.js'
 import { dialectOf, dialectPlugins, patchSignals } from './patch-signals.js'
@@ -59,10 +59,6 @@ describe('patch-signals.ts', () => {
       { load: reader(source, path, read) },
     ).findings
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('dialectPlugins', () => {
     it.each([

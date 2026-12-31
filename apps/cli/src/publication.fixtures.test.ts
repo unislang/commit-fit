@@ -1,6 +1,6 @@
 /** @file Test the publication stand-ins and exit status restoration. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, afterEach, it, vi, expect } from 'vitest'
 import {
   fixedDashboard,
   keepExitCode,
@@ -10,11 +10,8 @@ import {
 describe('publication.fixtures.ts', () => {
   const original = process.exitCode
 
-  beforeEach(vi.clearAllMocks)
-
   afterEach(() => {
     process.exitCode = original
-    vi.restoreAllMocks()
   })
 
   describe('silentStore', () => {

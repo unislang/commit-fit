@@ -1,12 +1,9 @@
 /** @file Test the shared treemap frame. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { treemapFrame } from './treemap-frame.js'
 
 describe('treemap-frame.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('treemapFrame', () => {
     it('should fill its host and leave navigation to the dashboard', () => {
       const { left, right, top, bottom, itemStyle, ...behavior } = treemapFrame

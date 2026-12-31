@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Verify diagnostic evidence stays paired with the correct revisions across pages. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { screenings } from './screenings.js'
 
 describe('screenings.ts', () => {
@@ -14,10 +14,6 @@ describe('screenings.ts', () => {
   function press(root: HTMLElement, selector: string, index: number) {
     root.querySelectorAll<HTMLButtonElement>(selector)[index]?.click()
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('screenings', () => {
     it('should present five findings at a time without conflating signals and measurements', () => {

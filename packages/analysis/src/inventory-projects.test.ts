@@ -1,6 +1,6 @@
 /** @file Test project discovery from one committed tree. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { defaults } from '@commit-fit/domain'
 import {
   discoveryRules,
@@ -36,10 +36,6 @@ describe('inventory-projects.ts', () => {
     }
     return { reader, policy, rules }
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('folder', () => {
     it.each([

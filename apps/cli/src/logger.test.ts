@@ -1,13 +1,9 @@
 /** @file Verify diagnostic routing and structured metadata independently of CLI output. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { ConsoleLogger, createLogger, LogFormat, LogLevel } from './logger.js'
 
 describe('logger.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('ConsoleLogger.log', () => {
     it('should print readable diagnostics and suppress debug events', () => {
       const sink = { warn: vi.fn(), error: vi.fn() }

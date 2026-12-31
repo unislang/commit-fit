@@ -1,14 +1,6 @@
 /** @file Test query filters and display formats. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import { Command } from 'commander'
 
 describe('query.ts', async () => {
@@ -59,9 +51,6 @@ describe('query.ts', async () => {
       },
     ],
   }
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('registerQuery', () => {
     it('should filter an empty JSON result by alerts', async () => {

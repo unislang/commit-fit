@@ -1,15 +1,6 @@
 /** @file Test the tree-sitter binding against the real TypeScript grammar. */
 
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { syntaxRoles } from '@commit-fit/domain'
 import {
   childrenOf,
@@ -30,8 +21,6 @@ describe('tree-sitter-binding.ts', () => {
 
   beforeAll(open)
   afterAll(close)
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('treeSitterBinding', () => {
     it('should bind every role to grammar node types', () => {

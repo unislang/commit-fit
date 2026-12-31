@@ -1,14 +1,6 @@
 /** @file Test replay authorization and option handling. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import { Command } from 'commander'
 import { keepExitCode } from '../publication.fixtures.js'
 
@@ -48,10 +40,6 @@ describe('replay.ts', async () => {
     vi.doUnmock('@commit-fit/replay')
     vi.resetModules()
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('registerReplay', () => {
     it('should require a model and publish failed comparisons with a nonzero exit', async (t) => {

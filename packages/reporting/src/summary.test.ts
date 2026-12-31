@@ -1,14 +1,10 @@
 /** @file Check the dashboard and organization projections against repeated files and private metadata. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import type { Commit, Report } from '@commit-fit/domain'
 import { selectionSummary, portfolioEntry } from './summary.js'
 
 describe('summary.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('selectionSummary', () => {
     it('should preserve source order and count a label at most once per change', () => {
       const first: Commit = {

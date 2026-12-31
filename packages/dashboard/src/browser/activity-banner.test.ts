@@ -1,16 +1,12 @@
 // @vitest-environment jsdom
 /** @file Test activity labels and sampling caveats. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { summarizeActivity } from '@commit-fit/domain'
 import { analyze } from '@commit-fit/analysis'
 import { showActivity } from './activity-banner.js'
 
 describe('activity-banner.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('showActivity', () => {
     it('should convey snapshot age, activity and scope with sparse evidence', () => {
       const el = document.createElement('section')

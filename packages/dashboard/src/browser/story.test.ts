@@ -146,7 +146,6 @@ describe('story.ts', async () => {
   afterAll(unmockCharts)
 
   beforeEach(() => {
-    vi.clearAllMocks()
     clicks.clear()
     drawn.clear()
     vi.stubGlobal(

@@ -1,15 +1,11 @@
 /** @file Test monthly activity grouping. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { activityMap, associations, totals } from './activity-map.js'
 import { analyze } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('activity-map.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('activityMap', () => {
     it('should deduplicate within each group and respect measures and linked records', () => {
       const base = analyze({

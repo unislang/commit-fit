@@ -1,15 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test file treemap navigation and paging. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
 import {
   chartModule,
@@ -71,10 +63,6 @@ describe('file-map.ts', async () => {
   function location(root: HTMLElement) {
     return root.querySelector('.file-tools b')?.textContent
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('fileMap', () => {
     it('should keep a directory across dates and expose all paths and counts across pages', (t) => {

@@ -1,14 +1,6 @@
 /** @file Test report persistence and alert projection. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import { join } from 'node:path'
 import { ok as assertFixture } from 'node:assert/strict'
 import { scratch } from './workspace.fixtures.js'
@@ -28,10 +20,6 @@ describe('report-store.ts', async () => {
 
   const { rmSync, readdirSync, renameSync, readFileSync, mkdirSync } =
     await import('node:fs')
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('saveBundle', () => {
     it('should stage all artifacts and roll back both newly created and replaced files', (t) => {

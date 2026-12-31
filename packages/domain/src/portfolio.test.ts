@@ -1,13 +1,9 @@
 /** @file Test portfolio identity and report validation. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { portfolioSchema } from './portfolio.js'
 
 describe('portfolio.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('portfolioSchema.safeParse', () => {
     it('should link are only generated from validated report identifiers', () => {
       const entry = {

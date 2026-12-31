@@ -1,6 +1,6 @@
 /** @file Test Mastra harness events and usage reporting. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import type { LanguageModelV3StreamPart } from '@ai-sdk/provider'
 import { MockLanguageModelV3 } from 'ai/test'
 import { simulateReadableStream } from 'ai'
@@ -16,9 +16,6 @@ describe('implementer.ts', () => {
     },
     outputTokens: { total: 4, text: 4, reasoning: 0 },
   }
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('implement', () => {
     it('should scope reads, edits and deletions to the trial', async () => {

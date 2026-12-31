@@ -1,12 +1,9 @@
 /** @file Test the shared chart module double and resize observer stub. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { chartModule, resizeObserver, unmockCharts } from './chart.fixtures.js'
 
 describe('chart.fixtures.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('chartModule', () => {
     it('should hand the same chart to every host and record registrations', () => {
       const chart = { resize: vi.fn() }

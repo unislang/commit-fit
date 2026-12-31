@@ -1,6 +1,6 @@
 /** @file Test contract gaps and parameter pressure independently of cyclomatic changes. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   defaults,
   type DocumentationMode,
@@ -34,10 +34,6 @@ describe('function-contract.ts', () => {
   ) {
     return structural({ before, after }, documentation)
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('functionContract', () => {
     it('should count optional, defaulted and rest positions, excluding a TypeScript receiver', () => {

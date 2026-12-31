@@ -1,16 +1,12 @@
 // @vitest-environment jsdom
 /** @file Test date, revision and dimension filters. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { scope } from './scope.js'
 import { analyze } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('scope.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('scope', () => {
     it('should filter historical scope by tag ancestry, contributor, period and project evidence', () => {
       const c = analyze({

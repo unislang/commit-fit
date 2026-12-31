@@ -1,6 +1,6 @@
 /** @file Test codebase tile colors, legends and labels. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { CodebaseNode } from '@commit-fit/reporting'
 import {
   band,
@@ -37,9 +37,6 @@ describe('codebase-options.ts', () => {
   })
   const level = { mode: 'level', concern: 'complexity' } as const
   const change = { mode: 'change', concern: 'complexity' } as const
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('band', () => {
     it.each([

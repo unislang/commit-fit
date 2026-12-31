@@ -1,16 +1,12 @@
 /** @file Test native step conversion and registration. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { z } from 'zod'
 import { createStep } from '@mastra/core/workflows'
 import { Mastra } from '@mastra/core/mastra'
 import { word } from './word.js'
 
 describe('word.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('word', () => {
     it('should wrap native steps and preserve constrained nullable number fields', async () => {
       const schema = z.strictObject({

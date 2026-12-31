@@ -1,14 +1,10 @@
 // @vitest-environment jsdom
 /** @file Test activity shading and canvas alignment. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { paint, shade } from './canvas.js'
 
 describe('canvas.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('paint', () => {
     it('should paint measured cells at device resolution and leave HTML usable without a context', () => {
       const canvas = document.createElement('canvas')

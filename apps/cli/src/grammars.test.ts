@@ -1,6 +1,6 @@
 /** @file Test once-per-process grammar loading for languages that Babel does not parse. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { defaults } from '@commit-fit/domain'
 import { bundled, grammarLoader, loadGrammars, locator } from './grammars.js'
 
@@ -25,9 +25,6 @@ describe('grammars.ts', () => {
     const load = vi.fn(() => Promise.resolve({ snapshot }))
     return { load, snapshot }
   }
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('bundled', () => {
     it('should place a grammar file beside the module', () => {

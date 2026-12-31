@@ -1,9 +1,7 @@
 /** @file Verify cycle detection and structural measures on synthetic graphs. */
-import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { cyclicComponents, moduleStructure } from './module-structure.js'
 describe('module-structure.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
   describe('cyclicComponents', () => {
     it('should separate self imports from overlapping cycles and ignore unresolved targets', () => {
       const links = new Map([

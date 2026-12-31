@@ -1,6 +1,6 @@
 /** @file Pack and exercise the exact npm archive in a fresh consumer directory with no network. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { execFileSync, execSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
@@ -182,9 +182,6 @@ describe('distribution.ts', () => {
     process.platform === 'win32'
       ? 'node_modules\\.bin\\commit-fit.cmd --version'
       : 'node_modules/.bin/commit-fit --version'
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('pack', () => {
     it('should install the release offline and scan a real repository', (t) => {

@@ -3,11 +3,9 @@ import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
 describe('playwright.config.ts', () => {
   beforeEach(() => {
     vi.resetModules()
-    vi.clearAllMocks()
   })
   afterEach(() => {
     vi.unstubAllEnvs()
-    vi.restoreAllMocks()
   })
   describe('configuration', () => {
     it('should retain the intended verification policy', async () => {

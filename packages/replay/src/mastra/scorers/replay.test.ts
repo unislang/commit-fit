@@ -1,13 +1,9 @@
 /** @file Test acceptance and reference scoring. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { acceptanceScorer, referenceScorer } from './replay.js'
 
 describe('replay.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('acceptanceScorer.run', () => {
     it.each([
       [{ completed: true, changed: true, passed: false }, 0],

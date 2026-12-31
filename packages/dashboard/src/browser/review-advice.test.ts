@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test the review action wording for reductions and for measured or unmeasured findings. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { findingAdvice, reductionAdvice } from './review-advice.js'
 import { finding, reduction } from './review.fixtures.js'
 
@@ -14,10 +14,6 @@ describe('review-advice.ts', () => {
   function parts(parent: HTMLElement) {
     return [...parent.children].map((child) => child.textContent)
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('reductionAdvice', () => {
     it.each([

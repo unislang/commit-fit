@@ -1,14 +1,6 @@
 /** @file Verify coverage attribution on file paths and sparse new-side hunks. */
 
-import {
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-  expectTypeOf,
-} from 'vitest'
+import { describe, it, expect, expectTypeOf } from 'vitest'
 import { resolve } from 'node:path'
 import {
   CoverageStatus,
@@ -30,10 +22,6 @@ describe('line-coverage.ts', () => {
     },
     s: { a: 0, b: 0, c: 1, d: 0, e: 0 },
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('lineEvidence', () => {
     it('should limit status to the four public coverage values and keep JSON compatible', () => {

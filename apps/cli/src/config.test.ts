@@ -1,6 +1,6 @@
 /** @file Test configuration precedence and provider selection. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -8,10 +8,6 @@ import { loadSettings, resolveReview } from './config.js'
 import { settingsSchema } from '@commit-fit/domain'
 
 describe('config.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('loadSettings', () => {
     it('should resolve files, environment and flags in precedence order', (t) => {
       const folder = mkdtempSync(join(tmpdir(), 'commit-fit-config-'))

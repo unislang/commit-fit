@@ -2,7 +2,7 @@
 
 import { readFileSync } from 'node:fs'
 import { getFileInfo, resolveConfig } from 'prettier'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 describe('staged-files.ts', () => {
   const manifest: unknown = JSON.parse(readFileSync('package.json', 'utf8'))
@@ -10,8 +10,6 @@ describe('staged-files.ts', () => {
   const source = '*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'
   const data = '*.{json,css,html,md,yaml,yml}'
   const glob = `**/*.{${source.slice(3, -1)},${data.slice(3, -1)}}`
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('pre-commit', () => {
     it('should run staged checks through the workspace package manager', () => {

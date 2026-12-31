@@ -1,6 +1,6 @@
 /** @file Test printing pattern queries in tree-sitter query syntax. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { printQuery } from './pattern-query.js'
 import { patterns } from './patterns.js'
 import type {
@@ -20,9 +20,6 @@ describe('pattern-query.ts', () => {
     case: ['switch_case'],
     documentation: ['comment'],
   }
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('printQuery', () => {
     it.each([

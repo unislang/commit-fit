@@ -1,6 +1,6 @@
 /** @file Test replay runtime lifecycle. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { createStep, createWorkflow } from '@mastra/core/workflows'
 import * as workflows from './workflows/pr-replay/workflow.js'
 import { implementTaskInputsSchema } from './workflows/pr-replay/steps/implement-task/index.js'
@@ -10,10 +10,6 @@ import { createReplayRuntime } from './index.js'
 
 describe('index.ts', () => {
   const context = replayContext()
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('createReplayRuntime', () => {
     it('should preserve failed workflow causes for diagnostics', async () => {

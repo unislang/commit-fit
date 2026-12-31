@@ -1,6 +1,6 @@
 /** @file Verify localized change log summary, detail, context and window text. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
 import type { Commit } from '@commit-fit/domain'
 import {
@@ -60,9 +60,6 @@ describe('change-log-text.ts', () => {
       })),
     ),
   })
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('transition', () => {
     it('should format before, after and the signed change', () => {

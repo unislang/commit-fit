@@ -1,6 +1,6 @@
 /** @file Test REST cooldowns shared through the persistent cache. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, afterEach, it, vi, expect } from 'vitest'
 import { githubSchema, cacheSchema } from '@commit-fit/domain'
 import { exhausted } from './github.fixtures.js'
 import { githubRest } from './github-rest.js'
@@ -12,11 +12,8 @@ describe('github-rest.ts', () => {
     apiIntervalMs: 0,
   })
 
-  beforeEach(vi.clearAllMocks)
-
   afterEach(() => {
     vi.unstubAllGlobals()
-    vi.restoreAllMocks()
   })
 
   describe('githubRest', () => {

@@ -1,15 +1,11 @@
 // @vitest-environment jsdom
 /** @file Verify page boundaries, direct navigation and focus on short and long selections. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { paginate, pages } from './pagination.js'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('pagination.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('paginate', () => {
     it('should replace pages, restore invalid jumps and reset on a new snapshot', () => {
       const host = document.createElement('div')

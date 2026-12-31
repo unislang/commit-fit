@@ -1,15 +1,11 @@
 /** @file Check motion preferences and gaps between calendar observations. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { qualitySeries } from '@commit-fit/reporting'
 import { analyze } from '@commit-fit/analysis'
 import { chartMotion, connected } from './chart-motion.js'
 
 describe('chart-motion.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('chartMotion', () => {
     it('should animate only comparable updates with browser support', (t) => {
       t.onTestFinished(() => {

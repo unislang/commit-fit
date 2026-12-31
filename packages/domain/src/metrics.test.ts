@@ -1,6 +1,6 @@
 /** @file Test search, ranges and dimensional labels. */
 
-import { describe, beforeEach, afterEach, it, vi } from 'vitest'
+import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   bucket,
@@ -12,10 +12,6 @@ import { analyze } from '@commit-fit/analysis'
 import { keys } from './metrics.js'
 
 describe('metrics.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('bucket', () => {
     it('should produce inclusive non-overlapping buckets', () => {
       assert.deepEqual(

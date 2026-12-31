@@ -1,6 +1,6 @@
 /** @file Test replaying file size and complexity through history. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { ChangedFile } from '@commit-fit/domain'
 import {
   codebaseAt,
@@ -54,9 +54,6 @@ describe('codebase.ts', () => {
     ...history,
     commit('c4', '2025-03-01', [file('README.md', [1, 0])]),
   ]
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('timeScale', () => {
     it.each([

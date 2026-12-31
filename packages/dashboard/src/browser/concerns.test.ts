@@ -1,13 +1,10 @@
 /** @file Test that every health concern is worded for the chooser, chart, map and method note. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { concernKeys } from '@commit-fit/reporting'
 import { concernCopy } from './concerns.js'
 
 describe('concerns.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('concernCopy', () => {
     it('should word exactly the concerns the report measures', () => {
       expect(Object.keys(concernCopy)).toEqual([...concernKeys])

@@ -1,6 +1,6 @@
 /** @file Test CLI behavior on real local repositories and a loopback review service. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
@@ -26,10 +26,6 @@ describe('index.ts', () => {
     assert.ok(item !== undefined)
     return item
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('scan', () => {
     it('should review a bare local clone via a configured Mastra profile without a GitHub session', async (t) => {

@@ -1,14 +1,10 @@
 // @vitest-environment jsdom
 /** @file Test portfolio failure and omission summaries. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { portfolioCoverage } from './portfolio-coverage.js'
 
 describe('portfolio-coverage.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('portfolioCoverage', () => {
     it('should keep access failures and stale links separate from current counts', () => {
       const root = document.createElement('section')

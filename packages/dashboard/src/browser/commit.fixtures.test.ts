@@ -1,12 +1,9 @@
 /** @file Test the shared commit history fixtures. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { datedCommit, numbered, sourceFile } from './commit.fixtures.js'
 
 describe('commit.fixtures.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('sourceFile', () => {
     it('should describe an unmoved text file under src', () => {
       const file = sourceFile({ path: 'src/a.ts' })

@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 /** @file Exercise accessible map controls and escaped repository labels. */
-import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { activityView, bindings, inspection } from './activity-view.js'
 describe('activity-view.ts', () => {
   const selected = { label: '<img src=x>', rows: [] }
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
   describe('activityView', () => {
     it('should connect the keyboard guide and the settings panel', () => {
       const view = activityView()

@@ -1,6 +1,6 @@
 /** @file Test complexity deltas, exclusions and repeat measurement. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import {
   babelSnapshot,
   compareComplexity,
@@ -12,10 +12,6 @@ import { defaults, settingsSchema, matchesSearch } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('complexity.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('babelSnapshot', () => {
     const source = 'function a(x){ if (x) return 1 }\nconst b = () => 0'
 

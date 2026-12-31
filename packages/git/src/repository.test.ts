@@ -1,6 +1,6 @@
 /** @file Test real Git history, bounded blob reads and branch creation. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { analyze, compile } from '@commit-fit/analysis'
 
 describe('repository.ts', () => {
@@ -27,10 +27,6 @@ describe('repository.ts', () => {
       )
     return args.includes('cat-file') ? 'tree t\nparent def\n\nm' : 'abc'
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('repository', () => {
     it('should reject missing git metadata, malformed commit objects and empty errors', async () => {

@@ -1,13 +1,9 @@
 /** @file Test literal runtime request extraction from parsed modules. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { references, RequestKind } from './import-graph-references.js'
 
 describe('import-graph-references.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('RequestKind', () => {
     it('should name both loading mechanisms', () => {
       expect(Object.values(RequestKind)).toEqual(['import', 'require'])

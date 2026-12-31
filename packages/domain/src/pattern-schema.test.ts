@@ -1,6 +1,6 @@
 /** @file Test validation of language-neutral pattern queries and measures. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   locateCapture,
   nodeQuerySchema,
@@ -24,9 +24,6 @@ describe('pattern-schema.ts', () => {
     capture: 'function',
     children: [{ role: 'documentation', capture: 'doc', quantifier: '?' }],
   }
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('syntaxRoles', () => {
     it('should name each role once', () => {

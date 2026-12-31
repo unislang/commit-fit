@@ -1,14 +1,6 @@
 /** @file Test diff arguments, streamed patch lines and process failures. */
 
-import {
-  afterAll,
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { defaults } from '@commit-fit/domain'
@@ -59,10 +51,6 @@ describe('patch-stream.ts', async () => {
     spawn.mockReturnValue(child)
     return child
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('diffArgs', () => {
     it('should compare against the first parent only', () => {

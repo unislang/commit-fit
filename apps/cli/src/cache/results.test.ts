@@ -34,7 +34,6 @@ describe('results.ts', () => {
   let db: DatabaseSync
 
   beforeEach(() => {
-    vi.clearAllMocks()
     db = new DatabaseSync(':memory:')
   })
 

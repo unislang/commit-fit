@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Check time explorer wording, legend keys, period lookup and table row marking. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Period } from '@commit-fit/reporting'
 import { emptyPeriod as point } from './period.fixtures.js'
 import {
@@ -43,10 +43,6 @@ describe('trend-view.ts', () => {
     { ...point, date: '2025-02', reversal: 4 },
     { ...point, date: '2025-03', reversal: 4 },
   ]
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('viewNote', () => {
     it.each([

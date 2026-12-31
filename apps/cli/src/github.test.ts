@@ -1,14 +1,6 @@
 /** @file Test GitHub identity, session sharing and partial discovery. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, afterEach, it, vi, expect } from 'vitest'
 import { githubSchema } from '@commit-fit/domain'
 
 describe('github.ts', async () => {
@@ -34,15 +26,11 @@ describe('github.ts', async () => {
 
   const config = githubSchema.parse({ auth: 'oauth', retries: 0 })
 
-  beforeEach(vi.clearAllMocks)
-
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.unstubAllEnvs()
     invoke.mockReset()
   })
-
-  afterEach(vi.restoreAllMocks)
 
   describe('github', () => {
     it('should share credentials between browser login and discovery', async () => {

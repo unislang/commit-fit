@@ -1,6 +1,6 @@
 /** @file Test conventional titles, dimensions and summaries of analyzed commits. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { ChangedFile, Commit, Patch, Review } from '@commit-fit/domain'
 import {
   clean,
@@ -73,9 +73,6 @@ describe('commit-describe.ts', () => {
       deleted: 2,
     }
   }
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('clean', () => {
     it('should replace control characters and collapse whitespace', () => {

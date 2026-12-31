@@ -1,6 +1,6 @@
 /** @file Test a concern's trajectory headline, table rows and chart options. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { ConcernTotal } from '@commit-fit/reporting'
 import {
   cumulative,
@@ -38,9 +38,6 @@ describe('growth-chart.ts', () => {
     level: null,
     commits: ['a'],
   })
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('signedAmount', () => {
     it.each([

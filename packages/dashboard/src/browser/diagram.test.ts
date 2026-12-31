@@ -1,15 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test Mermaid output and diagram navigation. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import { analyze, measureComplexity } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
 import { requiredWithin as found } from './element.js'
@@ -27,10 +19,6 @@ describe('diagram.ts', async () => {
     vi.doUnmock('mermaid')
     vi.resetModules()
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('diagram', () => {
     it('should diagram quote hostile input, page large commits and handle failed or stale draws', async () => {

@@ -1,6 +1,6 @@
 /** @file Check terminal and Mermaid output on large and untrusted paths. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   changeImpact,
   CoverageStatus,
@@ -50,10 +50,6 @@ describe('impact-view.ts', () => {
       modules: impact.modules.slice(0, 1).map((row) => ({ ...row, ...change })),
     }
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('describeImpact', () => {
     it('should bound output, sanitize graph labels and prioritize measured misses', () => {

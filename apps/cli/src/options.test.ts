@@ -1,14 +1,10 @@
 /** @file Test global option resolution. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { Command } from 'commander'
 import { paths } from './options.js'
 
 describe('options.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('paths', () => {
     it('should preserve spaces in paths', () => {
       const cli = new Command()

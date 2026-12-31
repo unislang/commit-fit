@@ -1,6 +1,6 @@
 /** @file Test health enrichment and diagnostic extensions. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, beforeEach, it, expect } from 'vitest'
 import { vol } from 'memfs'
 import { healthPolicy, type Report } from '@commit-fit/domain'
 import { attachHealth } from './repository-health.js'
@@ -18,8 +18,6 @@ describe('repository-health.ts', () => {
       }),
     })
   })
-
-  afterEach(vi.restoreAllMocks)
 
   describe('attachHealth', () => {
     it('should capture a provider-independent repository manifest with a registered diagnostic', async () => {

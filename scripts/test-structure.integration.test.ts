@@ -3,7 +3,7 @@
 import { globSync, readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import ts from 'typescript'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 describe('test-structure.ts', () => {
   const paths = globSync(
@@ -240,23 +240,58 @@ describe('test-structure.ts', () => {
     return issues
   }
 
-  /**
-   * Look for both lifecycle hooks directly inside a Vitest file suite.
-   * @param suite - Root callback body.
-   * @returns Whether setup and cleanup are registered for every case.
-   */
-  function hasHooks(suite: ts.Block) {
-    const hooks = suite.statements.flatMap((s) =>
-      ts.isExpressionStatement(s) && ts.isCallExpression(s.expression)
-        ? [s.expression.expression.getText()]
-        : [],
-    )
+  const restoreOnly =
+    /^(?:before|after)(?:Each|All)\((?:vi\.restoreAllMocks|\(\)=>\{?vi\.restoreAllMocks\(\)\}?)\)$/
 
-    return hooks.includes('beforeEach') && hooks.includes('afterEach')
+  /**
+   * Recognize any use of mock clearing, which the configuration runs before every test.
+   * @param node - Syntax node inside a suite.
+   * @returns Whether the node names `vi.clearAllMocks`.
+   */
+  function clears(node: ts.Node) {
+    return (
+      ts.isPropertyAccessExpression(node) &&
+      node.getText() === 'vi.clearAllMocks'
+    )
   }
 
   /**
-   * Require one filename suite with file-scoped setup and teardown.
+   * Recognize a hook that does nothing but restore mocks. A restore inside a
+   * longer hook stays allowed, because later teardown may need real behaviour.
+   * @param node - Syntax node inside a suite.
+   * @returns Whether the node is such a hook, however it is spelled.
+   */
+  function restoresOnly(node: ts.Node) {
+    return (
+      ts.isCallExpression(node) &&
+      restoreOnly.test(node.getText().replace(/[\s;]/g, ''))
+    )
+  }
+
+  /**
+   * Search a node and everything nested in it.
+   * @param node - Syntax node to start from.
+   * @param matches - Predicate applied to each node.
+   * @returns Whether any node satisfies the predicate.
+   */
+  function anyNode(
+    node: ts.Node,
+    matches: (node: ts.Node) => boolean,
+  ): boolean {
+    return matches(node) || node.getChildren().some((n) => anyNode(n, matches))
+  }
+
+  /**
+   * Look for mock handling that only repeats the configuration, at any depth.
+   * @param suite - Root callback body.
+   * @returns Whether the suite clears mocks or registers a restore-only hook.
+   */
+  function repeatsConfig(suite: ts.Block) {
+    return anyNode(suite, (node) => clears(node) || restoresOnly(node))
+  }
+
+  /**
+   * Require one filename suite without hooks the configuration already provides.
    * @param path - Test module name.
    * @param source - Contents to parse without executing the suite.
    * @returns Violations for this file.
@@ -341,26 +376,22 @@ describe('test-structure.ts', () => {
   }
 
   /**
-   * Require file-scoped setup and teardown outside browser suites.
-   * @param root - File's root suite.
+   * Reject mock hooks that Vitest already runs before every test.
    * @param suite - Root callback body.
-   * @returns The broken convention, or undefined when both hooks are registered.
+   * @returns The broken convention, or undefined when no such hook is registered.
    */
-  function hookIssue(root: ts.CallExpression, suite: ts.Block) {
-    const browser = root.expression.getText() === 'test.describe'
-    return !browser && !hasHooks(suite)
-      ? 'missing setup or teardown'
-      : undefined
+  function hookIssue(suite: ts.Block) {
+    return repeatsConfig(suite) ? 'redundant mock hook' : undefined
   }
 
   /**
-   * Require a suite block with its lifecycle hooks.
+   * Require a suite block free of redundant mock hooks.
    * @param root - File's root suite.
    * @returns The broken convention, or undefined for a complete suite.
    */
   function bodyIssue(root: ts.CallExpression) {
     const suite = suiteBody(root)
-    return suite ? hookIssue(root, suite) : 'missing suite body'
+    return suite ? hookIssue(suite) : 'missing suite body'
   }
 
   /**
@@ -373,9 +404,6 @@ describe('test-structure.ts', () => {
     const issue = titleIssue(path, root) ?? bodyIssue(root)
     return issue ? [issue] : caseIssues(root)
   }
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('oversized', () => {
     it.each([
@@ -399,6 +427,16 @@ describe('test-structure.ts', () => {
       },
     )
   })
+  describe('repeatsConfig', () => {
+    it('should allow a restore that precedes other teardown', () => {
+      expect(
+        problems(
+          'a.test.ts',
+          "describe('a.ts',()=>{afterEach(()=>{vi.restoreAllMocks();db.close()});describe('run',()=>{it('should pass',()=>{expect(1).toBe(1)})})})",
+        ),
+      ).toEqual([])
+    })
+  })
   describe('problems', () => {
     it('should keep workspace tests in one suite with unconditional grouped cases', () => {
       expect(paths.length).toBeGreaterThan(0)
@@ -412,13 +450,29 @@ describe('test-structure.ts', () => {
     it.each([
       ["describe('a.ts',()=>{});describe('b.ts',()=>{})", 'one root suite'],
       ["describe('b.ts',()=>{})", 'expected a.ts'],
-      ["describe('a.ts',()=>{})", 'missing setup'],
       [
-        "describe('a.ts',()=>{beforeEach(setup); afterEach(clean); it('should pass',()=>{})})",
-        'function group',
+        "describe('a.ts',()=>{beforeEach(vi.clearAllMocks)})",
+        'redundant mock hook',
       ],
       [
-        "describe('a.ts',()=>{beforeEach(setup); afterEach(clean); describe('run',()=>it('should pass',()=>{if(ok)expect(ok)}))})",
+        "describe('a.ts',()=>{afterEach(vi.restoreAllMocks)})",
+        'redundant mock hook',
+      ],
+      [
+        "describe('a.ts',()=>{describe('run',()=>{beforeEach(()=>{vi.clearAllMocks();reset()})})})",
+        'redundant mock hook',
+      ],
+      [
+        "describe('a.ts',()=>{describe('run',()=>{afterEach(() => { vi.restoreAllMocks(); })})})",
+        'redundant mock hook',
+      ],
+      [
+        "describe('a.ts',()=>{afterAll(() => vi.restoreAllMocks())})",
+        'redundant mock hook',
+      ],
+      ["describe('a.ts',()=>{it('should pass',()=>{})})", 'function group'],
+      [
+        "describe('a.ts',()=>{describe('run',()=>it('should pass',()=>{if(ok)expect(ok)}))})",
         'unconditional case',
       ],
     ])('should detect %s', (source, issue) => {

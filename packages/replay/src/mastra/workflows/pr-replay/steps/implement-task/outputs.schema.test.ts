@@ -1,13 +1,9 @@
 /** @file Test implement-task result validation. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { implementTaskOutputsSchema } from './outputs.schema.js'
 
 describe('outputs.schema.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('implementTaskOutputsSchema.parse', () => {
     it('should preserve unknown usage and nullable measurements', () => {
       const result = {

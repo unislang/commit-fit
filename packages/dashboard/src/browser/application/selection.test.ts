@@ -1,16 +1,12 @@
 // @vitest-environment jsdom
 /** @file Verify drill-down and reset do not mutate a shared report. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { selection } from './selection.js'
 import markup from '../index.html?raw'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('selection.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('selection', () => {
     it('should clear a focused revision on reset and cancel pending reads', () => {
       document.documentElement.innerHTML = markup.replace('__APP_CSS__', '')

@@ -1,12 +1,9 @@
 /** @file Test the description and parameters a JSDoc block leaves undocumented. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { declaredGaps } from './jsdoc-gaps.js'
 
 describe('jsdoc-gaps.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('declaredGaps', () => {
     it.each([
       ['no text', '', ['a'], ['description', '@param a']],

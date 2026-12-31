@@ -1,14 +1,6 @@
 /** @file Test report verification against a faked Git history. */
 
-import {
-  afterAll,
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { Command } from 'commander'
 import { defaults } from '@commit-fit/domain'
 import { featureCommit } from '../commit.fixtures.js'
@@ -49,7 +41,6 @@ describe('verify.ts', async () => {
     return record + header + '\n\n' + rows.join('\n') + '\n'
   }
 
-  beforeEach(vi.clearAllMocks)
   afterEach(() => {
     vi.restoreAllMocks()
     process.exitCode = undefined

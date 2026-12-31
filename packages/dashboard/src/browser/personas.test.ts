@@ -1,14 +1,10 @@
 // @vitest-environment jsdom
 /** @file Test role presets and focus behavior. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { rolePicker, jump } from './personas.js'
 
 describe('personas.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('rolePicker', () => {
     it('should offer default and configured roles and focus the requested section', () => {
       const select = document.createElement('select')

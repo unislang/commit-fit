@@ -1,6 +1,6 @@
 /** @file Exercise all eight review families and keep missing, improved and incomparable evidence distinct. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   defaults,
   eventSchema,
@@ -114,10 +114,6 @@ describe('diagnostics.ts', () => {
       .filter((row) => row.family === family)
       .map((row) => row.evidence)
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('diagnostics', () => {
     it('should retain independent evidence and a verification criterion for each family', () => {

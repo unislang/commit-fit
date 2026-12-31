@@ -1,14 +1,6 @@
 /** @file Test paired guidance trials. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import { defaults, experimentSchema } from '@commit-fit/domain'
 
 describe('replay.ts', async () => {
@@ -37,10 +29,6 @@ describe('replay.ts', async () => {
     vi.doUnmock('./acceptance.js')
     vi.resetModules()
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('replay', () => {
     it('should execute paired Mastra workflows and check quality before savings', async () => {

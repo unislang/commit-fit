@@ -1,14 +1,6 @@
 /** @file Validate revision pinning, optional coverage and user-facing evidence in a real repository. */
 
-import {
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-  type TestContext,
-} from 'vitest'
+import { describe, it, vi, expect, type TestContext } from 'vitest'
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { CoverageStatus } from '@commit-fit/analysis'
@@ -79,10 +71,6 @@ describe('impact.ts', () => {
     }
     return { dir, git, run, diagnostics, log, id: seed(dir, git) }
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('registerImpact', () => {
     it('should trace consumers beyond a package boundary using only committed sources', async (t) => {

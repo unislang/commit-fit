@@ -1,6 +1,6 @@
 /** @file Ensure contributor ordering respects identity, selected evidence, exposure and small samples. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { defaults, type Commit, type Report } from '@commit-fit/domain'
 import {
   compareContributors,
@@ -71,10 +71,6 @@ describe('contributor-comparison.ts', () => {
     commits: rows,
     profiles: [],
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('contributorQuery', () => {
     it('should reuse full-revision evidence across independent filtered projections', () => {

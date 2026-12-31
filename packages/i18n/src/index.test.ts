@@ -1,9 +1,7 @@
 /** @file Check language fallback and locale-aware values. */
-import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { createMessages } from './index.js'
 describe('index.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
   describe('createMessages', () => {
     it('should default to English and format singular and plural messages', () => {
       const en = createMessages()

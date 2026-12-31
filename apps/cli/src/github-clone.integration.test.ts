@@ -23,13 +23,11 @@ describe('github-clone.ts', async () => {
   const cloneTransport = await mockedTransport(invoke)
 
   beforeEach(() => {
-    vi.clearAllMocks()
     invoke.mockReturnValue(throttled)
   })
 
   afterEach(() => {
     invoke.mockReset()
-    vi.restoreAllMocks()
   })
 
   afterAll(restoreTransport)

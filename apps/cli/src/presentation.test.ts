@@ -1,6 +1,6 @@
 /** @file Check reusable CLI display fields, separators and safety boundaries. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   lines,
   count,
@@ -13,10 +13,6 @@ import {
 } from './presentation.js'
 
 describe('presentation.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('count', () => {
     it('should build a compact summary with labels for zero, one and many', () => {
       expect(

@@ -1,14 +1,6 @@
 /** @file Test scan publication and exit behavior. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, beforeEach, it, vi, expect } from 'vitest'
 import { vol } from 'memfs'
 import { Command } from 'commander'
 import { defaults } from '@commit-fit/domain'
@@ -88,7 +80,6 @@ describe('scan.ts', async () => {
   }
 
   beforeEach(() => {
-    vi.clearAllMocks()
     vol.fromJSON({
       'settings.json': '{}',
       'manifest.spdx.json': JSON.stringify({
@@ -101,8 +92,6 @@ describe('scan.ts', async () => {
       }),
     })
   })
-
-  afterEach(vi.restoreAllMocks)
 
   describe('registerScan', () => {
     it('should validate thresholds and sample counts before scanning', async () => {

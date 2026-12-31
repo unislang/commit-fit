@@ -1,6 +1,6 @@
 /** @file Test structural risk observations. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   growth,
   structure,
@@ -167,10 +167,6 @@ describe('structure.ts', () => {
     for (const child of node.body) walkPlain(shape, child)
     shape.exit(node, undefined)
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('structure', () => {
     it('should compare structural evidence even at unchanged net complexity and reset nesting across functions', () => {

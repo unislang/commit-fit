@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test the map's detail panel: numbers, followed concern, history and commit links. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { render } from 'lit-html'
 import type { CodebaseNode } from '@commit-fit/reporting'
 import { detail, type MapActions, type MapModel } from './codebase-detail.js'
@@ -61,9 +61,6 @@ describe('codebase-detail.ts', () => {
       found(cell, 'dt').textContent,
       found(cell, 'dd').textContent,
     ])
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('detail', () => {
     it("should state a file's measures, movement and complexity history", () => {

@@ -74,6 +74,7 @@ export default defineConfig({
       },
     ],
     testTimeout: 30000,
+    clearMocks: true,
     restoreMocks: true,
     coverage: {
       provider: 'v8',

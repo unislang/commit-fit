@@ -1,6 +1,6 @@
 /** @file Check per-path filtering, baseline findings, totals and immutable input. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import type { Commit, Finding } from '@commit-fit/domain'
 import { revision } from './commit.fixtures.js'
 import { locatedPaths, scopeCommit } from './file-scope.js'
@@ -13,10 +13,6 @@ describe('file-scope.ts', () => {
     subject: '',
     feature: 'x',
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('scopeCommit', () => {
     it('should project only file matching both dimensions and keep unlocated context', () => {

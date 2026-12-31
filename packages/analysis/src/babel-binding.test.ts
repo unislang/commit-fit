@@ -1,6 +1,6 @@
 /** @file Test the Babel binding for language-neutral syntax roles. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import * as ast from '@babel/types'
 import { parse } from '@babel/parser'
 import { ok as assertFixture } from 'node:assert/strict'
@@ -21,9 +21,6 @@ describe('babel-binding.ts', () => {
   ]
   const choice = ast.switchStatement(ast.identifier('x'), cases)
   const arrow = ast.arrowFunctionExpression([], block)
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('babelBinding', () => {
     it.each([

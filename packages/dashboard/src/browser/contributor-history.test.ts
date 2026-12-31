@@ -1,17 +1,13 @@
 // @vitest-environment jsdom
 /** @file Test contributor summaries and linked follow-ups. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { contributorHistory } from './contributor-history.js'
 import type { Profile } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
 import { requiredWithin as found } from './element.js'
 
 describe('contributor-history.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('contributorHistory', () => {
     it('should align counts with both sides of every follow-up and filter the right author', () => {
       const base: Profile = {

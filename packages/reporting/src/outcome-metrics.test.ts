@@ -1,14 +1,10 @@
 /** @file Check robust reference bands, metric direction, missing evidence and safety gates. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { assess, historical } from './outcome-metrics.js'
 
 describe('outcome-metrics.ts', () => {
   const metric = { name: 'Cost', unit: 'ms', action: 'Verify' }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('historical', () => {
     it('should use only earlier nonmissing observations and respect direction', () => {

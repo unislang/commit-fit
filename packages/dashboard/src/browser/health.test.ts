@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test health and dependency evidence filters. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { showHealth } from './health.js'
 import { defaults, type Report } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
@@ -52,10 +52,6 @@ describe('health.ts', () => {
       control.dispatchEvent(new Event('input'))
     }
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('showHealth', () => {
     it('should expose screening thresholds, linked evidence, unmatched keys and paged packages', () => {

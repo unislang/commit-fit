@@ -1,6 +1,6 @@
 /** @file Exercise transaction cleanup, independent leases and local storage confinement. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { mkdtempSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { cacheSchema } from '@commit-fit/domain'
@@ -8,10 +8,6 @@ import { exclusive, withDatabase, cacheRoot } from './database.js'
 import { scratch } from '../workspace.fixtures.js'
 
 describe('database.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('withDatabase', () => {
     it('should roll back failed operations and release the writer lock for the next connection', async (t) => {
       const directory = scratch(t, 'cf-state-')

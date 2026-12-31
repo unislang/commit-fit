@@ -1,13 +1,9 @@
 /** @file Test activity windows and invalid timestamps. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { summarizeActivity } from './activity.js'
 
 describe('activity.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('summarizeActivity', () => {
     it('should respect committer time and activity window boundaries', () => {
       const result = summarizeActivity(

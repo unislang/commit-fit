@@ -1,13 +1,10 @@
 /** @file Test the Missing function documentation pattern definition. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { patternSchema } from '../pattern-schema.js'
 import { missingFunctionDocumentation } from './missing-function-documentation.js'
 
 describe('missing-function-documentation.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('missingFunctionDocumentation', () => {
     it('should satisfy the pattern schema', () => {
       expect(patternSchema.parse(missingFunctionDocumentation)).toEqual(

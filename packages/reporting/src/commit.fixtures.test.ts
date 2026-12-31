@@ -1,12 +1,9 @@
 /** @file Test the shared revision and changed-file fixtures. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { changedFile, measured, revision } from './commit.fixtures.js'
 
 describe('commit.fixtures.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('measured', () => {
     it.each([
       [0, 4, 4],

@@ -1,14 +1,10 @@
 /** @file Test quality chart series and coverage gaps. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { qualityOptions } from './quality-chart.js'
 import type { Period } from '@commit-fit/reporting'
 
 describe('quality-chart.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('qualityOptions', () => {
     it('should render measured ranges, rates and a zoom window around the inspection month', () => {
       const row: Period = {

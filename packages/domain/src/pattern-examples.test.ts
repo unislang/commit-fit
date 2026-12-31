@@ -1,6 +1,6 @@
 /** @file Test validation of structural pattern examples. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   patternExampleSchema,
   patternExamplesSchema,
@@ -15,9 +15,6 @@ describe('pattern-examples.ts', () => {
     reports: [{ line: 1, value: 2 }],
   }
   const quiet = { ...reporting, name: 'Quiet', reports: [] }
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('patternExampleSchema', () => {
     it('should default to the exports mode and the default settings', () => {

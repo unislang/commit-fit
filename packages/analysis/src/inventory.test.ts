@@ -1,15 +1,11 @@
 /** @file Test historical project discovery and cache isolation. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { inventory } from './inventory.js'
 import { defaults } from '@commit-fit/domain'
 import { analyze } from './analyze-commit.js'
 
 describe('inventory.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('inventory', () => {
     it('should track multiple ecosystems, inheritance, migrations, limits, deletions and branch isolation', () => {
       const paths = [

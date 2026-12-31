@@ -1,16 +1,12 @@
 /** @file Test patch classification and line range accuracy. */
 
-import { describe, beforeEach, afterEach, it, vi } from 'vitest'
+import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
 import { analyze, patchReader } from '@commit-fit/analysis'
 import { settingsSchema } from '@commit-fit/domain'
 import { defaults } from '@commit-fit/domain'
 
 describe('analyze-commit.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('patchReader', () => {
     it('should separate edits and skip context and binary data', () => {
       const result = analyze({

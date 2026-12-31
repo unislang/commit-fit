@@ -1,14 +1,10 @@
 /** @file Test the minimal replay context fixture. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { defaults } from '@commit-fit/domain'
 import { replayContext } from './context.fixtures.js'
 
 describe('context.fixtures.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('replayContext', () => {
     it('should describe a local one-file task limited to two steps', () => {
       const context = replayContext()

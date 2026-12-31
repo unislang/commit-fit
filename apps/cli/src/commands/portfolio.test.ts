@@ -1,14 +1,6 @@
 /** @file Test portfolio commands and discovery overrides. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import type * as Github from '../github.js'
 import { Command } from 'commander'
 import { resolve } from 'node:path'
@@ -134,10 +126,6 @@ describe('portfolio.ts', async () => {
   ): unknown {
     return mock.mock.calls.at(call)?.[index]
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('registerPortfolio', () => {
     it('should route OAuth and discovery, isolate same-name repositories and publish a credential-free index', async () => {

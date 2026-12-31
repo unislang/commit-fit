@@ -1,13 +1,10 @@
 /** @file Test the Conditional cascade pattern definition. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { patternSchema } from '../pattern-schema.js'
 import { conditionalCascade } from './conditional-cascade.js'
 
 describe('conditional-cascade.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('conditionalCascade', () => {
     it('should satisfy the pattern schema', () => {
       expect(patternSchema.parse(conditionalCascade)).toEqual(

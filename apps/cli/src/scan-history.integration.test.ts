@@ -1,14 +1,6 @@
 /** @file Compare cached and fresh reports across interrupted, extended and replaced Git histories. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { writeFileSync } from 'node:fs'
@@ -40,10 +32,6 @@ describe('scan-history.ts', async () => {
     assertFixture(item !== undefined)
     return item
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('scanHistory', () => {
     it('should resume completed work and rebuild only reachable aggregate evidence', async (t) => {

@@ -1,13 +1,9 @@
 /** @file Test implement-task input validation. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { implementTaskInputsSchema } from './inputs.schema.js'
 
 describe('inputs.schema.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('implementTaskInputsSchema.parse', () => {
     it('should accept only the selected guidance at run time', () => {
       for (const variant of ['baseline', 'candidate'])

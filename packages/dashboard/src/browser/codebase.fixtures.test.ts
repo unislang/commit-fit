@@ -1,12 +1,9 @@
 /** @file Test the shared codebase map fixtures. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mapNode, mapSpies, mapView } from './codebase.fixtures.js'
 
 describe('codebase.fixtures.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('mapNode', () => {
     it.each([
       ['src/a.ts', 'a.ts', false],

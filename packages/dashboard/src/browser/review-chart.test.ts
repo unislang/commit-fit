@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test comparison derivation, threshold wording and bar emphasis for review evidence. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { ok as assertFixture } from 'node:assert/strict'
 import { bars, comparison, signed, type Comparison } from './review-chart.js'
 import { finding, measured, reduction } from './review.fixtures.js'
@@ -31,10 +31,6 @@ describe('review-chart.ts', () => {
       (mark) => mark.className,
     )
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('comparison', () => {
     it('should compare a reduction against the complexity threshold', () => {

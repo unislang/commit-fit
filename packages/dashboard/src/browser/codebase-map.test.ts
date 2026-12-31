@@ -1,15 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test codebase map state, playback and drill-down. */
 
-import {
-  afterAll,
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ok as assertFixture } from 'node:assert/strict'
 import type { ChangedFile, Commit } from '@commit-fit/domain'
 import { codebaseHistory } from '@commit-fit/reporting'
@@ -127,14 +119,12 @@ describe('codebase-map.ts', async () => {
   afterAll(unmockCharts)
 
   beforeEach(() => {
-    vi.clearAllMocks()
     resizers.length = 0
     vi.stubGlobal(
       'ResizeObserver',
       resizeObserver((listener) => resizers.push(listener)),
     )
   })
-  afterEach(vi.restoreAllMocks)
 
   describe('folderSummary', () => {
     it('should total children and count shared revisions once', () => {

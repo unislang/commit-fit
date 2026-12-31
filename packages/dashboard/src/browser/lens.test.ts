@@ -1,14 +1,11 @@
 // @vitest-environment jsdom
 /** @file Test the concern chooser's buttons, pressed state and selection. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ConcernKey } from '@commit-fit/reporting'
 import { drawLens } from './lens.js'
 
 describe('lens.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('drawLens', () => {
     it('should offer every concern and mark the followed one', () => {
       const root = document.createElement('div')

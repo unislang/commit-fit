@@ -1,6 +1,6 @@
 /** @file Test workspace entry resolution, emit-extension matching and aliases. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { ScriptSyntax } from '@commit-fit/domain'
 import {
   addAliases,
@@ -30,10 +30,6 @@ describe('import-graph-targets.ts', () => {
   function resolve(pkg: Manifest, ...paths: string[]) {
     return workspace(new Map([['pkg/package.json', pkg]]), sources(...paths))
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('manifest', () => {
     it('should accept entry fields and reject a non-text name', () => {

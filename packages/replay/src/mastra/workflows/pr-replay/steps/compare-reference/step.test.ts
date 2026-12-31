@@ -1,14 +1,10 @@
 /** @file Test compare-reference execution in isolation. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { isolate } from '../isolation.fixtures.js'
 import { createCompareReferenceStep } from './step.js'
 
 describe('step.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('createCompareReferenceStep', () => {
     it('should run independently with only the declared data', async () => {
       const step = createCompareReferenceStep('test', () => [true, false])

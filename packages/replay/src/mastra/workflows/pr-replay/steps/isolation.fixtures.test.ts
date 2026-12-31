@@ -1,6 +1,6 @@
 /** @file Test the single-step workflow draft. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { createStep } from '@mastra/core/workflows'
 import { z } from 'zod'
 import { isolate } from './isolation.fixtures.js'
@@ -8,10 +8,6 @@ import { isolate } from './isolation.fixtures.js'
 describe('isolation.fixtures.ts', () => {
   const count = z.strictObject({ count: z.number() })
   const text = z.strictObject({ text: z.string() })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('isolate', () => {
     it('should bind the workflow to the contracts of the step', async () => {

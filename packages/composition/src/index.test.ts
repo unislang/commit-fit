@@ -1,16 +1,12 @@
 /** @file Test execution of composed Mastra workflows. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { createStep } from '@mastra/core/workflows'
 import { Mastra } from '@mastra/core/mastra'
 import { z } from 'zod'
 import { word, compile, definitionsSchema } from './index.js'
 
 describe('index.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('compile', () => {
     it('should run a JSON story composed of pages, paragraphs, words and explicit bindings', async () => {
       const count = z.strictObject({ count: z.number() })
