@@ -460,6 +460,7 @@ th {
 }
 #grade [data-grade='Unrated'] {
   --grade-ink: var(--muted);
+  --grade-tint: #eef3fa;
 }
 #grade [data-grade='A'] {
   --grade-ink: #00614f;
@@ -4498,6 +4499,16 @@ article > .row + small {
 }
 .cb-detail button:hover:enabled {
   background: #ffffff1f;
+}
+.cb-more {
+  margin-inline-start: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--action-border);
+  border-radius: 14px;
+  background: white;
+  color: var(--action);
+  font: inherit;
+  cursor: pointer;
 }
 .cb-detail .cb-open {
   background: #9fe5ff;

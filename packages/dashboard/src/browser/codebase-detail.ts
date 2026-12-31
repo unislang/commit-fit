@@ -32,6 +32,8 @@ export interface MapActions {
   play: () => void
   seek: (index: number) => void
   go: (folder: string) => void
+  locate: (folder: string, path: string) => void
+  more: () => void
   select: (path: string) => void
   setMode: (mode: MapMode) => void
   setColor: (color: ColorMode) => void
@@ -99,8 +101,7 @@ function detailActions(model: MapModel, actions: MapActions) {
       'Show its folder on the map',
       !focus.folder && model.mode === 'list',
       () => {
-        actions.setMode('map')
-        actions.go(parent)
+        actions.locate(parent, focus.path)
       },
     ),
   ]

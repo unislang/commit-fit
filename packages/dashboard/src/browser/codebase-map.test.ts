@@ -137,6 +137,7 @@ describe('codebase-map.ts', async () => {
       color: 'change',
       concern: 'complexity',
       playing: true,
+      pages: 1,
     })
 
   afterAll(() => {
@@ -235,6 +236,7 @@ describe('codebase-map.ts', async () => {
         color: 'level',
         concern: 'churn',
         playing: false,
+        pages: 1,
       })
 
       expect(model.concern).toBe('churn')
@@ -267,6 +269,7 @@ describe('codebase-map.ts', async () => {
         color: 'level',
         concern: 'complexity',
         playing: false,
+        pages: 1,
       })
 
       expect(model.nodes).toHaveLength(tileLimit)
@@ -360,6 +363,48 @@ describe('codebase-map.ts', async () => {
       expect(chart.setOption).toHaveBeenCalledTimes(drawn)
       expect(root.querySelector('.cb-detail b')?.textContent).toBe('src/a.ts')
       expect(open).toHaveBeenCalledExactlyOnceWith('src/a.ts', ['c1', 'c2'])
+    })
+
+    it('should stop replaying once the map is no longer on screen', () => {
+      vi.useFakeTimers()
+      const { root, onPeriod } = mount()
+      const view = document.createElement('div')
+      view.append(root)
+
+      press(root, '.cb-play')
+      view.hidden = true
+      vi.advanceTimersByTime(5000)
+
+      expect(when(root)).toBe('2025-01')
+      expect(root.querySelector('.cb-play')?.textContent).toContain('Play')
+      expect(onPeriod.mock.calls).toEqual([[2], [0]])
+    })
+
+    it('should keep a ranked file selected when showing its folder on the map', () => {
+      const { root } = mount()
+
+      press(root, '[data-mode=list]')
+      press(root, '.cb-rank li button')
+      press(root, '.cb-locate')
+
+      expect(tiles()).toEqual(['src/a.ts', 'src/lib/'])
+      expect(root.querySelector('.cb-detail b')?.textContent).toBe('src/a.ts')
+      expect(root.querySelector('[data-mode=map]')?.ariaPressed).toBe('true')
+    })
+
+    it('should show more entries on request and start over in another folder', () => {
+      const files = Array.from({ length: tileLimit + 4 }, (_, i) =>
+        file(String(i) + '.ts', i + 1, i),
+      )
+      const root = document.createElement('div')
+      const map = codebaseMap(root, vi.fn(), vi.fn())
+      map.update(codebaseHistory([commit('c1', '2025-01-05', files)], 7))
+
+      expect(tiles()).toHaveLength(tileLimit)
+      press(root, '.cb-main > small .cb-more')
+      expect(tiles()).toHaveLength(tileLimit + 4)
+      map.update(codebaseHistory([commit('c1', '2025-01-05', files)], 7))
+      expect(tiles()).toHaveLength(tileLimit)
     })
 
     it('should show an empty history without mounting a chart', () => {

@@ -27,6 +27,27 @@ export function reveal(items: readonly Element[]) {
   })
 }
 
+const running = new WeakMap<HTMLElement, { cancel: () => unknown }>()
+
+/**
+ * Stop a count that is still running on an element.
+ * @param node - Element showing a number.
+ */
+function halt(node: HTMLElement) {
+  running.get(node)?.cancel()
+  running.delete(node)
+}
+
+/**
+ * Show final text at once, so a count still running cannot write over it.
+ * @param node - Element showing a number.
+ * @param text - Text to show.
+ */
+export function showText(node: HTMLElement, text: string) {
+  halt(node)
+  node.textContent = text
+}
+
 /**
  * Decide whether a number should change without animation.
  * @param from - Value currently shown.
@@ -50,13 +71,29 @@ export function countTo(
 ) {
   const from = Number(node.dataset.value ?? to)
   node.dataset.value = String(to)
+  halt(node)
   if (still(from, to)) {
     node.textContent = format(to)
     return
   }
-  const state = { value: from }
-  animate(state, {
-    value: to,
+  running.set(node, count(node, { from, to }, format))
+}
+
+/**
+ * Animate a displayed number between two values.
+ * @param node - Element showing the number.
+ * @param range - Value shown now and value to reach.
+ * @param format - Convert a number to display text.
+ * @returns The running animation.
+ */
+function count(
+  node: HTMLElement,
+  range: { from: number; to: number },
+  format: (value: number) => string,
+) {
+  const state = { value: range.from }
+  return animate(state, {
+    value: range.to,
     duration: 350,
     ease: 'outCubic',
     /** Show the value reached so far. */
@@ -65,7 +102,7 @@ export function countTo(
     },
     /** Finish on the exact target text. */
     onComplete: () => {
-      node.textContent = format(to)
+      node.textContent = format(range.to)
     },
   })
 }

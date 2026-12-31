@@ -124,18 +124,25 @@ const deltaOf = (file: ChangedFile) => file.complexity?.delta ?? 0
  * Give a file its share of a counted revision.
  * @param file - Changed file.
  * @param facts - Revision-wide facts from {@link commitFacts}.
- * @returns Complexity, corrective, untested and churn amounts.
+ * @returns Complexity, findings, corrective, untested and churn amounts.
  */
 function shares(file: ChangedFile, facts: Facts) {
   return {
     delta: deltaOf(file),
+    findings: facts.located.get(file.path) ?? 0,
     corrective: facts.corrective,
     untested: file.role === 'source' ? facts.untested : 0,
     churn: file.added + file.deleted,
   }
 }
 
-const uncounted = { delta: 0, corrective: 0, untested: 0, churn: 0 }
+const uncounted = {
+  delta: 0,
+  findings: 0,
+  corrective: 0,
+  untested: 0,
+  churn: 0,
+}
 
 /**
  * Place one changed file on the period axis with its share of each concern.
@@ -157,7 +164,6 @@ export function fileChange(
     added: file.added,
     deleted: file.deleted,
     after: levelOf(file),
-    findings: facts.located.get(file.path) ?? 0,
     ...(facts.counted ? shares(file, facts) : uncounted),
   }
 }
@@ -193,7 +199,7 @@ export function emptyPulse(): Pulse {
  */
 function commitAmounts(commit: Commit, facts: Facts): Record<EventKey, number> {
   return {
-    findings: commit.findings.length,
+    findings: facts.counted ? commit.findings.length : 0,
     corrective: facts.corrective,
     untested: facts.untested,
     churn: facts.counted ? commit.added + commit.deleted : 0,

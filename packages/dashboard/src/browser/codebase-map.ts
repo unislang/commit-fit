@@ -63,6 +63,30 @@ export interface MapState {
   color: ColorMode
   concern: ConcernKey
   playing: boolean
+  pages: number
+}
+
+type Steps = ReturnType<typeof pathTrajectory>
+const traces = new WeakMap<CodebaseHistory, Map<string, Steps>>()
+
+/**
+ * Trace a path once per history and concern, since moving through time does not change it.
+ * @param history - Indexed file revisions.
+ * @param path - Folder or file path.
+ * @param concern - Concern to follow.
+ * @returns The remembered trajectory of the path.
+ */
+function trajectory(
+  history: CodebaseHistory,
+  path: string,
+  concern: ConcernKey,
+) {
+  const cache = traces.get(history) ?? new Map<string, Steps>()
+  traces.set(history, cache)
+  const key = concern + ':' + path
+  const steps = cache.get(key) ?? pathTrajectory(history, path, concern)
+  cache.set(key, steps)
+  return steps
 }
 
 /**
@@ -77,7 +101,9 @@ export function mapModel(state: MapState): MapModel {
   const focus =
     [...nodes, ...ranked].find((n) => n.path === selected) ??
     folderSummary(folder, nodes)
-  const steps = focus.path ? pathTrajectory(history, focus.path, concern) : []
+  const steps = focus.path ? trajectory(history, focus.path, concern) : []
+  const tiles = tileLimit * state.pages
+  const rows = rankLimit * state.pages
   return {
     periods: history.periods,
     index,
@@ -86,10 +112,10 @@ export function mapModel(state: MapState): MapModel {
     mode: state.mode,
     color: state.color,
     concern,
-    nodes: nodes.slice(0, tileLimit),
-    hiddenNodes: Math.max(0, nodes.length - tileLimit),
-    ranked: ranked.slice(0, rankLimit),
-    hiddenRanked: Math.max(0, ranked.length - rankLimit),
+    nodes: nodes.slice(0, tiles),
+    hiddenNodes: Math.max(0, nodes.length - tiles),
+    ranked: ranked.slice(0, rows),
+    hiddenRanked: Math.max(0, ranked.length - rows),
     focus,
     trail: steps.map((step) => step.total),
     everChanged: [...new Set(steps.flatMap((step) => step.commits))],
@@ -107,6 +133,7 @@ class CodebaseMap {
     color: 'level',
     concern: 'complexity',
     playing: false,
+    pages: 1,
   }
   private model = mapModel(this.state)
   private chart: ReturnType<typeof init> | undefined
@@ -143,7 +170,19 @@ class CodebaseMap {
        * @param folder - Folder path, or empty for the repository.
        */
       go: (folder) => {
-        this.change({ folder, selected: '' })
+        this.change({ folder, selected: '', pages: 1 })
+      },
+      /**
+       * Open a folder on the map with one of its files still selected.
+       * @param folder - Folder path, or empty for the repository.
+       * @param selected - File to keep in the detail panel.
+       */
+      locate: (folder, selected) => {
+        this.change({ folder, selected, mode: 'map', pages: 1 })
+      },
+      /** Show one more page of tiles and ranked files. */
+      more: () => {
+        this.change({ pages: this.state.pages + 1 }, false)
       },
       /**
        * Select a path, or clear it when it is already selected.
@@ -205,8 +244,18 @@ class CodebaseMap {
     this.draw()
   }
 
-  /** Advance one period, stopping at the newest. */
+  /** Stop playback and show the stopped controls. */
+  private stop() {
+    this.pause()
+    this.draw()
+  }
+
+  /** Advance one period, stopping at the newest or when the map is no longer on screen. */
   private tick() {
+    if (this.root.closest('[hidden]')) {
+      this.stop()
+      return
+    }
     if (this.state.index + 1 >= this.last()) this.pause()
     this.seek(this.state.index + 1)
   }
@@ -214,8 +263,7 @@ class CodebaseMap {
   /** Start from the oldest period when already at the end, or pause. */
   private toggle() {
     if (this.state.playing) {
-      this.pause()
-      this.draw()
+      this.stop()
       return
     }
     if (this.state.index >= this.last()) this.state.index = -1
@@ -293,6 +341,7 @@ class CodebaseMap {
     this.pause()
     this.state.history = history
     this.state.selected = ''
+    this.state.pages = 1
     this.seek(history.periods.length - 1)
   }
 

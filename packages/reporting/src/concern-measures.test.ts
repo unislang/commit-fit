@@ -191,7 +191,10 @@ describe('concern-measures.ts', () => {
     })
 
     it('should keep a baseline level without counting change', () => {
-      const row = commit([source], { baseline: { findings: [] } })
+      const row = commit([source], {
+        baseline: { findings: [] },
+        findings: [finding('src/a.ts')],
+      })
       const measured = {
         ...source,
         complexity: { before: 0, after: 9, delta: 9, functions: [] },
@@ -200,6 +203,7 @@ describe('concern-measures.ts', () => {
       expect(fileChange(row, measured, 0, commitFacts(row))).toMatchObject({
         after: 9,
         delta: 0,
+        findings: 0,
         corrective: 0,
         untested: 0,
         churn: 0,
@@ -257,7 +261,10 @@ describe('concern-measures.ts', () => {
     it('should leave a quiet or baseline revision out of the evidence', () => {
       const pulse = emptyPulse()
       const quiet = commit([test], { added: 0, deleted: 0 })
-      const baseline = commit([source], { baseline: { findings: [] } })
+      const baseline = commit([source], {
+        baseline: { findings: [] },
+        findings: [finding('src/a.ts')],
+      })
 
       tally(pulse, quiet, commitFacts(quiet))
       tally(pulse, baseline, commitFacts(baseline))

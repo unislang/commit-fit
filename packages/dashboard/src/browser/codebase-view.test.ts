@@ -75,6 +75,8 @@ describe('codebase-view.ts', () => {
     play: vi.fn<() => void>(),
     seek: vi.fn<(index: number) => void>(),
     go: vi.fn<(folder: string) => void>(),
+    locate: vi.fn<(folder: string, path: string) => void>(),
+    more: vi.fn<() => void>(),
     select: vi.fn<(path: string) => void>(),
     setMode: vi.fn<(mode: 'map' | 'list') => void>(),
     setColor: vi.fn<(color: 'level' | 'change') => void>(),
@@ -246,8 +248,10 @@ describe('codebase-view.ts', () => {
         'Top 2 of 5 files by complexity',
       )
       expect(actions.select).toHaveBeenCalledExactlyOnceWith('src/lib/b.ts')
-      expect(actions.setMode).toHaveBeenCalledExactlyOnceWith('map')
-      expect(actions.go).toHaveBeenCalledExactlyOnceWith('src/')
+      press(host, '.cb-rank .cb-more')
+      expect(actions.more).toHaveBeenCalledTimes(1)
+      expect(actions.locate).toHaveBeenCalledTimes(1)
+      expect(actions.go).toHaveBeenCalledTimes(0)
       expect(host.querySelector<HTMLElement>('.cb-plot')?.hidden).toBe(true)
       expect(host.querySelector<HTMLElement>('.cb-browse')?.hidden).toBe(true)
     })

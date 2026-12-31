@@ -17,12 +17,16 @@ describe('motion.ts', async () => {
     onUpdate?: () => void
     onComplete?: () => void
   }
-  const animate = vi.fn<(target: unknown, options: Options) => void>()
+  const cancel = vi.fn()
+  const animate = vi.fn<
+    (target: unknown, options: Options) => { cancel: () => void }
+  >(() => ({ cancel }))
   const stagger = vi.fn((step: number) => 'stagger:' + String(step))
 
   vi.doMock('animejs', () => ({ animate, stagger }))
 
-  const { countTo, motionAllowed, reveal } = await import('./motion.js')
+  const { countTo, motionAllowed, reveal, showText } =
+    await import('./motion.js')
 
   /**
    * Set the system motion preference for one test.
@@ -129,6 +133,34 @@ describe('motion.ts', async () => {
       expect(node.textContent).toBe('7 items')
       options?.onComplete?.()
       expect(node.textContent).toBe('10 items')
+    })
+
+    it('should stop the earlier count before starting another', () => {
+      prefer(true)
+      const node = document.createElement('strong')
+      node.dataset.value = '4'
+
+      countTo(node, 10, format)
+      expect(cancel).toHaveBeenCalledTimes(0)
+      countTo(node, 12, format)
+
+      expect(cancel).toHaveBeenCalledTimes(1)
+      expect(animate).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  describe('showText', () => {
+    it('should stop a running count and show the text at once', () => {
+      prefer(true)
+      const node = document.createElement('strong')
+      node.dataset.value = '4'
+      countTo(node, 10, format)
+
+      showText(node, 'none')
+      showText(node, 'none')
+
+      expect(node.textContent).toBe('none')
+      expect(cancel).toHaveBeenCalledExactlyOnceWith()
     })
   })
 })

@@ -274,6 +274,14 @@ function ranking(model: MapModel, actions: MapActions) {
           : 'No files here at this period'
       }</small
     >
+    <button
+      class="cb-more"
+      type="button"
+      ?hidden=${!hiddenRanked}
+      @click=${actions.more}
+    >
+      Show more files
+    </button>
   </div>`
 }
 
@@ -354,7 +362,10 @@ export function mapTemplate(model: MapModel, actions: MapActions) {
         ${canvas(model)}${ranking(model, actions)}${key(model)}
         <small ?hidden=${model.mode !== 'map' || !model.hiddenNodes}
           >Showing the ${number(model.nodes.length)} largest of
-          ${number(model.nodes.length + model.hiddenNodes)} entries</small
+          ${number(model.nodes.length + model.hiddenNodes)} entries
+          <button class="cb-more" type="button" @click=${actions.more}>
+            Show more
+          </button></small
         >
       </div>
       ${detail(model, actions)}

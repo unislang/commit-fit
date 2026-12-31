@@ -145,6 +145,10 @@ describe('growth-panel.ts', async () => {
       click?.({ name: '2025-01' })
       click?.({ name: 'unknown' })
       press('#growth-toggle')
+      panel.update(totals, 'churn')
+      expect(
+        document.querySelector('#growth-toggle')?.getAttribute('aria-label'),
+      ).toBe('View chart for Change volume over time')
       press('#growth-data button')
       press('#growth-peak')
 

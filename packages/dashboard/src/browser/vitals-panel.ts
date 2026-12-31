@@ -2,7 +2,7 @@
 import { html, nothing, render } from 'lit-html'
 import type { Vital, VitalKey, Vitals } from '@commit-fit/reporting'
 import { number } from './locale.js'
-import { countTo, reveal } from './motion.js'
+import { countTo, reveal, showText } from './motion.js'
 import { sparkline } from './sparkline.js'
 
 type Open = (label: string, ids: string[]) => void
@@ -179,7 +179,7 @@ function windowText(data: Vitals) {
 function fill(value: HTMLElement, vital: Vital) {
   if (vital.current === null) {
     delete value.dataset.value
-    value.textContent = '—'
+    showText(value, '—')
     return
   }
   countTo(value, vital.current, (n) => vitalValue(vital.key, n))

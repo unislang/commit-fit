@@ -97,7 +97,7 @@ class GrowthPanel {
     requiredElement('#growth-title').textContent = title
     button('#growth-toggle').setAttribute(
       'aria-label',
-      'View data for ' + title,
+      (this.plot.hidden ? 'View chart' : 'View data') + ' for ' + title,
     )
     requiredElement('#growth-method').textContent =
       concernCopy[key].method +

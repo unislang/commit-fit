@@ -61,6 +61,8 @@ describe('codebase-detail.ts', () => {
     play: vi.fn<() => void>(),
     seek: vi.fn<(index: number) => void>(),
     go: vi.fn<(folder: string) => void>(),
+    locate: vi.fn<(folder: string, path: string) => void>(),
+    more: vi.fn<() => void>(),
     select: vi.fn<(path: string) => void>(),
     setMode: vi.fn<(mode: 'map' | 'list') => void>(),
     setColor: vi.fn<(color: 'level' | 'change') => void>(),
@@ -153,8 +155,11 @@ describe('codebase-detail.ts', () => {
 
       host.querySelector<HTMLElement>('.cb-locate')?.click()
 
-      expect(actions.setMode).toHaveBeenCalledExactlyOnceWith('map')
-      expect(actions.go).toHaveBeenCalledExactlyOnceWith('src/')
+      expect(actions.locate).toHaveBeenCalledExactlyOnceWith(
+        'src/',
+        model().focus.path,
+      )
+      expect(actions.go).toHaveBeenCalledTimes(0)
     })
 
     it('should describe an unchanged repository without actions or history', () => {

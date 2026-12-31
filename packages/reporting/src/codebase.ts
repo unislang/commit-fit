@@ -76,12 +76,13 @@ export function ordered(commits: readonly Commit[]) {
 
 /**
  * Measure the time covered by dated revisions.
- * @param rows - Revisions paired with their timestamp.
+ * @param rows - Revisions paired with their timestamp, oldest first.
  * @returns Days between the oldest and the newest, or zero for an empty history.
  */
 function spanDays(rows: ReturnType<typeof ordered>) {
-  const times = rows.map((row) => row.at)
-  return rows.length ? (Math.max(...times) - Math.min(...times)) / day : 0
+  const first = rows.at(0)
+  const last = rows.at(-1)
+  return first && last ? (last.at - first.at) / day : 0
 }
 
 const scales: readonly (readonly [number, Precision])[] = [
