@@ -8,14 +8,27 @@ describe('index.ts', () => {
 
   afterEach(vi.restoreAllMocks)
 
-  describe.each([
-    ['reportSchema', reportSchema],
-    ['reviewSchema', reviewSchema],
-    ['matchesSearch', matchesSearch],
-    ['bucket', bucket],
-  ])('%s', (_name, member) => {
-    it('should be exposed', () => {
-      expect(member).toBeDefined()
+  describe('reportSchema', () => {
+    it('should expose the report contract', () => {
+      expect(reportSchema.safeParse(null).success).toBe(false)
+    })
+  })
+
+  describe('reviewSchema', () => {
+    it('should expose the review contract', () => {
+      expect(reviewSchema.safeParse({}).success).toBe(false)
+    })
+  })
+
+  describe('matchesSearch', () => {
+    it('should expose search matching', () => {
+      expect(matchesSearch).toBeTypeOf('function')
+    })
+  })
+
+  describe('bucket', () => {
+    it('should expose date bucketing', () => {
+      expect(bucket).toBeTypeOf('function')
     })
   })
 })
