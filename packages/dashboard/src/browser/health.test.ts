@@ -7,6 +7,52 @@ import { defaults, type Report } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('health.ts', () => {
+  /**
+   * Require a default rule whose conditions must all hold.
+   * @returns Rule and its conditions.
+   * @throws When the default policy has no such rule.
+   */
+  function allRule() {
+    const rule = defaults.health.rules[0]
+    if (!rule || !('all' in rule.conditions)) throw Error('Missing rule')
+    return { rule, all: rule.conditions.all }
+  }
+
+  /**
+   * Require the dependency inventory panel.
+   * @param root - Health section.
+   * @returns Third panel of the section.
+   */
+  function inventory(root: HTMLElement) {
+    const panel = root.querySelectorAll('article')[2]
+    assertFixture(panel)
+    return panel
+  }
+
+  /**
+   * Choose every option of every filter in turn.
+   * @param root - Health section.
+   */
+  function cycleFilters(root: HTMLElement) {
+    for (const control of root.querySelectorAll('select'))
+      for (const option of control.options) {
+        control.value = option.value
+        control.dispatchEvent(new Event('change'))
+      }
+  }
+
+  /**
+   * Type one term into every search field.
+   * @param root - Health section.
+   * @param term - Search text.
+   */
+  function search(root: HTMLElement, term: string) {
+    for (const control of root.querySelectorAll('input')) {
+      control.value = term
+      control.dispatchEvent(new Event('input'))
+    }
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -47,14 +93,20 @@ describe('health.ts', () => {
       expect(root.textContent).toContain('Review → Unknown')
       expect(root.textContent).toContain('No checks')
       const automation = { workflows: ['build.yml'], dependabot: ['bot.yml'] }
-      for (const item of [
-        automation,
-        { ...automation, comparison: { captured: 'now', keys: null } },
-      ])
-        showHealth(root, { ...report, automation: item }, open)
+      showHealth(root, { ...report, automation }, open)
+      showHealth(
+        root,
+        {
+          ...report,
+          automation: {
+            ...automation,
+            comparison: { captured: 'now', keys: null },
+          },
+        },
+        open,
+      )
       root.replaceChildren()
-      const rule = defaults.health.rules[0]
-      assertFixture(!(!rule || !('all' in rule.conditions)))
+      const { rule, all } = allRule()
       const facts = {
         [rule.id]: {
           value: 1,
@@ -70,7 +122,7 @@ describe('health.ts', () => {
             {
               ...rule,
               status: 'unknown',
-              conditions: { any: rule.conditions.all },
+              conditions: { any: all },
               observations: {},
             },
           ],
@@ -114,20 +166,13 @@ describe('health.ts', () => {
       )
       root.querySelector('details button')?.dispatchEvent(new Event('click'))
       expect(open).toHaveBeenCalledExactlyOnceWith('one')
-      const inventory = root.querySelectorAll('article')[2]
-      expect(inventory?.querySelectorAll('tbody tr')).toHaveLength(20)
-      inventory?.querySelectorAll('button')[1]?.click()
-      expect(inventory?.querySelectorAll('tbody tr')).toHaveLength(4)
+      const packages = inventory(root)
+      expect(packages.querySelectorAll('tbody tr')).toHaveLength(20)
+      packages.querySelectorAll('button')[1]?.click()
+      expect(packages.querySelectorAll('tbody tr')).toHaveLength(4)
       expect(root.textContent).toContain('sample23')
-      for (const control of root.querySelectorAll('select'))
-        for (const option of control.options) {
-          control.value = option.value
-          control.dispatchEvent(new Event('change'))
-        }
-      for (const control of root.querySelectorAll('input')) {
-        control.value = 'sample0'
-        control.dispatchEvent(new Event('input'))
-      }
+      cycleFilters(root)
+      search(root, 'sample0')
       expect(root.textContent).toContain('sample0')
     })
   })

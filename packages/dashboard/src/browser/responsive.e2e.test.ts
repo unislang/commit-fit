@@ -58,6 +58,19 @@ test.describe('main.ts', () => {
     if (route === 'reports')
       await expect(page.locator('#reports .brief').first()).toBeVisible()
   }
+
+  /**
+   * Resize through every tested viewport and check that the current view fits each one.
+   * @param page - Local report showing the view under test.
+   * @returns Promise resolving after the view fits all viewports.
+   */
+  async function fitsEveryViewport(page: Page) {
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport)
+      await fits(page)
+    }
+  }
+
   test.describe('pageNavigation', () => {
     // Visit each view in both orientations.
     // Horizontal overflow belongs inside a scrollable data region, never on the document.
@@ -66,10 +79,7 @@ test.describe('main.ts', () => {
     }) => {
       await page.goto(demo)
       await expect(page.locator('#overview')).toBeVisible()
-      for (const viewport of viewports) {
-        await page.setViewportSize(viewport)
-        await fits(page)
-      }
+      await fitsEveryViewport(page)
       for (const route of [
         'trends',
         'health',
@@ -80,10 +90,7 @@ test.describe('main.ts', () => {
         await page.locator('#' + route + 'Link').click()
         await expect(page.locator('#' + route)).toBeVisible()
         await prepareRoute(page, route)
-        for (const viewport of viewports) {
-          await page.setViewportSize(viewport)
-          await fits(page)
-        }
+        await fitsEveryViewport(page)
       }
       expect(await page.pageErrors()).toEqual([])
     })

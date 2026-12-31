@@ -3,6 +3,7 @@
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { activityMap, associations, totals } from './activity-map.js'
 import { analyze } from '@commit-fit/analysis'
+import { ok as assertFixture } from 'node:assert/strict'
 
 describe('activity-map.ts', () => {
   beforeEach(vi.clearAllMocks)
@@ -86,12 +87,14 @@ describe('activity-map.ts', () => {
         5, 0,
       ])
       expect(map('Tag').months).toEqual(['2025-01', '2025-02'])
-      expect(map('Finding', 'Flagged commits').ranked[0]?.label).toBe('a')
-      expect(map('Author', 'Corrective commits').ranked[0]?.rows).toHaveLength(
-        1,
-      )
+      expect(
+        map('Finding', 'Flagged commits').ranked.map((g) => g.label),
+      ).toEqual(['a'])
+      expect(
+        map('Author', 'Corrective commits').ranked.map((g) => g.rows.length),
+      ).toEqual([1])
       for (const g of ['Evidence', 'Replay task'])
-        expect(map(g).ranked[0]?.total).toBe(1)
+        expect(map(g).ranked.map((group) => group.total)).toEqual([1])
       expect(totals(rows)).toEqual([2, 1, 5, 1])
     })
     it('should attribute churn only to the selected files and preserve that scope when drilling down', () => {
@@ -153,17 +156,21 @@ describe('activity-map.ts', () => {
         ['.github', 25],
         ['assets', 0],
       ])
-      const selection = folders[0]?.rows ?? []
-      expect(aggregate('Folder', selection)[0]?.rows[0]).toBe(selection[0])
+      const [top] = folders
+      assertFixture(top)
+      const selection = top.rows
+      const [again] = aggregate('Folder', selection)
+      assertFixture(again)
+      expect(again.rows[0]).toBe(selection[0])
       expect(totals(selection)).toEqual([1, 1, 40, 1])
       expect(aggregate('File', selection).map((g) => g.total)).toEqual([32, 8])
-      expect(aggregate('Author', selection)[0]?.total).toBe(40)
+      expect(aggregate('Author', selection).map((g) => g.total)).toEqual([40])
       expect(aggregate('Project').map((g) => [g.label, g.total])).toEqual([
         ['lib', 40],
         ['.', 25],
       ])
       expect(aggregate('Language').map((g) => g.total)).toEqual([40])
-      expect(aggregate('Author')[0]?.total).toBe(65)
+      expect(aggregate('Author').map((g) => g.total)).toEqual([65])
       expect(commit.files).toHaveLength(4)
     })
   })

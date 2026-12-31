@@ -179,14 +179,17 @@ describe('structure.ts', () => {
           { kind: 'Loop nesting', line: 2, name: 'run', before: 1, after: 2 },
         ],
       })
-      for (const code of [
-        after,
-        'for(;;){function inner(){while(true){}}}',
-        'if(x){} if(y){}',
-      ])
-        expect(
-          compareComplexity({ before: after, after: code }, 'js').observations,
-        ).toBeUndefined()
+      expect(
+        [
+          after,
+          'for(;;){function inner(){while(true){}}}',
+          'if(x){} if(y){}',
+        ].map(
+          (code) =>
+            compareComplexity({ before: after, after: code }, 'js')
+              .observations,
+        ),
+      ).toEqual([undefined, undefined, undefined])
       let c = analyze({
         id: 'id',
         parents: [],
@@ -213,11 +216,11 @@ describe('structure.ts', () => {
           ]),
         { ...defaults.analysis.complexity, longMethodLines: 4, switchCases: 2 },
       )
-      expect(c.files[0]?.complexity?.observations?.map((o) => o.kind)).toEqual([
-        'Long Method',
-        'Nested conditionals',
-        'Switch Statements',
-      ])
+      expect(
+        c.files
+          .flatMap((file) => file.complexity?.observations ?? [])
+          .map((o) => o.kind),
+      ).toEqual(['Long Method', 'Nested conditionals', 'Switch Statements'])
       expect(matchesSearch({ ...c, findings: [] }, 'strategy')).toBe(true)
       expect(c.findings.some((f) => f.rule === 'Long Method')).toBe(true)
     })

@@ -17,6 +17,70 @@ import {
 import { githubEnvironment } from './github-environment.js'
 import { downloadSbom, downloadKeyDates } from './github-metadata.js'
 
+const identityFields = [
+  'id',
+  'ownerId',
+  'branch',
+  'name',
+  'archived',
+  'fork',
+  'disabled',
+  'private',
+] as const
+
+/**
+ * Prefer a configured token to the credential stored by GitHub CLI.
+ * @param config - Validated GitHub options.
+ * @returns Untrimmed token text, empty when no credential exists.
+ * @throws For unreadable files, invalid token format or missing required credentials.
+ */
+function readToken(config: GitHubSettings) {
+  const env = githubEnvironment(config)
+  return (
+    env.GH_TOKEN ??
+    env.GH_ENTERPRISE_TOKEN ??
+    spawnSync(
+      config.executable,
+      ['auth', 'token', '--hostname', config.hostname],
+      { env, encoding: 'utf8', windowsHide: true },
+    ).stdout
+  )
+}
+
+/**
+ * Resolve the credential for REST reads on the configured host.
+ * @param config - Validated GitHub options.
+ * @returns Trimmed token.
+ * @throws If neither a configured token nor a stored credential is available.
+ */
+function accessToken(config: GitHubSettings) {
+  const token = readToken(config)
+  if (!token || !token.trim())
+    throw Error('GitHub access requires a token or GitHub CLI login')
+  return token.trim()
+}
+
+/**
+ * Name the listing of one organization or of everything the account can see.
+ * @param owner - Organization login, empty for account-wide discovery.
+ * @returns Relative list endpoint.
+ */
+function listing(owner: string) {
+  return owner ? 'orgs/' + owner + '/repos' : 'user/repos'
+}
+
+/**
+ * Tolerate a failed listing only for a named organization.
+ * @param owner - Organization login, empty for account-wide discovery.
+ * @param error - Listing failure.
+ * @returns The organization to record as a visibility gap.
+ * @throws The original failure for account-wide discovery.
+ */
+function gapOwner(owner: string, error: unknown) {
+  if (!owner) throw error
+  return owner
+}
+
 /**
  * Bind discovery, credentials and Git transfers to one host.
  * @param config - Validated GitHub options.
@@ -33,19 +97,7 @@ export function github(config: GitHubSettings, cache?: CacheSettings) {
    * @throws If neither a configured token nor a stored credential is available.
    */
   function rest() {
-    if (session) return session
-    const env = githubEnvironment(config)
-    const token =
-      env.GH_TOKEN ??
-      env.GH_ENTERPRISE_TOKEN ??
-      spawnSync(executable, ['auth', 'token', '--hostname', server], {
-        env,
-        encoding: 'utf8',
-        windowsHide: true,
-      }).stdout
-    if (!token || !token.trim())
-      throw Error('GitHub access requires a token or GitHub CLI login')
-    session = githubRest(config, token.trim(), undefined, cache)
+    session ??= githubRest(config, accessToken(config), undefined, cache)
     return session
   }
   const login = z.object({ login: z.string().min(1) })
@@ -85,6 +137,44 @@ export function github(config: GitHubSettings, cache?: CacheSettings) {
       private: data.private,
     })
   }
+  /**
+   * Download the dependency graph only when the policy requests it.
+   * @param repo - Validated owner and repository.
+   * @returns The SBOM with its provenance, or undefined when not requested.
+   * @throws For missing credentials or a failed export.
+   */
+  async function sbom(repo: string) {
+    return config.sbom ? downloadSbom(rest(), repo, server) : undefined
+  }
+  /**
+   * Compare secret dates only when the policy requests it.
+   * @param repo - Validated owner and repository.
+   * @returns Timestamped comparisons, or undefined when not requested.
+   * @throws For missing credentials.
+   */
+  async function keyDates(repo: string) {
+    return config.compareSecrets ? downloadKeyDates(rest(), repo) : undefined
+  }
+  /**
+   * Add one owner's repositories by ID, or note the organization as a gap.
+   * @param owner - Organization login, empty for account-wide discovery.
+   * @param found - Repositories by ID, extended in place.
+   * @param gaps - Organizations that could not be listed, extended in place.
+   * @returns A promise resolving when the owner has been processed.
+   * @throws If account-wide discovery fails.
+   */
+  async function collect(
+    owner: string,
+    found: Map<string, GithubRepository>,
+    gaps: string[],
+  ) {
+    try {
+      const rows = (await rest().pages(listing(owner))).map(parse)
+      for (const item of rows) found.set(item.id, item)
+    } catch (error) {
+      gaps.push(gapOwner(owner, error))
+    }
+  }
   return {
     /**
      * Start the GitHub CLI browser authorization flow.
@@ -116,14 +206,7 @@ export function github(config: GitHubSettings, cache?: CacheSettings) {
     async metadata(name: string): Promise<ScanInputs> {
       if (!config.sbom && !config.compareSecrets) return {}
       const repo = repositoryName.parse(name)
-      return {
-        sbom: config.sbom
-          ? await downloadSbom(rest(), repo, server)
-          : undefined,
-        comparison: config.compareSecrets
-          ? await downloadKeyDates(rest(), repo)
-          : undefined,
-      }
+      return { sbom: await sbom(repo), comparison: await keyDates(repo) }
     },
     status,
     /**
@@ -139,16 +222,8 @@ export function github(config: GitHubSettings, cache?: CacheSettings) {
       ]
       const gaps: string[] = []
       const found = new Map<string, GithubRepository>()
-      for (const owner of owners.length ? owners : ['']) {
-        const endpoint = owner ? 'orgs/' + owner + '/repos' : 'user/repos'
-        try {
-          const rows = (await rest().pages(endpoint)).map(parse)
-          for (const item of rows) found.set(item.id, item)
-        } catch (error) {
-          if (!owner) throw error
-          gaps.push(owner)
-        }
-      }
+      for (const owner of owners.length ? owners : [''])
+        await collect(owner, found, gaps)
       return githubInventorySchema.parse({
         schemaVersion: 1,
         hostname: server,
@@ -169,16 +244,7 @@ export function github(config: GitHubSettings, cache?: CacheSettings) {
       const live = parse(
         (await rest().get('repos/' + repositoryName.parse(entry.name))).data,
       )
-      if (
-        live.id !== entry.id ||
-        live.ownerId !== entry.ownerId ||
-        live.branch !== entry.branch ||
-        live.name !== entry.name ||
-        live.archived !== entry.archived ||
-        live.fork !== entry.fork ||
-        live.disabled !== entry.disabled ||
-        live.private !== entry.private
-      )
+      if (identityFields.some((field) => live[field] !== entry[field]))
         throw Error(
           'Repository changed since discovery. Refresh the inventory.',
         )

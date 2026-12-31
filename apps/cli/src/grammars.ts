@@ -46,6 +46,18 @@ export function locator(exists = existsSync) {
 }
 
 /**
+ * List the grammar languages a policy measures, in a stable order.
+ * @param policy - Complexity settings whose language rules select grammars.
+ * @returns Distinct grammar syntaxes, empty when measurement is off.
+ */
+function grammarSyntaxes(policy: ComplexitySettings) {
+  if (!policy.enabled) return []
+  return [...new Set(policy.languages.map((rule) => rule.syntax))]
+    .filter((syntax) => !isScriptSyntax(syntax))
+    .sort()
+}
+
+/**
  * Create a grammar loader that shares each set of grammars across scans.
  * @param load - Tree-sitter loader, replaceable in tests.
  * @returns A function that loads the grammars a policy needs.
@@ -60,10 +72,8 @@ export function grammarLoader(load: GrammarLoad) {
    * @throws When the runtime or a grammar cannot be loaded.
    */
   return async (policy: ComplexitySettings) => {
-    const syntaxes = [...new Set(policy.languages.map((rule) => rule.syntax))]
-      .filter((syntax) => !isScriptSyntax(syntax))
-      .sort()
-    if (!policy.enabled || !syntaxes.length) return undefined
+    const syntaxes = grammarSyntaxes(policy)
+    if (!syntaxes.length) return undefined
     const key = syntaxes.join(',')
     const pending =
       loads.get(key) ??

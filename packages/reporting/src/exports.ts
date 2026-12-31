@@ -13,8 +13,39 @@ type Cell = string | number | undefined
 function cell(value: Cell) {
   if (value === undefined) return ''
   if (typeof value === 'number') return String(value)
+  return quoted(value)
+}
+
+/**
+ * Quote text, escape embedded quotes and prefix anything a spreadsheet would evaluate.
+ * @param value - Git or review text.
+ * @returns One quoted CSV field.
+ */
+function quoted(value: string) {
   const prefix = /^(?:[\t\r\n]|\s*[=+@-])/.test(value) ? "'" : ''
   return '"' + prefix + value.replaceAll('"', '""') + '"'
+}
+
+/**
+ * Read named fields from an optional record.
+ * @param record - Evidence that older reports may lack.
+ * @param keys - Fields in column order.
+ * @returns One value per field, each unavailable when the record is absent.
+ */
+function fields<T, K extends keyof T>(
+  record: T | undefined,
+  keys: readonly K[],
+) {
+  return keys.map((key) => record?.[key])
+}
+
+/**
+ * Leave an unmeasured value blank.
+ * @param value - Measurement, or null when unknown.
+ * @returns The measurement, or an unavailable cell.
+ */
+function known<T>(value: T | null) {
+  return value ?? undefined
 }
 
 /**
@@ -45,14 +76,9 @@ export function findingsCsv(queue: readonly ReviewItem[]) {
       f.priority,
       f.severity,
       f.rule,
-      f.location?.path,
-      f.location?.line,
-      f.location?.symbol,
-      f.location?.before,
-      f.location?.after,
+      ...fields(f.location, ['path', 'line', 'symbol', 'before', 'after']),
       f.occurrences,
-      f.later?.id,
-      f.later?.after,
+      ...fields(f.later, ['id', 'after']),
       f.detail,
       f.reason,
     ]),
@@ -91,8 +117,8 @@ export function gradeCsv(result: RepositoryGrade) {
         return [
           result.policy.version,
           key,
-          period.fromExclusive ?? undefined,
-          period.through ?? undefined,
+          known(period.fromExclusive),
+          known(period.through),
           period.grade,
           period.confidence,
           key === 'current' ? result.movement : undefined,
@@ -101,7 +127,7 @@ export function gradeCsv(result: RepositoryGrade) {
           value.possible,
           value.measured.length,
           value.flagged.length,
-          value.rate ?? undefined,
+          known(value.rate),
           value.critical.length,
         ]
       })

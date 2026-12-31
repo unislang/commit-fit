@@ -46,6 +46,24 @@ describe('replay-outcomes.ts', () => {
     ],
   }
 
+  /**
+   * List the status of every assessed row in display order.
+   * @param result - Assessment of one replay task.
+   * @returns Row statuses.
+   */
+  function statuses(result: ReturnType<typeof replayOutcomes>) {
+    return result.rows.map((row) => row.status)
+  }
+
+  /**
+   * List the candidate reading of every assessed row in display order.
+   * @param result - Assessment of one replay task.
+   * @returns Current values, null when unavailable.
+   */
+  function currents(result: ReturnType<typeof replayOutcomes>) {
+    return result.rows.map((row) => row.current)
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -61,10 +79,10 @@ describe('replay-outcomes.ts', () => {
         waste: 50,
         tokens: 60,
       })
-      expect(result.rows[0]?.status).toBe('Below norm')
-      expect(result.rows[1]?.status).toBe('Trade-off')
-      expect(result.rows[3]?.status).toBe('Below norm')
-      expect(result.rows.at(-1)?.status).toBe('Insufficient data')
+      expect(statuses(result)[0]).toBe('Below norm')
+      expect(statuses(result)[1]).toBe('Trade-off')
+      expect(statuses(result)[3]).toBe('Below norm')
+      expect(statuses(result).at(-1)).toBe('Insufficient data')
       const win = replayOutcomes(
         {
           ...task,
@@ -73,8 +91,8 @@ describe('replay-outcomes.ts', () => {
         },
         2,
       )
-      expect(win.rows.at(-1)?.status).toBe('Above norm')
-      expect(win.rows[0]?.status).toBe('In range')
+      expect(statuses(win).at(-1)).toBe('Above norm')
+      expect(statuses(win)[0]).toBe('In range')
     })
     it('should not invent successful costs or savings for incomplete or absent evidence', () => {
       const absent = replayOutcomes({ ...task, trials: [] }, 2)
@@ -87,7 +105,7 @@ describe('replay-outcomes.ts', () => {
       expect(result.candidate.tools).toBeNull()
       expect(result.candidate.waste).toBeNull()
       expect(result.baseline.pass).toBeNull()
-      expect(result.rows.at(-1)?.current).toBeNull()
+      expect(currents(result).at(-1)).toBeNull()
       const missing = replayOutcomes(
         {
           ...task,
@@ -98,7 +116,7 @@ describe('replay-outcomes.ts', () => {
       )
       expect(missing.candidate.tokens).toBeNull()
       expect(missing.candidate.coverage).toBe(50)
-      expect(missing.rows.at(-1)?.current).toBe(3)
+      expect(currents(missing).at(-1)).toBe(3)
     })
     it('should prevent a forged complexity win and withhold premature acceptance warnings', () => {
       const increased = { ...candidate, complexity: 12 }
@@ -141,7 +159,7 @@ describe('replay-outcomes.ts', () => {
         expect(row.name.length).toBeGreaterThan(3)
         expect(row.action.length).toBeGreaterThan(12)
       }
-      expect(result.rows.at(-1)?.paired).toBe(true)
+      expect(result.rows.map((r) => r.paired).at(-1)).toBe(true)
       const partial = replayOutcomes(
         {
           ...task,
@@ -157,7 +175,7 @@ describe('replay-outcomes.ts', () => {
         2,
       )
       expect(partial.candidate.coverage).toBeCloseTo(200 / 3)
-      expect(partial.rows[6]?.status).toBe('Below norm')
+      expect(statuses(partial)[6]).toBe('Below norm')
       expect(
         replayOutcomes(
           { ...task, trials: [trial, candidate, candidate] },
@@ -173,8 +191,8 @@ describe('replay-outcomes.ts', () => {
       }))
       const both = replayOutcomes({ ...task, trials: failed }, 2)
       expect(both.noPasses).toBe(true)
-      expect(both.rows[0]?.status).toBe('Below norm')
-      expect(both.rows[1]?.current).toBeNull()
+      expect(statuses(both)[0]).toBe('Below norm')
+      expect(currents(both)[1]).toBeNull()
       expect(both.reportedOnly).toBe(false)
       expect(replayOutcomes({ ...task, trials: [] }, 2).noPasses).toBe(false)
       expect(replayOutcomes(task, 2).reportedOnly).toBe(true)

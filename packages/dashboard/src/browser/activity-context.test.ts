@@ -1,9 +1,23 @@
 /** @file Verify stable activity comparisons independent of the displayed months. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
-import { monthlyContext } from './activity-context.js'
+import { ok as assertFixture } from 'node:assert/strict'
+import { monthlyContext, type MonthContext } from './activity-context.js'
 
 describe('activity-context.ts', () => {
+  /**
+   * Require the comparison computed for a month.
+   * @param result - Comparisons by month key.
+   * @param month - Month key to read.
+   * @returns The comparison for that month.
+   * @throws If the month was not classified.
+   */
+  function contextOf(result: ReadonlyMap<string, MonthContext>, month: string) {
+    const context = result.get(month)
+    assertFixture(context)
+    return context
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -26,10 +40,10 @@ describe('activity-context.ts', () => {
             ['2025-01', 3],
           ]),
         )
-        expect(result.get('2026-02')?.band).toBe(band)
-        expect(result.get('2026-02')?.explanation).toContain('4 median')
-        expect(result.get('invalid')?.band).toBe('sparse')
-        expect(result.get('2025-03')?.band).toBe('sparse')
+        expect(contextOf(result, '2026-02').band).toBe(band)
+        expect(contextOf(result, '2026-02').explanation).toContain('4 median')
+        expect(contextOf(result, 'invalid').band).toBe('sparse')
+        expect(contextOf(result, '2025-03').band).toBe('sparse')
       }
     })
     it('should limit history to six months, handle ties and avoid a zero denominator', () => {
@@ -40,8 +54,10 @@ describe('activity-context.ts', () => {
         ]),
       )
       const results = monthlyContext(months)
-      expect(results.get('2025-09')?.band).toBe('sparse')
-      expect(results.get('2025-10')?.explanation).toContain('2 median across 6')
+      expect(contextOf(results, '2025-09').band).toBe('sparse')
+      expect(contextOf(results, '2025-10').explanation).toContain(
+        '2 median across 6',
+      )
     })
   })
 })

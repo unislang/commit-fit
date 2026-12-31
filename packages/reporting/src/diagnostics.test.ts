@@ -7,7 +7,7 @@ import {
   type Commit,
   type TaskResult,
 } from '@commit-fit/domain'
-import { diagnostics } from './diagnostics.js'
+import { diagnostics, type Diagnostic } from './diagnostics.js'
 import { replayOutcomes } from './replay-outcomes.js'
 
 describe('diagnostics.ts', () => {
@@ -103,6 +103,18 @@ describe('diagnostics.ts', () => {
   const up = { before: 1, after: 2 },
     down = { before: 2, after: 1 }
 
+  /**
+   * List the evidence of every signal in one diagnostic family.
+   * @param results - Signals returned for a scope.
+   * @param family - Diagnostic category to select.
+   * @returns Evidence strings in reported order.
+   */
+  function evidenceFor(results: Diagnostic[], family: string) {
+    return results
+      .filter((row) => row.family === family)
+      .map((row) => row.evidence)
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -162,20 +174,12 @@ describe('diagnostics.ts', () => {
         expect(result.evidence.length).toBeGreaterThan(12)
         expect(['Measured', 'Review signal']).toContain(result.confidence)
       }
-      const costs = results.find(
-        (row) => row.family === 'Efficiency displacement',
-      )
-      expect(costs?.evidence).toContain('Tool calls per pass rose')
-      expect(costs?.evidence).toContain('Tokens per pass fell')
-      expect(
-        results.find((row) => row.family === 'Repeated failed attempts')
-          ?.evidence,
-      ).toContain('2 failed runs')
-      expect(
-        results
-          .filter((row) => row.family === 'Architectural erosion')
-          .map((row) => row.evidence),
-      ).toEqual([
+      const [costs] = evidenceFor(results, 'Efficiency displacement')
+      expect(costs).toContain('Tool calls per pass rose')
+      expect(costs).toContain('Tokens per pass fell')
+      const [failures] = evidenceFor(results, 'Repeated failed attempts')
+      expect(failures).toContain('2 failed runs')
+      expect(evidenceFor(results, 'Architectural erosion')).toEqual([
         'CI · Diff · cycles 1 → 2',
         'CI · Diff · boundary violations 1 → 2',
       ])

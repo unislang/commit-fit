@@ -14,6 +14,103 @@ import { randomUUID } from 'node:crypto'
 import { resolve, join } from 'node:path'
 import { reportSchema, type Commit } from '@commit-fit/domain'
 
+/** One report file written to the staging directory, with a copy of the version it replaces. */
+type Staged = {
+  source: string
+  destination: string
+  backup: string | undefined
+}
+
+/**
+ * Copy the current version of a report file into the staging directory.
+ * @param destination - Published location of the report file.
+ * @param backup - Staging location for the previous version.
+ * @returns The backup path, or undefined when no previous version exists.
+ * @throws If the destination is not a regular file or cannot be copied.
+ */
+function backUp(destination: string, backup: string) {
+  const old = lstatSync(destination, { throwIfNoEntry: false })
+  if (!old) return undefined
+  if (!old.isFile()) throw Error('Expected a regular report file')
+  copyFileSync(destination, backup)
+  return backup
+}
+
+/**
+ * Write the next version of one report file beside a backup of the current one.
+ * @param out - Report directory dedicated to this invocation.
+ * @param stage - Private staging directory inside the report directory.
+ * @param file - Trusted output name.
+ * @param body - Serialized contents.
+ * @returns Staged source, final destination and optional backup.
+ * @throws For an invalid name, an irregular destination or a write failure.
+ */
+function stageFile(out: string, stage: string, file: string, body: string) {
+  if (!/^[a-z][a-z0-9.-]*\.(json|html|csv)$/.test(file))
+    throw Error('Invalid report filename')
+  const destination = join(out, file)
+  const backup = backUp(destination, join(stage, 'previous-' + file))
+  const source = join(stage, 'next-' + file)
+  writeFileSync(source, body, { flag: 'wx', mode: 0o600 })
+  return { source, destination, backup }
+}
+
+/**
+ * Move staged files into place, remembering each one for a possible rollback.
+ * @param pending - Staged files in publication order.
+ * @param install - Same-volume replacement operation.
+ * @param installed - Files already moved into place, extended in place.
+ * @throws If a file cannot be installed.
+ */
+function installAll(
+  pending: readonly Staged[],
+  install: typeof renameSync,
+  installed: Staged[],
+) {
+  for (const item of pending) {
+    install(item.source, item.destination)
+    installed.push(item)
+  }
+}
+
+/**
+ * Put back the previous version of one installed file, or remove a new file.
+ * @param item - Installed file with its optional backup.
+ * @throws If the file cannot be restored or removed.
+ */
+function restore(item: Staged) {
+  if (item.backup) renameSync(item.backup, item.destination)
+  else rmSync(item.destination, { force: true })
+}
+
+/**
+ * Undo every installed file in reverse order after a failed publication.
+ * @param installed - Files already moved into place.
+ * @param stage - Staging directory holding the backups.
+ * @param error - Failure that interrupted the publication.
+ * @throws If a file cannot be restored, naming where the recovery files remain.
+ */
+function rollBack(installed: Staged[], stage: string, error: unknown) {
+  try {
+    for (const item of installed.reverse()) restore(item)
+  } catch (rollback) {
+    throw new AggregateError(
+      [error, rollback],
+      'Report recovery files retained in ' + stage,
+      { cause: rollback },
+    )
+  }
+}
+
+/**
+ * Remove the staging directory once its files are installed or rolled back.
+ * @param stage - Staging directory.
+ * @throws If the directory cannot be removed.
+ */
+function discard(stage: string) {
+  rmSync(stage, { recursive: true, force: true, maxRetries: 3 })
+}
+
 /**
  * Prepare an entire report before replacing files and restore earlier versions on a write failure.
  * @param out - Report directory dedicated to this invocation.
@@ -28,45 +125,19 @@ export function saveBundle(
 ) {
   mkdirSync(out, { recursive: true })
   const stage = mkdtempSync(join(out, '.commit-fit-stage-'))
-  const installed: { destination: string; backup: string | undefined }[] = []
-  let recovery = false
+  const installed: Staged[] = []
   try {
-    const pending = Object.entries(files).map(([file, body]) => {
-      if (!/^[a-z][a-z0-9.-]*\.(json|html|csv)$/.test(file))
-        throw Error('Invalid report filename')
-      const destination = join(out, file)
-      const old = lstatSync(destination, { throwIfNoEntry: false })
-      if (old && !old.isFile()) throw Error('Expected a regular report file')
-      const backup = old ? join(stage, 'previous-' + file) : undefined
-      if (backup) copyFileSync(destination, backup)
-      const source = join(stage, 'next-' + file)
-      writeFileSync(source, body, { flag: 'wx', mode: 0o600 })
-      return { source, destination, backup }
-    })
-    for (const item of pending) {
-      install(item.source, item.destination)
-      installed.push(item)
-    }
+    const pending = Object.entries(files).map(([file, body]) =>
+      stageFile(out, stage, file, body),
+    )
+    installAll(pending, install, installed)
   } catch (error) {
-    recovery = true
-    try {
-      for (const { backup, destination } of installed.reverse()) {
-        if (backup) renameSync(backup, destination)
-        else rmSync(destination, { force: true })
-      }
-    } catch (rollback) {
-      throw new AggregateError(
-        [error, rollback],
-        'Report recovery files retained in ' + stage,
-        { cause: rollback },
-      )
-    }
-    recovery = false
+    // A failed rollback throws here, which retains the recovery files.
+    rollBack(installed, stage, error)
+    discard(stage)
     throw error
-  } finally {
-    if (!recovery)
-      rmSync(stage, { recursive: true, force: true, maxRetries: 3 })
   }
+  discard(stage)
 }
 /**
  * Replace one report file through a unique sibling temporary file.

@@ -7,6 +7,21 @@ import { patchSignals } from './patch-signals.js'
 
 describe('patch-signals.ts', () => {
   /**
+   * Serve a complete post-image unless a case supplies its own reader.
+   * @param source - Post-image with both context and changed lines.
+   * @param path - File path the post-image belongs to.
+   * @param read - Override for a missing or oversized source batch.
+   * @returns The override, or a reader that returns the post-image.
+   */
+  function reader(
+    source: string,
+    path: string,
+    read?: (paths: string[]) => Map<string, SourcePair>,
+  ) {
+    return read ?? (() => new Map([[path, { before: '', after: source }]]))
+  }
+
+  /**
    * Analyze the selected lines against a complete file on the new side.
    * @param source - Post-image with both context and changed lines.
    * @param path - File path for language and test matching.
@@ -41,9 +56,7 @@ describe('patch-signals.ts', () => {
       null,
       defaults.analysis,
       0,
-      {
-        load: read ?? (() => new Map([[path, { before: '', after: source }]])),
-      },
+      { load: reader(source, path, read) },
     ).findings
   }
 

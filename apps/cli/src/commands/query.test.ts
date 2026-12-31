@@ -124,11 +124,17 @@ describe('query.ts', async () => {
     })
     it('should export comparable contributor rates and keep a filtered singleton unranked', async () => {
       vi.resetModules()
-      const commits = ['a', 'b', 'c'].flatMap((author, index) =>
+      const checks = [{ path: 'checks', role: 'test', added: 1 }]
+      const authors = [
+        { author: 'a', name: '', role: 'source', extra: checks },
+        { author: 'b', name: 'b', role: 'source', extra: [] },
+        { author: 'c', name: 'c', role: 'docs', extra: [] },
+      ]
+      const commits = authors.flatMap(({ author, name, role, extra }) =>
         Array.from({ length: 5 }, (_, i) => ({
           id: author + String(i),
           author,
-          name: index ? author : '',
+          name,
           parents: ['parent'],
           date: '2025-01-01',
           title: 'feat',
@@ -139,12 +145,7 @@ describe('query.ts', async () => {
           summary: '',
           findings: [],
           tags: [author],
-          files: [
-            { path: 'code', role: index === 2 ? 'docs' : 'source', added: 1 },
-            ...(index === 0
-              ? [{ path: 'checks', role: 'test', added: 1 }]
-              : []),
-          ],
+          files: [{ path: 'code', role, added: 1 }, ...extra],
         })),
       )
       vi.doMock('../report-store.js', () => ({

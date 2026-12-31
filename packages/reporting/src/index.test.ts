@@ -6,6 +6,18 @@ import { defaults, type Commit, type Report } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('index.ts', () => {
+  /**
+   * Read the leading entry of a list that the scenario expects to be populated.
+   * @param items - Ranked entries.
+   * @returns The first entry.
+   * @throws If the list is empty.
+   */
+  function first<T>(items: readonly T[]): T {
+    const [item] = items
+    assertFixture(item !== undefined, 'Expected at least one entry')
+    return item
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -131,13 +143,13 @@ describe('index.ts', () => {
       })
       const result = insights(report)
       expect(result.nonMerge).toBe(3)
-      expect(result.panels.matrix[0]?.value).toBe(1)
-      expect(result.panels.matrix[0]?.pathExamples).toEqual(['a'])
-      expect(result.panels.priority[0]?.ids).toEqual(['b'])
-      expect(result.panels.ownership[0]?.value).toBe(2)
-      expect(result.panels.complexity[0]?.value).toBe(8)
+      expect(first(result.panels.matrix).value).toBe(1)
+      expect(first(result.panels.matrix).pathExamples).toEqual(['a'])
+      expect(first(result.panels.priority).ids).toEqual(['b'])
+      expect(first(result.panels.ownership).value).toBe(2)
+      expect(first(result.panels.complexity).value).toBe(8)
       expect(result.panels.security).toHaveLength(2)
-      expect(result.panels.activity[0]?.label).toBe('2026-02')
+      expect(first(result.panels.activity).label).toBe('2026-02')
       expect(result.panels.releases).toHaveLength(2)
       expect(result.panels.experiments).toHaveLength(1)
       expect(insights(report, []).experiments).toEqual([])
@@ -149,9 +161,9 @@ describe('index.ts', () => {
       }
       const extra = insights(report, [wide, wide])
       expect(extra.hubs).toHaveLength(5)
-      expect(extra.hubs[0]?.edges[0]?.count).toBe(2)
-      expect(extra.panels.entropy[0]?.value).toBe(100)
-      expect(extra.panels.coupling[0]?.value).toBe(2)
+      expect(first(first(extra.hubs).edges).count).toBe(2)
+      expect(first(extra.panels.entropy).value).toBe(100)
+      expect(first(extra.panels.coupling).value).toBe(2)
     })
   })
 })

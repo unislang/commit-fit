@@ -80,26 +80,19 @@ export function mappedRevisions(log: string, task: string) {
   return commits
 }
 
+type Git = (...args: string[]) => string
+type Manifest = z.infer<typeof manifestSchema>
+type Range = Readonly<{ base: string; head: string; changed: string[] }>
+
 /**
- * Resolve revisions, instructions and editable task inputs before running any agent.
+ * Bind literal-path Git reads with object substitution disabled.
  * @param repo - Local repository.
- * @param file - Manifest filename.
  * @param settings - Git settings.
- * @returns Validated task contexts, guidance and revision metadata.
- * @throws For invalid tasks, inaccessible files, identical guidance or incompatible history.
+ * @returns Runner that decodes command output.
  */
-export function prepare(repo: string, file: string, settings: Settings) {
-  const manifest = manifestSchema.parse(
-    JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')),
-  )
-  /**
-   * Execute a literal-path Git read with object substitution disabled.
-   * @param args - Git command and arguments.
-   * @returns Decoded command output.
-   * @throws On Git errors or oversized responses.
-   */
-  function git(...args: string[]) {
-    return execFileSync(
+function runner(repo: string, settings: Settings): Git {
+  return (...args) =>
+    execFileSync(
       settings.git.executable,
       ['--no-replace-objects', '--literal-pathspecs', ...args],
       {
@@ -109,17 +102,31 @@ export function prepare(repo: string, file: string, settings: Settings) {
         encoding: 'utf8',
       },
     )
-  }
-  /**
-   * Resolve an operator-supplied ref to a commit object.
-   * @param ref - Git ref or object ID.
-   * @returns Full revision ID.
-   * @throws If the ref cannot resolve to a commit.
-   */
-  const revision = (ref: string) =>
-    git('rev-parse', '--verify', '--end-of-options', ref + '^{commit}').trim()
-  const base = revision(manifest.base)
-  const head = revision(manifest.head)
+}
+/**
+ * Resolve an operator-supplied ref to a commit object.
+ * @param git - Bound Git runner.
+ * @param ref - Git ref or object ID.
+ * @returns Full revision ID.
+ */
+function revision(git: Git, ref: string) {
+  return git(
+    'rev-parse',
+    '--verify',
+    '--end-of-options',
+    ref + '^{commit}',
+  ).trim()
+}
+/**
+ * Resolve the replayed range and list the paths it changed.
+ * @param git - Bound Git runner.
+ * @param manifest - Validated manifest.
+ * @returns Base and head revisions with changed paths.
+ * @throws Unless the base is a strict ancestor of the head.
+ */
+function range(git: Git, manifest: Manifest): Range {
+  const base = revision(git, manifest.base)
+  const head = revision(git, manifest.head)
   if (base === head || git('merge-base', base, head).trim() !== base)
     throw Error(
       'Replay base must be a strict ancestor of head. Use the PR branch point as base.',
@@ -135,73 +142,145 @@ export function prepare(repo: string, file: string, settings: Settings) {
   )
     .split('\0')
     .filter(Boolean)
-  /**
-   * Combine instruction files in the specified order.
-   * @param paths - Paths relative to the manifest.
-   * @returns Guidance text for one variant.
-   * @throws If an instruction file cannot be read.
-   */
-  const guidance = (paths: string[]) =>
-    paths
-      .map((p) => readFileSync(resolve(dirname(file), p), 'utf8'))
-      .join('\n\n')
-  const baseline = guidance(manifest.baseline),
-    candidate = guidance(manifest.candidate)
+  return { base, head, changed }
+}
+/**
+ * Combine instruction files in the specified order.
+ * @param file - Manifest filename.
+ * @param paths - Paths relative to the manifest.
+ * @returns Guidance text for one variant.
+ */
+function instructions(file: string, paths: string[]) {
+  return paths
+    .map((p) => readFileSync(resolve(dirname(file), p), 'utf8'))
+    .join('\n\n')
+}
+/**
+ * Combine each variant's instruction files in the specified order.
+ * @param file - Manifest filename.
+ * @param manifest - Validated manifest.
+ * @returns Guidance text for the baseline and the candidate.
+ * @throws If an instruction file cannot be read or both variants are identical.
+ */
+function guidance(file: string, manifest: Manifest) {
+  const baseline = instructions(file, manifest.baseline)
+  const candidate = instructions(file, manifest.candidate)
   if (baseline === candidate) throw Error('Guidance must differ')
-  /**
-   * Read regular text blobs for the allowed paths.
-   * @param ref - Pinned revision.
-   * @param paths - Task file and context paths.
-   * @returns Map of present file contents.
-   * @throws For unsupported file modes, invalid text or Git failures.
-   */
-  function snapshot(ref: string, paths: string[]) {
-    const files: Files = new Map()
-    for (const row of git('ls-tree', '--full-tree', '-rz', ref, '--', ...paths)
-      .split('\0')
-      .filter(Boolean)) {
-      const name = row.slice(row.indexOf('\t') + 1)
-      if (!paths.includes(name) || !row.startsWith('100'))
-        throw Error('Only individual regular files can be replayed')
-      const source = git('cat-file', 'blob', ref + ':' + name)
-      if (source.includes('\0') || source.includes('\uFFFD'))
-        throw Error('Expected UTF-8 text files')
-      files.set(name, source)
-    }
-    return files
-  }
-  const tasks = manifest.tasks.map((task): PreparedTask => {
-    const all = [...task.files, ...task.context]
-    if (
-      new Set(all).size !== all.length ||
-      !task.files.some((p) => changed.includes(p))
-    )
-      throw Error('Task must map to a PR change with distinct paths')
-    const initial = snapshot(base, all)
-    if (task.context.some((p) => !initial.has(p)))
-      throw Error('Missing base context')
-    const reference = snapshot(head, task.files)
-    const commits = mappedRevisions(
-      git(
-        'log',
-        '--no-notes',
-        '--no-show-signature',
-        '--full-history',
-        '--no-renames',
-        '--format=%H',
-        base + '..' + head,
-        '--',
-        ...task.files,
-      ),
-      task.id,
-    )
-    return { task, initial, reference, commits }
-  })
+  return { baseline, candidate }
+}
+/**
+ * Read the path of a tree entry that is a requested regular file.
+ * @param row - One ls-tree record.
+ * @param paths - Task file and context paths.
+ * @returns Path of the entry.
+ * @throws For directories, links, submodules or unrequested paths.
+ */
+function regularFile(row: string, paths: string[]) {
+  const name = row.slice(row.indexOf('\t') + 1)
+  if (!paths.includes(name) || !row.startsWith('100'))
+    throw Error('Only individual regular files can be replayed')
+  return name
+}
+/**
+ * Read one blob as text.
+ * @param git - Bound Git runner.
+ * @param ref - Pinned revision.
+ * @param name - Path of a regular file.
+ * @returns Decoded file contents.
+ * @throws For binary or invalid UTF-8 contents.
+ */
+function blob(git: Git, ref: string, name: string) {
+  const source = git('cat-file', 'blob', ref + ':' + name)
+  if (source.includes('\0') || source.includes('\uFFFD'))
+    throw Error('Expected UTF-8 text files')
+  return source
+}
+/**
+ * Read regular text blobs for the allowed paths.
+ * @param git - Bound Git runner.
+ * @param ref - Pinned revision.
+ * @param paths - Task file and context paths.
+ * @returns Map of present file contents.
+ */
+function snapshot(git: Git, ref: string, paths: string[]): Files {
+  const rows = git('ls-tree', '--full-tree', '-rz', ref, '--', ...paths)
+    .split('\0')
+    .filter(Boolean)
+  return new Map(
+    rows.map((row) => {
+      const name = regularFile(row, paths)
+      return [name, blob(git, ref, name)]
+    }),
+  )
+}
+/**
+ * Require distinct task paths that include a file changed by the PR.
+ * @param task - Manifest task.
+ * @param changed - Paths changed between base and head.
+ * @returns Editable and context paths together.
+ * @throws For repeated paths or a task unrelated to the PR.
+ */
+function taskPaths(task: Task, changed: readonly string[]) {
+  const all = [...task.files, ...task.context]
+  if (
+    new Set(all).size !== all.length ||
+    !task.files.some((p) => changed.includes(p))
+  )
+    throw Error('Task must map to a PR change with distinct paths')
+  return all
+}
+/**
+ * Reconstruct one task's base and reference snapshots and its commits.
+ * @param git - Bound Git runner.
+ * @param task - Manifest task.
+ * @param span - Base and head revisions with changed paths.
+ * @returns Task with its snapshots and mapped revisions.
+ * @throws For invalid paths, missing context or an empty commit mapping.
+ */
+function prepareTask(git: Git, task: Task, span: Range): PreparedTask {
+  const { base, head, changed } = span
+  const initial = snapshot(git, base, taskPaths(task, changed))
+  if (task.context.some((p) => !initial.has(p)))
+    throw Error('Missing base context')
+  const reference = snapshot(git, head, task.files)
+  const commits = mappedRevisions(
+    git(
+      'log',
+      '--no-notes',
+      '--no-show-signature',
+      '--full-history',
+      '--no-renames',
+      '--format=%H',
+      base + '..' + head,
+      '--',
+      ...task.files,
+    ),
+    task.id,
+  )
+  return { task, initial, reference, commits }
+}
+
+/**
+ * Resolve revisions, instructions and editable task inputs before running any agent.
+ * @param repo - Local repository.
+ * @param file - Manifest filename.
+ * @param settings - Git settings.
+ * @returns Validated task contexts, guidance and revision metadata.
+ * @throws For invalid tasks, inaccessible files, identical guidance or incompatible history.
+ */
+export function prepare(repo: string, file: string, settings: Settings) {
+  const manifest = manifestSchema.parse(
+    JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')),
+  )
+  const git = runner(repo, settings)
+  const span = range(git, manifest)
+  const { baseline, candidate } = guidance(file, manifest)
+  const tasks = manifest.tasks.map((task) => prepareTask(git, task, span))
   return {
     pr: manifest.pr,
-    base,
-    head,
-    changed,
+    base: span.base,
+    head: span.head,
+    changed: span.changed,
     baseline,
     candidate,
     tasks,

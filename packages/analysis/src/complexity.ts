@@ -3,7 +3,8 @@
 import { structure, growth, type Measurement } from './structure.js'
 import { babelAdapter, functionLabel } from './babel-binding.js'
 import { functionNames } from './function-names.js'
-import { parse } from '@babel/parser'
+import { measureSelected, type Comparer } from './complexity-measure.js'
+import { parse, type ParserPlugin } from '@babel/parser'
 import * as ast from '@babel/types'
 import { Minimatch } from 'minimatch'
 import {
@@ -36,6 +37,13 @@ const decisions = new Set<string>([
   'AssignmentPattern',
 ])
 
+const plugins: Record<ScriptSyntax, ParserPlugin[]> = {
+  js: [],
+  jsx: ['jsx'],
+  ts: ['typescript'],
+  tsx: ['typescript', 'jsx'],
+}
+
 /**
  * Parse one module using the repository's configured dialect.
  * @param source - Committed source text.
@@ -47,11 +55,75 @@ export function parseModule(source: string, syntax: ScriptSyntax) {
   return parse(source, {
     sourceType: 'unambiguous',
     allowReturnOutsideFunction: true,
-    plugins: [
-      ...(syntax === 'ts' || syntax === 'tsx' ? ['typescript' as const] : []),
-      ...(syntax === 'jsx' || syntax === 'tsx' ? ['jsx' as const] : []),
-    ],
+    plugins: plugins[syntax],
   })
+}
+
+const shortCircuits = new Set(['&&=', '||=', '??='])
+
+/**
+ * Recognize a switch case with a test, which the default case lacks.
+ * @param node - Current syntax node.
+ * @returns Whether the node is a tested case.
+ */
+function isTestedCase(node: ast.Node) {
+  return ast.isSwitchCase(node) && node.test !== null
+}
+
+/**
+ * Recognize an assignment that only runs for some left-hand values.
+ * @param node - Current syntax node.
+ * @returns Whether the node is a logical assignment.
+ */
+function isLogicalAssignment(node: ast.Node) {
+  return ast.isAssignmentExpression(node) && shortCircuits.has(node.operator)
+}
+
+/**
+ * Recognize the link of an optional chain that carries the `?.` token.
+ * @param node - Current syntax node.
+ * @returns Whether the node short-circuits on a nullish receiver.
+ */
+function isOptionalLink(node: ast.Node) {
+  return (
+    (ast.isOptionalMemberExpression(node) ||
+      ast.isOptionalCallExpression(node)) &&
+    node.optional
+  )
+}
+
+const decisionTests: readonly ((node: ast.Node) => boolean)[] = [
+  (node) => decisions.has(node.type),
+  isTestedCase,
+  isLogicalAssignment,
+  isOptionalLink,
+]
+
+/**
+ * Check whether a node adds a path through its function.
+ * @param node - Current syntax node.
+ * @returns Whether the node counts towards cyclomatic complexity.
+ */
+function isDecision(node: ast.Node) {
+  return decisionTests.some((test) => test(node))
+}
+
+/**
+ * Add one decision to a scope's score.
+ * @param scores - Scores keyed by function identifier.
+ * @param scope - Identifier of the enclosing function.
+ */
+function countDecision(scores: Map<string, number>, scope: string) {
+  scores.set(scope, (scores.get(scope) ?? 1) + 1)
+}
+
+/**
+ * Read the node that directly encloses the one being visited.
+ * @param ancestors - Enclosing nodes supplied by Babel.
+ * @returns The parent node, or undefined at the root.
+ */
+function parentOf(ancestors: ast.TraversalAncestors) {
+  return ancestors.at(-1)?.node
 }
 
 /**
@@ -80,20 +152,9 @@ function snapshot(
      */
     enter(node, ancestors) {
       if (ast.isFunction(node))
-        scores.set(names.enter(functionLabel(node, ancestors.at(-1)?.node)), 1)
+        scores.set(names.enter(functionLabel(node, parentOf(ancestors))), 1)
       shape.enter(node, names.current(), ancestors)
-      if (
-        decisions.has(node.type) ||
-        (ast.isSwitchCase(node) && node.test !== null) ||
-        (ast.isAssignmentExpression(node) &&
-          ['&&=', '||=', '??='].includes(node.operator)) ||
-        ((ast.isOptionalMemberExpression(node) ||
-          ast.isOptionalCallExpression(node)) &&
-          node.optional)
-      ) {
-        const scope = names.current()
-        scores.set(scope, (scores.get(scope) ?? 1) + 1)
-      }
+      if (isDecision(node)) countDecision(scores, names.current())
     },
     /**
      * Restore the enclosing scope after visiting a node.
@@ -142,6 +203,32 @@ export function compareComplexity(
 }
 
 /**
+ * Sum the complexity contributions for one file revision.
+ * @param values - Function scores for the revision.
+ * @returns Total measured complexity.
+ */
+function total(values: ReadonlyMap<string, number>) {
+  return [...values.values()].reduce((a, b) => a + b, 0)
+}
+
+/**
+ * Describe how one function's score changed, treating absence as zero.
+ * @param name - Function identifier.
+ * @param left - Scores of the original version.
+ * @param right - Scores of the updated version.
+ * @returns The function's score on each side and their difference.
+ */
+function scoreChange(
+  name: string,
+  left: ReadonlyMap<string, number>,
+  right: ReadonlyMap<string, number>,
+): FunctionComplexity {
+  const before = left.get(name) ?? 0
+  const after = right.get(name) ?? 0
+  return { name, before, after, delta: after - before }
+}
+
+/**
  * Compare the scores and structure of two measured versions of a file.
  * @param left - Original version.
  * @param right - Updated version.
@@ -153,22 +240,12 @@ export function compareSnapshots(
   right: Snapshot,
   policy: ComplexitySettings,
 ): Complexity {
-  /**
-   * Sum the complexity contributions for one file revision.
-   * @param values - Function scores for the revision.
-   * @returns Total measured complexity.
-   */
-  const total = (values: ReadonlyMap<string, number>) =>
-    [...values.values()].reduce((a, b) => a + b, 0)
   const before = total(left.scores)
   const after = total(right.scores)
-  const functions: FunctionComplexity[] = []
-  for (const name of new Set([...left.scores.keys(), ...right.scores.keys()])) {
-    const from = left.scores.get(name) ?? 0
-    const to = right.scores.get(name) ?? 0
-    if (from !== to)
-      functions.push({ name, before: from, after: to, delta: to - from })
-  }
+  const names = new Set([...left.scores.keys(), ...right.scores.keys()])
+  const functions = Array.from(names, (name) =>
+    scoreChange(name, left.scores, right.scores),
+  ).filter((fn) => fn.delta !== 0)
   const observations = growth(left.shape, right.shape, policy)
   return {
     before,
@@ -192,7 +269,7 @@ function comparerFor(
   syntax: Syntax,
   policy: ComplexitySettings,
   grammars: GrammarSnapshot | undefined,
-): ((pair: SourcePair) => Complexity) | undefined {
+): Comparer | undefined {
   if (isScriptSyntax(syntax))
     return (pair) => compareComplexity(pair, syntax, policy)
   if (!grammars) return undefined
@@ -202,6 +279,67 @@ function comparerFor(
       grammars(pair.after, syntax, policy),
       policy,
     )
+}
+
+type Globs = ReadonlyMap<string, Minimatch>
+
+/**
+ * Compile every language and exclusion glob of a policy once.
+ * @param policy - Language rules and exclusions.
+ * @returns Compiled matcher for each configured glob.
+ */
+function compileGlobs(policy: ComplexitySettings): Globs {
+  return new Map(
+    [...policy.languages.map((l) => l.match), ...policy.exclude].map((glob) => [
+      glob,
+      new Minimatch(glob, {
+        platform: 'linux',
+        dot: true,
+        nocase: true,
+        nonegate: true,
+      }),
+    ]),
+  )
+}
+
+/**
+ * Check whether a file is skipped before any language rule applies.
+ * @param file - Changed file.
+ * @param policy - Configured exclusions.
+ * @param matches - Test of this file against a configured glob.
+ * @returns True for binary, excluded or unsafely named files.
+ */
+function isExcluded(
+  file: ChangedFile,
+  policy: ComplexitySettings,
+  matches: (glob: string) => boolean,
+) {
+  return file.binary || file.path.includes('\n') || policy.exclude.some(matches)
+}
+
+/**
+ * Choose the comparison for one file from the first matching language rule.
+ * @param file - Changed file.
+ * @param policy - Language rules, exclusions and thresholds.
+ * @param globs - Compiled matcher for each configured glob.
+ * @param grammars - Scorer for languages Babel does not parse, if loaded.
+ * @returns A comparison, or undefined when the file is not measured.
+ */
+function fileComparer(
+  file: ChangedFile,
+  policy: ComplexitySettings,
+  globs: Globs,
+  grammars: GrammarSnapshot | undefined,
+) {
+  /**
+   * Check the current file against a precompiled pattern.
+   * @param glob - Configured path glob.
+   * @returns Whether the glob matches this file.
+   */
+  const matches = (glob: string) => globs.get(glob)?.match(file.path) === true
+  const language = policy.languages.find((rule) => matches(rule.match))
+  if (!language || isExcluded(file, policy, matches)) return undefined
+  return comparerFor(language.syntax, policy, grammars)
 }
 
 /**
@@ -216,40 +354,44 @@ function selectFiles(
   policy: ComplexitySettings,
   grammars: GrammarSnapshot | undefined,
 ) {
-  const selected = new Map<string, (pair: SourcePair) => Complexity>()
-  const globs = new Map(
-    [...policy.languages.map((l) => l.match), ...policy.exclude].map((glob) => [
-      glob,
-      new Minimatch(glob, {
-        platform: 'linux',
-        dot: true,
-        nocase: true,
-        nonegate: true,
-      }),
-    ]),
-  )
+  const selected = new Map<string, Comparer>()
+  const globs = compileGlobs(policy)
   for (const file of files) {
-    /**
-     * Check the current file against a precompiled pattern.
-     * @param glob - Configured path glob.
-     * @returns Whether the glob matches this file.
-     */
-    const matches = (glob: string) => globs.get(glob)?.match(file.path)
-    const language = policy.languages.find((rule) => matches(rule.match))
-    const compare = language && comparerFor(language.syntax, policy, grammars)
-    if (
-      file.binary ||
-      file.path.includes('\n') ||
-      policy.exclude.some(matches) ||
-      !compare
-    )
-      file.unmeasured = 'Excluded, binary or unsupported'
-    else selected.set(file.path, compare)
+    const compare = fileComparer(file, policy, globs, grammars)
+    if (compare) selected.set(file.path, compare)
+    else file.unmeasured = 'Excluded, binary or unsupported'
   }
   return selected
 }
 
-// Never treat a skipped or unparsable side as an empty file.
+/**
+ * Copy a commit without its earlier measurements and measurement findings.
+ * @param input - Commit to evaluate.
+ * @returns A fresh commit whose files and findings can be updated.
+ */
+function unmeasured(input: Readonly<Commit>) {
+  const files = input.files.map((original) => {
+    const file = { ...original }
+    delete file.complexity
+    delete file.unmeasured
+    return file
+  })
+  const findings = input.findings.filter((f) => !measurementRules.has(f.rule))
+  const commit: Commit = { ...input, files, findings }
+  delete commit.complexity
+  return commit
+}
+
+/**
+ * Reject a batch size that cannot bound source requests.
+ * @param size - Configured number of files per request.
+ * @throws When the size is not a positive safe integer.
+ */
+function requireBatchSize(size: number) {
+  if (!Number.isSafeInteger(size) || size < 1)
+    throw new RangeError('Expected a positive complexity batch size')
+}
+
 /**
  * Replace prior measurements and generated findings without mutating the supplied commit.
  * @param input - Commit to evaluate.
@@ -266,108 +408,9 @@ export function measureComplexity(
   policy: ComplexitySettings = defaults.analysis.complexity,
   grammars?: GrammarSnapshot,
 ) {
-  const files = input.files.map((original) => {
-    const file = { ...original }
-    delete file.complexity
-    delete file.unmeasured
-    return file
-  })
-  const findings = input.findings.filter((f) => !measurementRules.has(f.rule))
-  const commit: Commit = { ...input, files, findings }
-  delete commit.complexity
+  const commit = unmeasured(input)
   if (!policy.enabled) return commit
-  if (!Number.isSafeInteger(policy.batchFiles) || policy.batchFiles < 1)
-    throw new RangeError('Expected a positive complexity batch size')
+  requireBatchSize(policy.batchFiles)
   const selected = selectFiles(commit.files, policy, grammars)
-  if (!selected.size) return commit
-  const paths = [...selected.keys()]
-  let offset = 0
-  let sources = new Map<string, SourcePair>()
-  let before = 0,
-    after = 0,
-    measured = 0
-  for (const file of commit.files) {
-    const compare = selected.get(file.path)
-    if (!compare) continue
-    if (offset % policy.batchFiles === 0)
-      sources = load(paths.slice(offset, offset + policy.batchFiles))
-    offset++
-    const pair = sources.get(file.path)
-    if (
-      !pair ||
-      Buffer.byteLength(pair.before) > policy.maxBytes ||
-      Buffer.byteLength(pair.after) > policy.maxBytes
-    ) {
-      file.unmeasured = 'Source missing or too large'
-      continue
-    }
-    try {
-      file.complexity = compare(pair)
-    } catch (error) {
-      if (!(error instanceof SyntaxError || error instanceof RangeError))
-        throw error
-      file.unmeasured = 'Unable to parse source'
-      continue
-    }
-    if (commit.parents.length < 2)
-      for (const o of file.complexity.observations ?? [])
-        commit.findings.push({
-          rule: o.kind,
-          location: {
-            path: file.path,
-            line: o.line,
-            symbol: o.name,
-            basis: 'measurement',
-            before: o.before,
-            after: o.after,
-            test: file.area === 'Tests',
-          },
-          severity: 'medium',
-          detail:
-            file.path +
-            ' L' +
-            String(o.line) +
-            ' · ' +
-            o.name +
-            ' · ' +
-            String(o.before) +
-            ' → ' +
-            String(o.after) +
-            ' · ' +
-            o.advice,
-        })
-    measured++
-    before += file.complexity.before
-    after += file.complexity.after
-    for (const fn of file.complexity.functions)
-      if (fn.delta >= policy.warnIncrease && commit.parents.length < 2) {
-        commit.findings.push({
-          rule: 'Complexity increase',
-          location: {
-            path: file.path,
-            symbol: fn.name,
-            basis: 'measurement',
-            before: fn.before,
-            after: fn.after,
-            test: file.area === 'Tests',
-          },
-          severity: 'medium',
-          detail:
-            file.path +
-            ' · ' +
-            fn.name +
-            ' grew from ' +
-            String(fn.before) +
-            ' to ' +
-            String(fn.after) +
-            '. Check branch coverage. Try Fowler’s Decompose Conditional to name the decision and separate its outcomes.',
-        })
-      }
-  }
-  return measured
-    ? {
-        ...commit,
-        complexity: { before, after, delta: after - before, measured },
-      }
-    : commit
+  return measureSelected(commit, selected, load, policy)
 }

@@ -31,6 +31,27 @@ import {
 const n = (value: number) => value.toLocaleString()
 
 type Select = (entry: Entry) => void
+type PanelView = {
+  card: HTMLElement
+  key: Panel
+  results: Results
+  select: Select
+}
+
+/**
+ * Describe a measurement that may be unavailable.
+ * @param value - Measured number, or null when unknown.
+ * @param missing - Wording used when there is no measurement.
+ * @param describe - Wording for a known measurement.
+ * @returns The matching description.
+ */
+function known(
+  value: number | null,
+  missing: string,
+  describe: (value: number) => string,
+) {
+  return value === null ? missing : describe(value)
+}
 
 /**
  * Append paired experiment context and observed savings.
@@ -55,10 +76,12 @@ function experiment(card: HTMLElement, run: ExperimentRun) {
       'p',
       m.metric +
         ' · ' +
-        (m.medianSaved === null
-          ? 'No paired result'
-          : n(m.medianSaved) + ' median saved') +
-        (m.medianPercent === null ? '' : ' (' + n(m.medianPercent) + '%)') +
+        known(
+          m.medianSaved,
+          'No paired result',
+          (saved) => n(saved) + ' median saved',
+        ) +
+        known(m.medianPercent, '', (percent) => ' (' + n(percent) + '%)') +
         ' · ' +
         n(m.pairs) +
         ' pairs · ' +
@@ -85,11 +108,11 @@ function trialCounts(card: HTMLElement, task: TaskResult) {
         'small',
         [
           t.acceptance ? 'Passed' : 'Failed',
-          t.tokens === null ? 'Tokens unknown' : n(t.tokens) + ' tokens',
+          known(t.tokens, 'Tokens unknown', (tokens) => n(tokens) + ' tokens'),
           n(t.modelCalls) + ' model calls',
           n(t.toolCalls) + ' tool calls',
           n(t.elapsedMs) + ' ms',
-          t.complexity === null ? 'CC unknown' : 'CC ' + n(t.complexity),
+          known(t.complexity, 'CC unknown', (score) => 'CC ' + n(score)),
           n(t.referenceMatch * 100) + '% reference match',
           ...t.failures,
         ].join(' · '),
@@ -98,45 +121,77 @@ function trialCounts(card: HTMLElement, task: TaskResult) {
   }
 }
 /**
+ * Show how many paths the complexity matrix classified and at which thresholds.
+ * @param card - Parent report card.
+ * @param results - Materialized role projection.
+ */
+function matrixScope(card: HTMLElement, results: Results) {
+  const { policy, measured, paths } = results
+  add(
+    card,
+    'small',
+    n(measured) +
+      ' of ' +
+      n(paths ?? 0) +
+      ' paths classified · ≥ ' +
+      n(policy.frequentChanges) +
+      ' changes · ≥ ' +
+      n(policy.functionComplexity) +
+      ' CC',
+  )
+}
+/**
+ * Show the commits left out of co-change analysis and the resulting hubs.
+ * @param card - Parent report card.
+ * @param results - Materialized role projection.
+ */
+function couplingScope(card: HTMLElement, results: Results) {
+  const { policy, skipped, budgetSkipped, hubs } = results
+  add(
+    card,
+    'small',
+    n(skipped) +
+      ' commits above ' +
+      n(policy.cochangeMaxFiles) +
+      ' files skipped',
+  )
+  if (budgetSkipped)
+    add(
+      card,
+      'p',
+      'Partial history · ' +
+        n(budgetSkipped) +
+        ' older commits omitted by the co-change pair budget. Narrow the selection to inspect those changes.',
+    )
+  if (hubs.length) showCoupling(card, hubs)
+}
+const scopes = new Map<Panel, (card: HTMLElement, results: Results) => void>([
+  ['matrix', matrixScope],
+  ['coupling', couplingScope],
+])
+const emptyHints = new Map<Panel, string>([
+  ['experiments', 'No matched trials. Import with --replay-report.'],
+  ['evidence', 'No linked records. Import with --evidence.'],
+])
+/**
  * Show the observation scope and skipped data for file-based comparisons.
  * @param card - Parent report card.
  * @param key - Requested dimension.
  * @param results - Materialized role projection.
  */
 function describePanel(card: HTMLElement, key: Panel, results: Results) {
-  const { policy, measured, paths, skipped } = results
-  if (key === 'matrix')
-    add(
-      card,
-      'small',
-      n(measured) +
-        ' of ' +
-        n(paths ?? 0) +
-        ' paths classified · ≥ ' +
-        n(policy.frequentChanges) +
-        ' changes · ≥ ' +
-        n(policy.functionComplexity) +
-        ' CC',
-    )
-  if (key === 'coupling')
-    add(
-      card,
-      'small',
-      n(skipped) +
-        ' commits above ' +
-        n(policy.cochangeMaxFiles) +
-        ' files skipped',
-    )
-  if (key === 'coupling' && results.budgetSkipped)
-    add(
-      card,
-      'p',
-      'Partial history · ' +
-        n(results.budgetSkipped) +
-        ' older commits omitted by the co-change pair budget. Narrow the selection to inspect those changes.',
-    )
-  if (key === 'coupling' && results.hubs.length)
-    showCoupling(card, results.hubs)
+  scopes.get(key)?.(card, results)
+}
+/**
+ * Explain an empty panel and how to supply its data.
+ * @param key - Panel kind.
+ * @returns Import guidance for linked records, otherwise filter guidance.
+ */
+function emptyHint(key: Panel) {
+  return (
+    emptyHints.get(key) ??
+    'No matching observations. Check the filters and the measurement criteria above.'
+  )
 }
 /**
  * Build a paged insight panel with links to supporting changes.
@@ -159,59 +214,100 @@ function panel(
   describePanel(card, key, results)
   const entries = results.panels[key] ?? []
   if (!entries.length) {
-    add(
-      card,
-      'p',
-      key === 'experiments'
-        ? 'No matched trials. Import with --replay-report.'
-        : key === 'evidence'
-          ? 'No linked records. Import with --evidence.'
-          : 'No matching observations. Check the filters and the measurement criteria above.',
-      'empty',
-    )
+    add(card, 'p', emptyHint(key), 'empty')
     return
   }
   rankEntries({ card, key, results, select }, entries, name)
-  if (key === 'matrix') pathSamples(card, entries)
 }
 
 /**
- * Page ranked items without retaining detached drill-down actions.
+ * Explain what a ranked row opens, or describe it when it has no example paths.
+ * @param row - Ranked action.
+ * @param entry - Evidence row behind the action.
+ */
+function rowNote(row: HTMLElement, entry: Entry) {
+  if (!entry.pathExamples) {
+    add(row, 'small', entry.detail)
+    return
+  }
+  if (entry.ids.length) add(row, 'small', 'View commits →')
+}
+/**
+ * Add one ranked action with its value, note and proportional bar.
+ * @param view - Active panel and selection callback.
+ * @param list - Ranked list for the current page.
+ * @param entry - Evidence row behind the action.
+ * @param max - Largest value across all pages.
+ */
+function rankRow(
+  view: PanelView,
+  list: HTMLElement,
+  entry: Entry,
+  max: number,
+) {
+  const row = add(list, 'button')
+  row.disabled = !entry.ids.length
+  row.onclick = () => {
+    view.select(entry)
+  }
+  add(row, 'span', entry.label)
+  add(row, 'b', n(entry.value) + (view.key === 'entropy' ? '%' : ''))
+  rowNote(row, entry)
+  add(row, 'i').style.width = String((100 * entry.value) / max) + '%'
+}
+/**
+ * Find the replay behind a ranked experiment.
+ * @param view - Active panel and its results.
+ * @param position - Position of the entry across all pages.
+ * @returns The matching run, or nothing outside the experiments panel.
+ */
+function replayRun(view: PanelView, position: number) {
+  if (view.key !== 'experiments') return undefined
+  return view.results.comparison?.experiments[position]
+}
+/**
+ * Attach the trial records of a replay below its ranked row.
+ * @param list - Ranked list for the current page.
+ * @param run - Replay behind the row, if any.
+ */
+function trialRecords(list: HTMLElement, run: ExperimentRun | undefined) {
+  if (!run) return
+  const details = add(list, 'details', '', 'trial-records')
+  add(details, 'summary', 'Trial records and paired savings')
+  experiment(details, run)
+}
+/**
+ * Page ranked items without retaining detached drill-down actions, then list matrix example paths.
  * @param view - Active panel and selection callback.
  * @param entries - Filtered evidence rows.
  * @param name - Visible panel name.
  */
-function rankEntries(
-  view: { card: HTMLElement; key: Panel; results: Results; select: Select },
-  entries: Entry[],
-  name: string,
-) {
-  const { card, key, results, select } = view
-  const controls = add(card, 'div')
-  const list = add(card, 'div', '', 'rank')
+function rankEntries(view: PanelView, entries: Entry[], name: string) {
+  const controls = add(view.card, 'div')
+  const list = add(view.card, 'div', '', 'rank')
   const max = entries.reduce((m, item) => Math.max(m, item.value), 1)
   paginate(controls, entries, name, { size: 5 }, (rows, start) => {
     list.replaceChildren()
     for (const [index, entry] of rows.entries()) {
-      const row = add(list, 'button')
-      row.disabled = !entry.ids.length
-      row.onclick = () => {
-        select(entry)
-      }
-      add(row, 'span', entry.label)
-      add(row, 'b', n(entry.value) + (key === 'entropy' ? '%' : ''))
-      if (entry.pathExamples) {
-        if (entry.ids.length) add(row, 'small', 'View commits →')
-      } else add(row, 'small', entry.detail)
-      add(row, 'i').style.width = String((100 * entry.value) / max) + '%'
-      const run = results.comparison?.experiments[start + index]
-      if (key === 'experiments' && run) {
-        const details = add(list, 'details', '', 'trial-records')
-        add(details, 'summary', 'Trial records and paired savings')
-        experiment(details, run)
-      }
+      rankRow(view, list, entry, max)
+      trialRecords(list, replayRun(view, start + index))
     }
   })
+  if (view.key === 'matrix') pathSamples(view.card, entries)
+}
+/**
+ * Show one example path with its file name ahead of its folder.
+ * @param details - Disclosure listing the examples.
+ * @param path - Exact repository path.
+ */
+function samplePath(details: HTMLElement, path: string) {
+  const item = add(details, 'details')
+  const title = add(item, 'summary')
+  title.title = path
+  const split = path.lastIndexOf('/')
+  add(title, 'b', compact(path.slice(split + 1)))
+  if (split >= 0) add(title, 'small', compact(path.slice(0, split)))
+  add(item, 'code', path)
 }
 /**
  * Keep long paths out of matrix tiles and preserve names containing separators.
@@ -227,15 +323,9 @@ function pathSamples(card: HTMLElement, entries: Entry[]) {
   add(details, 'summary', 'Explore example paths')
   for (const entry of groups) {
     add(details, 'h3', entry.label)
-    for (const path of entry.paths) {
-      const item = add(details, 'details')
-      const title = add(item, 'summary')
-      title.title = path
-      const split = path.lastIndexOf('/')
-      add(title, 'b', compact(path.slice(split + 1)))
-      if (split >= 0) add(title, 'small', compact(path.slice(0, split)))
-      add(item, 'code', path)
-    }
+    entry.paths.forEach((path) => {
+      samplePath(details, path)
+    })
   }
 }
 /**
@@ -254,11 +344,36 @@ function footerFor(content: HTMLElement, results: Results, view: View) {
     'small',
     n(results.nonMerge) +
       ' non-merge changes' +
-      (results.paths === null ? '' : ' · ' + n(results.paths) + ' paths'),
+      known(results.paths, '', (paths) => ' · ' + n(paths) + ' paths'),
   )
   add(footer, 'button', 'Print / PDF', 'link').onclick = () => {
     window.print()
   }
+}
+/**
+ * Lead with outcome comparisons and diagnostics when the role has them.
+ * @param content - Report body.
+ * @param results - Active measurements.
+ * @param view - Selected role.
+ * @param select - Open supporting revisions.
+ */
+function outcomes(
+  content: HTMLElement,
+  results: Results,
+  view: View,
+  select: Select,
+) {
+  const { comparison } = results
+  if (!comparison) return
+  outcomeView(
+    content,
+    comparison,
+    view.panels.includes('experiments'),
+    (label, ids) => {
+      select({ label, ids, value: ids.length, detail: '' })
+    },
+  )
+  screenings(content, comparison.diagnostics, select)
 }
 /**
  * Replace the loading state with the most recent query result.
@@ -274,17 +389,7 @@ function displayRole(
   select: Select,
 ) {
   content.replaceChildren()
-  if (results.comparison) {
-    outcomeView(
-      content,
-      results.comparison,
-      view.panels.includes('experiments'),
-      (label, ids) => {
-        select({ label, ids, value: ids.length, detail: '' })
-      },
-    )
-    screenings(content, results.comparison.diagnostics, select)
-  }
+  outcomes(content, results, view, select)
   const grid = add(content, 'div', '', 'plots')
   const panels = [...new Set(view.panels)]
   for (const key of panels.slice(0, 2)) panel(grid, key, results, select)

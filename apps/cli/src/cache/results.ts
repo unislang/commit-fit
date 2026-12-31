@@ -31,6 +31,88 @@ function parentIncluded(commit: Commit, selected: ReadonlySet<string>) {
 }
 
 /**
+ * Resolve the sampling settings that shape a model response.
+ * @param profile - Selected inference settings.
+ * @returns Effective temperature and diff budget.
+ */
+function sampling(profile: ReviewOptions) {
+  return [
+    profile.temperature ?? inferenceDefaults.temperature,
+    profile.maxDiffChars ?? inferenceDefaults.maxDiffChars,
+  ]
+}
+
+/**
+ * Fingerprint every setting that changes what a model sees or returns.
+ * @param settings - Retention and revision policy.
+ * @param identity - Repository identity independent of the temporary clone directory.
+ * @param profile - Selected inference settings without resolved key values.
+ * @returns Opaque inference contract key.
+ */
+function modelKey(
+  settings: CacheSettings,
+  identity: string,
+  profile: ReviewOptions,
+) {
+  return fingerprint([
+    'patch-review-v1',
+    settings.revision,
+    identity,
+    profile.provider,
+    profile.model,
+    profile.url ?? presets.get(profile.provider),
+    profile.keyEnv,
+    ...sampling(profile),
+  ])
+}
+
+/**
+ * Decide whether complete commit measurements may be checkpointed.
+ * @param settings - Retention policy.
+ * @param profile - Selected inference settings.
+ * @returns Whether analysis reuse is enabled and its reviews are reproducible.
+ */
+function reusable(settings: CacheSettings, profile: ReviewOptions) {
+  return (
+    settings.analysis && (profile.provider === 'offline' || settings.reviews)
+  )
+}
+
+/**
+ * Parse a stored body against the contract of its entry type.
+ * @param body - Serialized record.
+ * @param schema - Contract for the requested entry type.
+ * @returns A validated record or undefined for a malformed entry.
+ */
+function decode<T>(body: string, schema: z.ZodType<T>) {
+  try {
+    return schema.parse(JSON.parse(body))
+  } catch {
+    return undefined
+  }
+}
+
+type Checkpoint = z.infer<typeof checkpointSchema>
+
+/**
+ * Accept a checkpoint only for the same revision under the same boundary context.
+ * @param record - Stored checkpoint, if any.
+ * @param id - Currently reachable revision.
+ * @param selected - Current reachable sample.
+ * @returns Whether the record can replace a fresh measurement.
+ */
+function current(
+  record: Checkpoint | undefined,
+  id: string,
+  selected: ReadonlySet<string>,
+): record is Checkpoint {
+  return (
+    record?.commit.id === id &&
+    record.parentIncluded === parentIncluded(record.commit, selected)
+  )
+}
+
+/**
  * Create a read-through result store scoped to one repository and inference contract.
  * @param db - Scan-local connection to persistent result storage.
  * @param settings - Retention and revision policy.
@@ -56,19 +138,8 @@ export function results(
     'SELECT body FROM results WHERE key=? AND created BETWEEN ? AND ? AND expires > ?',
   )
   const write = db.prepare('INSERT OR REPLACE INTO results VALUES (?,?,?,?)')
-  const model = fingerprint([
-    'patch-review-v1',
-    settings.revision,
-    identity,
-    profile.provider,
-    profile.model,
-    profile.url ?? presets.get(profile.provider),
-    profile.keyEnv,
-    profile.temperature ?? inferenceDefaults.temperature,
-    profile.maxDiffChars ?? inferenceDefaults.maxDiffChars,
-  ])
-  const incremental =
-    settings.analysis && (profile.provider === 'offline' || settings.reviews)
+  const model = modelKey(settings, identity, profile)
+  const incremental = reusable(settings, profile)
   const reuse = { commits: 0, reviews: 0, analyzed: 0, requests: 0 }
   /**
    * Validate a stored value before exposing it to analysis.
@@ -81,11 +152,16 @@ export function results(
     const now = Date.now()
     const body = read.get(key, now - ttl, now, now)?.body
     if (typeof body !== 'string') return undefined
-    try {
-      return schema.parse(JSON.parse(body))
-    } catch {
-      return undefined
-    }
+    return decode(body, schema)
+  }
+  /**
+   * Read a review only when review reuse is enabled.
+   * @param key - Hashed model input.
+   * @returns A stored review or undefined.
+   * @throws If the database read fails.
+   */
+  function remembered(key: string) {
+    return settings.reviews ? lookup(key, reviewSchema) : undefined
   }
   /**
    * Namespace immutable object IDs by inference and analysis policy.
@@ -94,6 +170,15 @@ export function results(
    */
   const commitKey = (id: string) =>
     fingerprint(['analysis-v6', model, analysis, id])
+  /**
+   * Read a commit checkpoint only when analysis reuse is enabled.
+   * @param id - Full Git revision ID.
+   * @returns A stored checkpoint or undefined.
+   * @throws If the database read fails.
+   */
+  function checkpoint(id: string) {
+    return incremental ? lookup(commitKey(id), checkpointSchema) : undefined
+  }
   return {
     reuse,
     /**
@@ -104,14 +189,8 @@ export function results(
      * @throws If the local database read fails.
      */
     load(id: string, selected: ReadonlySet<string> = new Set()) {
-      const record = incremental
-        ? lookup(commitKey(id), checkpointSchema)
-        : undefined
-      if (
-        record?.commit.id !== id ||
-        record.parentIncluded !== parentIncluded(record.commit, selected)
-      )
-        return undefined
+      const record = checkpoint(id)
+      if (!current(record, id, selected)) return undefined
       reuse.commits++
       return record.commit
     },
@@ -143,7 +222,7 @@ export function results(
      */
     async review(patch: Patch, generate: (patch: Patch) => Promise<Review>) {
       const key = fingerprint(['review', model, patch.subject, patch.diff])
-      const hit = settings.reviews ? lookup(key, reviewSchema) : undefined
+      const hit = remembered(key)
       if (hit) {
         reuse.reviews++
         return hit

@@ -10,8 +10,10 @@ import {
   it,
   vi,
 } from 'vitest'
+import { ok as assertFixture } from 'node:assert/strict'
 import type { ChangedFile, Commit } from '@commit-fit/domain'
 import { codebaseHistory } from '@commit-fit/reporting'
+import { requiredWithin as found } from './element.js'
 
 describe('codebase-map.ts', async () => {
   type Click = (params: { name: string }) => void
@@ -106,8 +108,7 @@ describe('codebase-map.ts', async () => {
    * @param root - Map host.
    * @returns Period text.
    */
-  const when = (root: HTMLElement) =>
-    root.querySelector('.cb-when b')?.textContent
+  const when = (root: HTMLElement) => found(root, '.cb-when b').textContent
   /**
    * Click the first element matching a selector.
    * @param root - Map host.
@@ -293,15 +294,16 @@ describe('codebase-map.ts', async () => {
 
     it('should drill into a folder tile and toggle a file selection', () => {
       const { root } = mount()
-      const click = chart.on.mock.calls[0]?.[1]
+      const [[, click] = []] = chart.on.mock.calls
+      assertFixture(click)
 
-      click?.({ name: 'unknown' })
-      click?.({ name: 'src/' })
+      click({ name: 'unknown' })
+      click({ name: 'src/' })
       expect(tiles()).toEqual(['src/a.ts', 'src/lib/'])
-      click?.({ name: 'src/a.ts' })
-      expect(root.querySelector('.cb-detail b')?.textContent).toBe('src/a.ts')
-      click?.({ name: 'src/a.ts' })
-      expect(root.querySelector('.cb-detail b')?.textContent).toBe('src/')
+      click({ name: 'src/a.ts' })
+      expect(found(root, '.cb-detail b').textContent).toBe('src/a.ts')
+      click({ name: 'src/a.ts' })
+      expect(found(root, '.cb-detail b').textContent).toBe('src/')
       press(root, '.cb-crumbs button')
       expect(tiles()).toEqual(['src/', 'b.md'])
     })
@@ -312,12 +314,12 @@ describe('codebase-map.ts', async () => {
 
       press(root, '.cb-play')
       expect(when(root)).toBe('2025-01')
-      expect(root.querySelector('.cb-play')?.textContent).toContain('Pause')
+      expect(found(root, '.cb-play').textContent).toContain('Pause')
       vi.advanceTimersByTime(1100)
       expect(when(root)).toBe('2025-02')
       vi.advanceTimersByTime(1100)
       expect(when(root)).toBe('2025-03')
-      expect(root.querySelector('.cb-play')?.textContent).toContain('Play')
+      expect(found(root, '.cb-play').textContent).toContain('Play')
       vi.advanceTimersByTime(5000)
       expect(onPeriod.mock.calls).toEqual([[2], [0], [1], [2]])
     })
@@ -330,7 +332,7 @@ describe('codebase-map.ts', async () => {
       press(root, '.cb-play')
       expect(when(root)).toBe('2025-02')
       press(root, '.cb-play')
-      expect(root.querySelector('.cb-play')?.textContent).toContain('Play')
+      expect(found(root, '.cb-play').textContent).toContain('Play')
       vi.advanceTimersByTime(3000)
       expect(when(root)).toBe('2025-02')
       map.show(0)
@@ -361,7 +363,7 @@ describe('codebase-map.ts', async () => {
       press(root, '.cb-all')
 
       expect(chart.setOption).toHaveBeenCalledTimes(drawn)
-      expect(root.querySelector('.cb-detail b')?.textContent).toBe('src/a.ts')
+      expect(found(root, '.cb-detail b').textContent).toBe('src/a.ts')
       expect(open).toHaveBeenCalledExactlyOnceWith('src/a.ts', ['c1', 'c2'])
     })
 
@@ -376,7 +378,7 @@ describe('codebase-map.ts', async () => {
       vi.advanceTimersByTime(5000)
 
       expect(when(root)).toBe('2025-01')
-      expect(root.querySelector('.cb-play')?.textContent).toContain('Play')
+      expect(found(root, '.cb-play').textContent).toContain('Play')
       expect(onPeriod.mock.calls).toEqual([[2], [0]])
     })
 
@@ -388,8 +390,8 @@ describe('codebase-map.ts', async () => {
       press(root, '.cb-locate')
 
       expect(tiles()).toEqual(['src/a.ts', 'src/lib/'])
-      expect(root.querySelector('.cb-detail b')?.textContent).toBe('src/a.ts')
-      expect(root.querySelector('[data-mode=map]')?.ariaPressed).toBe('true')
+      expect(found(root, '.cb-detail b').textContent).toBe('src/a.ts')
+      expect(found(root, '[data-mode=map]').ariaPressed).toBe('true')
     })
 
     it('should show more entries on request and start over in another folder', () => {

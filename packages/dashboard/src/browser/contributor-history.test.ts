@@ -5,6 +5,7 @@ import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { contributorHistory } from './contributor-history.js'
 import type { Profile } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
+import { requiredWithin as found } from './element.js'
 
 describe('contributor-history.ts', () => {
   beforeEach(vi.clearAllMocks)
@@ -64,9 +65,9 @@ describe('contributor-history.ts', () => {
       expect(root.textContent).toContain('1 line changed')
       expect(root.textContent).toContain('No linked fixes')
       expect(root.textContent).toContain('1 linked change')
-      expect(root.querySelector('tbody th')?.textContent).toBe('Large')
+      expect(found(root, 'tbody th').textContent).toBe('Large')
       expect(root.querySelectorAll('td button')).toHaveLength(0)
-      root.querySelector<HTMLButtonElement>('.evidence-open')?.click()
+      found(root, '.evidence-open').click()
       for (const b of root.querySelectorAll<HTMLButtonElement>(
         '.profile-tools button, td button',
       ))
@@ -107,7 +108,7 @@ describe('contributor-history.ts', () => {
       item.open = true
       item.dispatchEvent(new Event('toggle'))
       expect(item.querySelectorAll('tbody tr')).toHaveLength(5)
-      item.querySelector<HTMLButtonElement>('.evidence-open')?.click()
+      found(item, '.evidence-open').click()
       expect(item.querySelectorAll('.evidence-list tbody tr')).toHaveLength(6)
       expect(root.textContent).toContain('fix24')
       item

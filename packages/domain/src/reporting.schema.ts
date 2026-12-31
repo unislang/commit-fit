@@ -181,6 +181,29 @@ const taskResult = z.object({
 })
 export type TaskResult = z.infer<typeof taskResult>
 /**
+ * Derive the pass result the task's acceptance rule would score.
+ * @param record - One baseline or candidate trial.
+ * @param oracle - Task acceptance rule.
+ * @returns Whether the trial passed, or undefined when checks were omitted.
+ */
+function scoredPass(record: TrialRecord, oracle: 'docker' | 'exact-reference') {
+  return oracle === 'exact-reference'
+    ? record.referenceMatch === 1
+    : record.passed
+}
+/**
+ * Check an acceptance score against checks that did not fail.
+ * @param checks - Completion, change and pass evidence.
+ * @param record - One baseline or candidate trial.
+ * @returns Whether evidence is incomplete or the trial was accepted.
+ */
+function acceptedOrUnknown(
+  checks: readonly (boolean | undefined)[],
+  record: TrialRecord,
+) {
+  return checks.includes(undefined) || record.acceptance === 1
+}
+/**
  * Compare the reported score with the available inputs of the acceptance scorer.
  * Legacy records can omit checks, so only conclusive contradictions invalidate a trial.
  * @param record - One baseline or candidate trial.
@@ -191,12 +214,22 @@ function consistentTrial(
   record: TrialRecord,
   oracle: 'docker' | 'exact-reference',
 ) {
-  const passed =
-    oracle === 'exact-reference' ? record.referenceMatch === 1 : record.passed
-  if (record.passed !== undefined && record.passed !== passed) return false
+  const passed = scoredPass(record, oracle)
+  if (![undefined, passed].includes(record.passed)) return false
   const checks = [record.completed, record.changed, passed]
-  if (checks.includes(false)) return record.acceptance === 0
-  return checks.includes(undefined) || record.acceptance === 1
+  return checks.includes(false)
+    ? record.acceptance === 0
+    : acceptedOrUnknown(checks, record)
+}
+/**
+ * Locate the trials of a task whose score contradicts their evidence.
+ * @param task - Replay task with its trials and acceptance rule.
+ * @returns Positions of contradictory trials.
+ */
+function inconsistentTrials(task: TaskResult) {
+  return task.trials.flatMap((record, position) =>
+    consistentTrial(record, task.oracle) ? [] : [position],
+  )
 }
 export const experimentSchema = z
   .object({
@@ -211,18 +244,14 @@ export const experimentSchema = z
     results: z.array(taskResult).min(1),
   })
   .superRefine(({ results }, context) => {
-    for (const [index, task] of results.entries()) {
-      for (const [position, record] of task.trials.entries()) {
-        if (!consistentTrial(record, task.oracle)) {
-          context.addIssue({
-            code: 'custom',
-            path: ['results', index, 'trials', position],
-            message:
-              'Trial contradicts completion, change or acceptance evidence for ' +
-              task.id,
-          })
-        }
-      }
-    }
+    for (const [index, task] of results.entries())
+      for (const position of inconsistentTrials(task))
+        context.addIssue({
+          code: 'custom',
+          path: ['results', index, 'trials', position],
+          message:
+            'Trial contradicts completion, change or acceptance evidence for ' +
+            task.id,
+        })
   })
 export type Experiment = z.infer<typeof experimentSchema>

@@ -45,9 +45,13 @@ describe('evaluate.ts', () => {
         saved: 10,
         percent: 50,
       })
-      expect(compare(a, b).reductions.at(-1)?.saved).toBeNull()
-      expect(compare(a, { ...b, tokens: null }).reductions[1]?.saved).toBeNull()
-      expect(compare({ ...a, tokens: null }, b).reductions[2]?.saved).toBeNull()
+      expect(compare(a, b).reductions.at(-1)).toMatchObject({ saved: null })
+      expect(compare(a, { ...b, tokens: null }).reductions[1]).toMatchObject({
+        saved: null,
+      })
+      expect(compare({ ...a, tokens: null }, b).reductions[2]).toMatchObject({
+        saved: null,
+      })
       expect(
         compare(a, { ...b, acceptance: 0 }).reductions.every(
           (r) => r.saved === null,
@@ -86,15 +90,15 @@ describe('evaluate.ts', () => {
             eligible: false,
             reductions: [{ metric: 'tokens', saved: null, percent: null }],
           },
-        ])[0]?.pairs,
-      ).toBe(0)
-      expect(summarize([])[0]?.medianSaved).toBeNull()
+        ])[0],
+      ).toMatchObject({ pairs: 0 })
+      expect(summarize([])[0]).toMatchObject({ medianSaved: null })
       const pair = {
         eligible: true,
         reductions: [{ metric: 'tokens' as const, saved: -2, percent: -10 }],
       }
       expect(summarize([pair])[0]).toMatchObject({ losses: 1, medianSaved: -2 })
-      expect(summarize([pair, pair])[0]?.medianPercent).toBe(-10)
+      expect(summarize([pair, pair])[0]).toMatchObject({ medianPercent: -10 })
     })
   })
 })

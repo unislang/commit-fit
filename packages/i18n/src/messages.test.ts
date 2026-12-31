@@ -9,11 +9,10 @@ describe('messages.ts', () => {
    * @returns Sorted placeholders for cross-locale comparison.
    */
   function placeholders(message: IntlMessageFormat) {
-    const names: string[] = []
-    for (const node of message.getAst()) {
-      if (node.type && 'value' in node) names.push(node.value)
-    }
-    return names.sort()
+    return message
+      .getAst()
+      .flatMap((node) => (node.type && 'value' in node ? [node.value] : []))
+      .sort()
   }
   beforeEach(vi.clearAllMocks)
   afterEach(vi.restoreAllMocks)

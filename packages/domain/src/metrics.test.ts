@@ -77,6 +77,51 @@ describe('metrics.ts', () => {
       assert.equal(matchesSearch({ ...c, tags: undefined }, 'missing'), false)
       assert.ok(matchesSearch({ ...c, tags: ['Node manifest'] }, 'manifest'))
     })
+    it('should match observations and function names of measured files only', () => {
+      const c = analyze({
+        id: '002',
+        subject: 'Add parser',
+        message: '',
+        date: '2025-01-02',
+        name: 'Sam',
+        email: 'sam@example.org',
+        files: [{ path: 'src/a.ts', binary: false, added: 1, deleted: 0 }],
+        parents: [],
+        diff: '',
+      })
+      const score = { before: 1, after: 4, delta: 3 }
+      const functions = [{ ...score, name: 'parseWidget' }]
+      const observation = {
+        ...score,
+        name: 'render',
+        line: 3,
+        kind: 'Nested conditionals' as const,
+        advice: 'Return early',
+      }
+      /**
+       * Attach complexity measurements to every file of the commit.
+       * @param observations - Structural observations, when recorded.
+       * @returns Commit whose files carry the measurements.
+       */
+      const measured = (observations?: (typeof observation)[]) => ({
+        ...c,
+        files: c.files.map((f) => ({
+          ...f,
+          complexity: { ...score, functions, observations },
+        })),
+      })
+      assert.deepEqual(
+        ['PARSEWIDGET', 'render', 'nested cond', 'return early', 'absent'].map(
+          (q) => matchesSearch(measured([observation]), q),
+        ),
+        [true, true, true, true, false],
+      )
+      assert.deepEqual(
+        ['parsewidget', 'render'].map((q) => matchesSearch(measured(), q)),
+        [true, false],
+      )
+      assert.equal(matchesSearch(c, 'parsewidget'), false)
+    })
   })
 
   describe('keys', () => {
@@ -92,7 +137,7 @@ describe('metrics.ts', () => {
         diff: '',
         files: [{ path: 'ui/page.ts', binary: false, added: 1, deleted: 2 }],
       })
-      for (const k of [
+      const single = [
         'Files',
         'Lines',
         'File',
@@ -103,15 +148,24 @@ describe('metrics.ts', () => {
         'Month',
         'Area',
         'Tag',
-      ])
-        assert.equal(keys(c, k).length, 1)
+        'Commit',
+      ]
+      assert.deepEqual(
+        single.map((k) => keys(c, k).length),
+        single.map(() => 1),
+      )
       const boundary = { ...c, diffUnavailable: 'shallow' as const }
-      for (const dim of ['Files', 'Lines'])
-        assert.deepEqual(keys(boundary, dim), [])
+      assert.deepEqual(
+        ['Files', 'Lines'].map((dim) => keys(boundary, dim)),
+        [[], []],
+      )
       assert.deepEqual(keys(boundary, 'Author'), [c.author])
       assert.throws(() => keys(c, 'invalid'))
-      for (const dim of ['Manager', 'Tool', 'Library', 'Language'])
-        assert.deepEqual(keys(c, dim), [])
+      assert.throws(() => keys(c, 'toString'))
+      assert.deepEqual(
+        ['Manager', 'Tool', 'Library', 'Language'].map((dim) => keys(c, dim)),
+        [[], [], [], []],
+      )
       assert.deepEqual(keys(c, 'Project'), ['.'])
       const enriched = {
         ...c,
@@ -125,19 +179,24 @@ describe('metrics.ts', () => {
         libraries: ['vue'],
         trailers: ['Task: 1'],
       }
-      for (const dim of ['Manager', 'Tool', 'Library', 'Language', 'Project'])
-        assert.equal(keys(enriched, dim).length, 1)
-      for (const q of ['pnpm', 'typescript', 'nx', 'vue', 'task: 1'])
-        assert.ok(matchesSearch(enriched, q))
-      for (const q of [
-        '',
-        'page.ts',
-        'Product',
-        'Test gap',
-        'medium',
-        'coverage',
-      ])
-        assert.ok(matchesSearch(c, q))
+      assert.deepEqual(
+        ['Manager', 'Tool', 'Library', 'Language', 'Project'].map(
+          (dim) => keys(enriched, dim).length,
+        ),
+        [1, 1, 1, 1, 1],
+      )
+      assert.deepEqual(
+        ['pnpm', 'typescript', 'nx', 'vue', 'task: 1'].map((q) =>
+          matchesSearch(enriched, q),
+        ),
+        [true, true, true, true, true],
+      )
+      assert.deepEqual(
+        ['', 'page.ts', 'Product', 'Test gap', 'medium', 'coverage'].map((q) =>
+          matchesSearch(c, q),
+        ),
+        [true, true, true, true, true, true],
+      )
     })
   })
 })

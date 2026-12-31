@@ -12,6 +12,7 @@ import {
 } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
+import { requiredWithin as found } from './element.js'
 
 describe('change-log.ts', async () => {
   vi.doMock('./change-files.js', () => ({ changeFiles: vi.fn() }))
@@ -87,10 +88,9 @@ describe('change-log.ts', async () => {
       expect(log.children).toHaveLength(52)
       expect(log.firstChild).toBe(first)
       expect(first.open).toBe(true)
-      expect(document.activeElement).toBe(
-        log.children[50]?.querySelector('summary'),
-      )
-      expect(document.activeElement?.textContent).toContain('update 1')
+      const revealed = found(log, 'details:nth-child(51) > summary')
+      expect(document.activeElement).toBe(revealed)
+      expect(revealed.textContent).toContain('update 1')
       expect(more.hidden).toBe(true)
       draw(
         rows.slice(0, 1).map((c) => ({
@@ -100,8 +100,8 @@ describe('change-log.ts', async () => {
         })),
         true,
       )
-      expect(log.querySelector('details')?.open).toBe(true)
-      log.querySelector('details')?.dispatchEvent(new Event('toggle'))
+      expect(log.querySelectorAll('details[open]')).toHaveLength(1)
+      found(log, 'details').dispatchEvent(new Event('toggle'))
       expect(log.textContent).toContain('Baseline CC 53')
       expect(log.textContent).toContain('baseline 53')
       draw([], false)
@@ -128,9 +128,12 @@ describe('change-log.ts', async () => {
         Array.from({ length: 10003 }, (_, i) => ({ ...base, id: String(i) })),
       )
       draw(rows, false)
-      const buttons = log.previousElementSibling?.querySelectorAll('button')
-      assertFixture(buttons, 'Missing controls')
-      const [newest, newer, older, oldest] = buttons
+      const nav = log.previousElementSibling
+      assertFixture(nav, 'Missing controls')
+      const newest = found(nav, 'button:nth-of-type(1)')
+      const newer = found(nav, 'button:nth-of-type(2)')
+      const older = found(nav, 'button:nth-of-type(3)')
+      const oldest = found(nav, 'button:nth-of-type(4)')
       /**
        * Read only the visible commit IDs.
        * @returns Newest-first IDs as numbers.
@@ -145,23 +148,23 @@ describe('change-log.ts', async () => {
           Array.from({ length: 100 }, (_, j) => 10002 - (i - 1) * 50 - j),
         )
       }
-      newer?.click()
+      newer.click()
       expect(ids()[0]).toBe(9902)
       expect(ids().at(-1)).toBe(9803)
-      newest?.click()
+      newest.click()
       expect(ids()).toHaveLength(50)
-      oldest?.click()
+      oldest.click()
       expect(ids()).toEqual([2, 1, 0])
       expect(more.hidden).toBe(true)
-      newer?.click()
+      newer.click()
       expect(ids()).toHaveLength(53)
-      newer?.click()
+      newer.click()
       expect(ids()).toHaveLength(100)
       expect(ids()[0]).toBe(102)
-      older?.click()
+      older.click()
       expect(ids().at(-1)).toBe(0)
       expect(ids()).toHaveLength(53)
-      const jump = log.previousElementSibling?.querySelector('input')
+      const jump = nav.querySelector('input')
       assertFixture(jump)
       jump.value = '101'
       jump.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
@@ -170,7 +173,7 @@ describe('change-log.ts', async () => {
       expect(document.activeElement).toBe(log.querySelector('summary'))
       draw(rows.slice(0, 5), false)
       expect(ids()).toEqual([4, 3, 2, 1, 0])
-      expect(log.previousElementSibling?.hasAttribute('hidden')).toBe(true)
+      expect(nav.hasAttribute('hidden')).toBe(true)
       draw.dispose()
       expect(log.previousElementSibling).toBeNull()
       expect(log.childElementCount).toBe(0)

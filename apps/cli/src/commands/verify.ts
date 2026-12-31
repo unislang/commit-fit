@@ -13,6 +13,7 @@ import {
   logArgs,
   parseLog,
   reportFigures,
+  type Figures,
   type LogEntry,
 } from '../reconcile.js'
 
@@ -53,19 +54,12 @@ function scope(entries: readonly LogEntry[], report: Report) {
 }
 
 /**
- * Compare the saved report with Git and print the result. Differences set
- * exit status 2.
- * @param cli - Root command carrying the repository and output options.
- * @param git - Git runner, replaceable in tests.
- * @returns The differences, empty when the report matches Git.
- * @throws When the report cannot be read or Git fails.
+ * Print every difference, or the confirmed totals when there is none.
+ * Differences set exit status 2.
+ * @param found - Differences between Git and the report.
+ * @param fromGit - Figures computed from Git.
  */
-export function runVerify(cli: Command, git: GitRun = runGit) {
-  const { repo, out, settings } = paths(cli)
-  const report = load(out)
-  const entries = scope(parseLog(git(repo, logArgs(report.head))), report)
-  const fromGit = figuresOf(entries, settings.analysis.folderDepth)
-  const found = differences(fromGit, reportFigures(report))
+function printOutcome(found: readonly string[], fromGit: Figures) {
   for (const difference of found) output.write(difference)
   if (found.length) process.exitCode = 2
   else
@@ -79,6 +73,23 @@ export function runVerify(cli: Command, git: GitRun = runGit) {
         '−' + fromGit.deleted.toLocaleString('en-US'),
       ),
     )
+}
+
+/**
+ * Compare the saved report with Git and print the result. Differences set
+ * exit status 2.
+ * @param cli - Root command carrying the repository and output options.
+ * @param git - Git runner, replaceable in tests.
+ * @returns The differences, empty when the report matches Git.
+ * @throws When the report cannot be read or Git fails.
+ */
+export function runVerify(cli: Command, git: GitRun = runGit) {
+  const { repo, out, settings } = paths(cli)
+  const report = load(out)
+  const entries = scope(parseLog(git(repo, logArgs(report.head))), report)
+  const fromGit = figuresOf(entries, settings.analysis.folderDepth)
+  const found = differences(fromGit, reportFigures(report))
+  printOutcome(found, fromGit)
   return found
 }
 

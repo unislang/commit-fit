@@ -23,13 +23,34 @@ function attribution(root: string) {
     )
     .map((entry) => entry.name)
     .sort()
-  const body = files.length
+  const body = licenseText(root, files)
+  if (!body?.trim()) throw Error('Missing bundled license for ' + name)
+  return name + '@' + version + '\n\n' + body.trim()
+}
+
+/**
+ * Join the distributed license files, or fall back to the README's license section.
+ * @param root - Installed package directory.
+ * @param files - License and notice file names in stable order.
+ * @returns License text, or undefined when the README has no license section.
+ * @throws When a license file or the README cannot be read.
+ */
+function licenseText(root: string, files: readonly string[]) {
+  return files.length
     ? files.map((file) => readFileSync(join(root, file), 'utf8')).join('\n')
     : readFileSync(join(root, 'README.md'), 'utf8').split(
         /^## License\s*$/im,
       )[1]
-  if (!body?.trim()) throw Error('Missing bundled license for ' + name)
-  return name + '@' + version + '\n\n' + body.trim()
+}
+
+/**
+ * Find the installed package that owns a bundler input.
+ * @param input - Path relative to the build directory.
+ * @returns Package directory, or undefined for first-party workspace source.
+ */
+function packageRoot(input: string) {
+  const path = resolve(input).replaceAll('\\', '/')
+  return /^(.+\/node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(path)?.[1]
 }
 
 /**
@@ -39,15 +60,11 @@ function attribution(root: string) {
  * @throws If a package is missing its license or includes restricted enterprise code.
  */
 export function notices(inputs: readonly string[]) {
-  const roots = new Set<string>()
-  for (const input of inputs) {
-    const path = resolve(input).replaceAll('\\', '/')
-    const base = /^(.+\/node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(path)?.[1]
-    if (!base) continue
-    if (base.endsWith('/@mastra/core'))
-      throw Error('Keep Mastra external to the distribution')
-    roots.add(base)
-  }
+  const roots = new Set(
+    inputs.map(packageRoot).filter((base) => base !== undefined),
+  )
+  if ([...roots].some((base) => base.endsWith('/@mastra/core')))
+    throw Error('Keep Mastra external to the distribution')
   return [...new Set([...roots].map(attribution))]
     .sort()
     .join('\n\n--------------------\n\n')

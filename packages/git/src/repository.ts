@@ -1,17 +1,16 @@
 /** @file Read a pinned local Git history and optionally write a new branch. */
 
-import { batchSizes, numstat, sourcePairs } from './git-output.js'
-import { spawn } from 'node:child_process'
-import { createInterface } from 'node:readline'
-import { spawnSync } from 'node:child_process'
+import { connection, type Connection, type GitRun } from './connection.js'
+import { numstat } from './git-output.js'
+import { diffArgs, streamDiff } from './patch-stream.js'
 import { planRewrite } from './rewrite.js'
+import { sources } from './source-batches.js'
 
 import {
   defaults,
   type Patch,
   type Report,
   type Commit,
-  type GitSettings,
 } from '@commit-fit/domain'
 /**
  * Bind Git operations to a directory and resolve its initial HEAD.
@@ -37,67 +36,17 @@ export function repository(cwd: string, options = defaults.git) {
   }
 }
 /**
- * Run Git and return its standard output.
- * @param args - Git arguments after the global options.
- * @param input - Optional standard input.
- * @returns Standard output bytes.
+ * Read one field of a NUL-delimited Git record.
+ * @param fields - Decoded record fields.
+ * @param index - Position of the field.
+ * @param problem - Message for an incomplete record.
+ * @returns Field text, which may be empty.
+ * @throws If the record ends before the field.
  */
-type GitRawRun = (args: string[], input?: Buffer) => Buffer
-/** Run Git and return its standard output decoded as UTF-8. */
-type GitRun = (args: string[], input?: Buffer) => string
-
-/**
- * Bind process options and resolve the immutable history head.
- * @param cwd - Local repository path.
- * @param options - Configured executable and limits.
- * @returns Git operations with their bound working directory.
- * @throws For process errors or an invalid HEAD.
- */
-function connection(cwd: string, options: GitSettings) {
-  /**
-   * Run Git with replacement objects disabled and bounded output.
-   * @param args - Git argument vector.
-   * @param input - Optional bytes for standard input.
-   * @returns Unmodified standard output.
-   * @throws If Git fails, is interrupted or exceeds the output buffer.
-   */
-  function gitRaw(args: string[], input?: Buffer): Buffer {
-    const result = spawnSync(
-      options.executable,
-      ['--no-replace-objects', ...args],
-      {
-        cwd,
-        input,
-        maxBuffer: options.maxBuffer,
-        windowsHide: true,
-      },
-    )
-    if (result.error) throw result.error
-    if (result.status !== 0)
-      throw Error(result.stderr.toString().trim() || 'Git failed')
-    return result.stdout
-  }
-  /**
-   * Decode successful Git output as UTF-8.
-   * @param args - Git argument vector.
-   * @param input - Optional bytes for standard input.
-   * @returns Decoded standard output.
-   * @throws On Git process failure.
-   */
-  const git = (args: string[], input?: Buffer) => gitRaw(args, input).toString()
-  const head = git(['rev-parse', '--verify', 'HEAD^{commit}']).trim()
-
-  return { head, cwd, options, git, gitRaw }
-}
-type Connection = ReturnType<typeof connection>
-/**
- * Prepare first-parent patch context.
- * @param patch - Revision and parents.
- * @param context - Number of unchanged lines.
- * @returns Git patch arguments.
- */
-function patchArgs(patch: Pick<Patch, 'id' | 'parents'>, context: number) {
-  return [...diffArgs(patch.id, patch.parents), '-p', '-U' + String(context)]
+function field(fields: readonly string[], index: number, problem: string) {
+  const value = fields[index]
+  if (value === undefined) throw Error(problem)
+  return value
 }
 /**
  * Decode author and timestamp metadata without interpreting subject contents.
@@ -107,59 +56,27 @@ function patchArgs(patch: Pick<Patch, 'id' | 'parents'>, context: number) {
  * @throws For an invalid metadata record.
  */
 function metadata(git: GitRun, id: string) {
-  const [parentList, name, email, date, committedAt, subject, message] = git([
+  const fields = git([
     'show',
     '-s',
     '--format=%P%x00%aN%x00%aE%x00%aI%x00%cI%x00%s%x00%B',
     id,
   ]).split('\0')
-  if (
-    parentList === undefined ||
-    name === undefined ||
-    email === undefined ||
-    date === undefined ||
-    committedAt === undefined ||
-    subject === undefined ||
-    message === undefined
-  )
-    throw Error('Invalid commit metadata')
-  const parents = parentList.split(' ').filter(Boolean)
-
-  return { id, parents, name, email, date, committedAt, subject, message }
-}
-/**
- * Check batch bounds before reading any blob contents.
- * @param ctx - Pinned Git connection.
- * @param requests - Revision and path requests.
- * @param paths - Files in request order.
- * @param width - Number of requests per path.
- * @param maxBytes - Maximum bytes per blob.
- * @returns Eligible paths and whether the full batch exceeds the process buffer.
- * @throws For malformed batch output.
- */
-function sourceBatch(
-  { gitRaw, options }: Connection,
-  requests: string[],
-  paths: string[],
-  width: number,
-  maxBytes: number,
-) {
-  const sizes = batchSizes(
-    gitRaw(
-      ['cat-file', '--batch-check'],
-      Buffer.from(requests.join('\n') + '\n'),
-    ),
-    requests.length,
-  )
-  const valid = paths.filter((_, i) =>
-    sizes.slice(i * width, (i + 1) * width).every((n) => n <= maxBytes),
-  )
-
+  /**
+   * Read a required metadata field.
+   * @param index - Position in the format string.
+   * @returns Field text.
+   */
+  const at = (index: number) => field(fields, index, 'Invalid commit metadata')
   return {
-    valid,
-    overflow:
-      sizes.reduce((a, b) => a + b, 0) + requests.length * 100 >
-      options.maxBuffer,
+    id,
+    parents: at(0).split(' ').filter(Boolean),
+    name: at(1),
+    email: at(2),
+    date: at(3),
+    committedAt: at(4),
+    subject: at(5),
+    message: at(6),
   }
 }
 /**
@@ -169,15 +86,17 @@ function sourceBatch(
  * @returns Full ID of the selected commit.
  * @throws If the ID is invalid, ambiguous or unavailable.
  */
-function resolveCommit({ git }: Connection, revision: string) {
+function resolveCommit(ctx: Connection, revision: string) {
   if (!/^[0-9a-f]{4,64}$/i.test(revision))
     throw Error('Expected a Git commit ID')
-  const id = git([
-    'rev-parse',
-    '--verify',
-    '--end-of-options',
-    `${revision.toLowerCase()}^{commit}`,
-  ]).trim()
+  const id = ctx
+    .git([
+      'rev-parse',
+      '--verify',
+      '--end-of-options',
+      `${revision.toLowerCase()}^{commit}`,
+    ])
+    .trim()
   if (!id.startsWith(revision.toLowerCase()))
     throw Error('Expected a matching Git commit ID')
   return id
@@ -189,13 +108,14 @@ function resolveCommit({ git }: Connection, revision: string) {
  * @returns Ordered object IDs.
  * @throws If revision traversal fails.
  */
-function history({ git, head }: Connection, limit?: number) {
-  return git([
-    'rev-list',
-    '--topo-order',
-    ...(limit ? ['-n', String(limit)] : []),
-    head,
-  ])
+function history(ctx: Connection, limit?: number) {
+  return ctx
+    .git([
+      'rev-list',
+      '--topo-order',
+      ...(limit ? ['-n', String(limit)] : []),
+      ctx.head,
+    ])
     .trim()
     .split('\n')
     .reverse()
@@ -207,8 +127,8 @@ function history({ git, head }: Connection, limit?: number) {
  * @returns Lossless header representation and message bytes.
  * @throws If Git fails or the header separator is missing.
  */
-function read({ gitRaw }: Connection, id: string) {
-  const raw = gitRaw(['cat-file', 'commit', id])
+function read(ctx: Connection, id: string) {
+  const raw = ctx.gitRaw(['cat-file', 'commit', id])
   const split = raw.indexOf('\n\n')
   if (split < 0) throw Error('Malformed commit ' + id)
   const header = raw.subarray(0, split).toString('latin1')
@@ -216,65 +136,44 @@ function read({ gitRaw }: Connection, id: string) {
   return { header, message }
 }
 /**
- * Construct reproducible root or first-parent diff arguments.
+ * Recover parents that Git hides at a shallow boundary.
+ * Git omits them from %P, but the commit object still records them.
+ * @param ctx - Pinned Git connection.
  * @param id - Commit object ID.
- * @param parents - Parent IDs in Git order.
- * @returns Shared arguments for statistics and patches.
+ * @param parents - Parents reported by Git.
+ * @returns Recorded parents of a boundary commit, otherwise none.
+ * @throws If the commit object cannot be read.
  */
-function diffArgs(id: string, parents: string[]) {
-  return [
-    'diff-tree',
-    '--no-commit-id',
-    '--no-ext-diff',
-    '--no-textconv',
-    '--no-renames',
-    '--no-color',
-    '--root',
-    '-r',
-    ...parents.slice(0, 1),
-    id,
-  ]
+function hiddenParents(ctx: Connection, id: string, parents: string[]) {
+  if (parents.length) return []
+  return Array.from(
+    read(ctx, id).header.matchAll(/^parent ([0-9a-f]+)$/gm),
+    (m) => String(m[1]),
+  )
 }
 /**
- * Read the patch line by line without retaining it in memory.
+ * Read file statistics and optionally the patch text of a revision.
  * @param ctx - Pinned Git connection.
  * @param patch - Revision ID and parents.
- * @param accept - Consumer of each decoded line.
- * @returns A promise resolving after successful process exit.
- * @throws If Git or the line consumer fails.
+ * @param includeDiff - Whether to materialize the diff.
+ * @returns Changed files and patch text, empty when not requested.
+ * @throws On Git errors or malformed statistics.
  */
-async function streamDiff(
-  { cwd, options }: Connection,
-  patch: Pick<Patch, 'id' | 'parents' | 'diffUnavailable'>,
-  accept: (line: string) => void,
+function changes(
+  ctx: Connection,
+  patch: Pick<Patch, 'id' | 'parents'>,
+  includeDiff: boolean,
 ) {
-  if (patch.diffUnavailable) return
-  const args = patchArgs(patch, options.context)
-  const child = spawn(options.executable, ['--no-replace-objects', ...args], {
-    cwd,
-    windowsHide: true,
-  })
-  child.stdin.end()
-  const closed = new Promise<number | null>((resolve, reject) => {
-    child.on('error', reject)
-    child.on('close', resolve)
-  })
-  let error = ''
-  child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
-    if (error.length < 4096) error += chunk
-  })
-  try {
-    for await (const line of createInterface({
-      input: child.stdout,
-      crlfDelay: Infinity,
-    }))
-      accept(line)
-  } catch (error) {
-    child.kill()
-    throw error
-  }
-  const status = await closed
-  if (status !== 0) throw Error(error.trim() || 'Patch read failed')
+  const { git, options } = ctx
+  const base = diffArgs(patch.id, patch.parents)
+  const files = git([...base, '--numstat', '-z'])
+    .split('\0')
+    .filter(Boolean)
+    .map(numstat)
+  const diff = includeDiff
+    ? git([...base, '-p', '-U' + String(options.context)])
+    : ''
+  return { files, diff }
 }
 /**
  * Read author metadata, file statistics and optionally patch text.
@@ -285,94 +184,74 @@ async function streamDiff(
  * @throws On Git errors or malformed metadata or statistics.
  */
 function inspect(ctx: Connection, id: string, includeDiff = true): Patch {
-  const { git, options } = ctx
-  const data = metadata(git, id)
-  const { parents } = data
-  if (!parents.length) {
-    // Git hides the parents of a shallow boundary in %P. The object still records them.
-    const recorded = Array.from(
-      read(ctx, id).header.matchAll(/^parent ([0-9a-f]+)$/gm),
-      (m) => String(m[1]),
-    )
-    if (recorded.length)
-      return {
-        ...data,
-        parents: recorded,
-        files: [],
-        diff: '',
-        diffUnavailable: 'shallow',
-      }
-  }
-  const base = diffArgs(id, parents)
-  const files = git([...base, '--numstat', '-z'])
-    .split('\0')
-    .filter(Boolean)
-    .map(numstat)
-  const diff = includeDiff
-    ? git([...base, '-p', '-U' + String(options.context)])
-    : ''
-  return { ...data, files, diff }
-}
-/**
- * Read bounded batches of source pairs, splitting oversized requests.
- * @param ctx - Pinned Git connection.
- * @param patch - Revision ID and parents.
- * @param paths - Ordered Git paths.
- * @param maxBytes - Optional size ceiling per object in bytes.
- * @returns Available pairs keyed by path.
- * @throws If a path breaks batch framing or Git output is invalid.
- */
-function sources(
-  ctx: Connection,
-  patch: Pick<Patch, 'parents' | 'id'>,
-  paths: string[],
-  maxBytes?: number,
-): Map<string, { before: string; after: string }> {
-  if (!paths.length) return new Map()
-  if (paths.some((path) => /[\n\0]/.test(path)))
-    throw Error('Invalid Git batch path')
-  const [parent] = patch.parents
-  const revisions = parent ? [parent, patch.id] : [patch.id]
-  const requests = paths.flatMap((path) =>
-    revisions.map((id) => id + ':' + path),
-  )
-  if (maxBytes !== undefined) {
-    const batch = sourceBatch(ctx, requests, paths, revisions.length, maxBytes)
-    const { valid, overflow } = batch
-    if (!valid.length) return new Map()
-    if (valid.length !== paths.length)
-      return sources(ctx, patch, valid, maxBytes)
-    if (overflow) {
-      if (paths.length === 1) return new Map()
-      const split = Math.floor(paths.length / 2)
-      return new Map([
-        ...sources(ctx, patch, paths.slice(0, split), maxBytes),
-        ...sources(ctx, patch, paths.slice(split), maxBytes),
-      ])
+  const data = metadata(ctx.git, id)
+  const recorded = hiddenParents(ctx, id, data.parents)
+  if (recorded.length)
+    return {
+      ...data,
+      parents: recorded,
+      files: [],
+      diff: '',
+      diffUnavailable: 'shallow',
     }
-  }
-  return fetchPairs(ctx.gitRaw, requests, paths, Boolean(parent))
+  return { ...data, ...changes(ctx, data, includeDiff) }
 }
 /**
- * Decode the approved batch without expanding the selected paths.
- * @param gitRaw - Bound process runner.
- * @param requests - Ordered revision and path requests.
- * @param paths - Eligible file names.
- * @param paired - Whether both parent and current blobs are requested.
- * @returns Text pairs keyed by path.
- * @throws If batch output is malformed.
+ * Require a report of the current head in a repository with full ancestry.
+ * @param ctx - Pinned Git connection.
+ * @param report - Report covering the complete pinned history.
+ * @throws If the report is stale or the repository is shallow.
  */
-function fetchPairs(
-  gitRaw: GitRawRun,
-  requests: string[],
-  paths: string[],
-  paired: boolean,
+function assertComplete(ctx: Connection, report: Report) {
+  if (report.head !== ctx.head || shallow(ctx))
+    throw Error('Need a full scan of current HEAD in a complete repository')
+}
+/**
+ * Validate a destination branch and name its ref.
+ * @param git - Text-based Git command runner.
+ * @param branch - Optional destination branch name.
+ * @returns Full ref name, or undefined for a preview.
+ * @throws If the name is empty, looks like an option or is not a valid ref.
+ */
+function branchRef(git: GitRun, branch?: string) {
+  if (branch === undefined) return undefined
+  // An empty name or a leading dash would be read as something other than a branch.
+  if (/^(?:-|$)/.test(branch)) throw Error('Invalid branch name')
+  const ref = 'refs/heads/' + branch
+  git(['check-ref-format', ref])
+  return ref
+}
+/**
+ * Write planned objects and create the branch in one ref transaction.
+ * @param ctx - Pinned Git connection.
+ * @param plan - Verified rewrite plan.
+ * @param ref - Full name of the branch to create.
+ * @throws If writing fails, HEAD moved or the branch already exists.
+ */
+function publish(
+  ctx: Connection,
+  plan: ReturnType<typeof planRewrite>,
+  ref: string,
 ) {
-  const bytes = gitRaw(
-    ['cat-file', '--batch'],
-    Buffer.from(requests.join('\n') + '\n'),
+  const { git, head } = ctx
+  plan.writeObjects((data) =>
+    git(['hash-object', '-t', 'commit', '-w', '--stdin'], data).trim(),
   )
-  return sourcePairs(bytes, paths, paired)
+  // Fail atomically if HEAD moved during planning or the branch already exists.
+  git(
+    ['update-ref', '--stdin'],
+    Buffer.from(
+      [
+        'start',
+        'verify HEAD ' + head,
+        'option no-deref',
+        'create ' + ref + ' ' + plan.tip,
+        'prepare',
+        'commit',
+        '',
+      ].join('\n'),
+    ),
+  )
 }
 /**
  * Preview a validated plan or publish it under a new branch.
@@ -383,38 +262,10 @@ function fetchPairs(
  * @throws On incomplete history, invalid plans, branch conflicts or write failures.
  */
 function rewrite(ctx: Connection, report: Report, branch?: string) {
-  const { git, head } = ctx
-  if (
-    report.head !== head ||
-    git(['rev-parse', '--is-shallow-repository']).trim() === 'true'
-  )
-    throw Error('Need a full scan of current HEAD in a complete repository')
-  const ref = 'refs/heads/' + (branch ?? '')
-  if (branch !== undefined) {
-    if (!branch || branch.startsWith('-')) throw Error('Invalid branch name')
-    git(['check-ref-format', ref])
-  }
+  assertComplete(ctx, report)
+  const ref = branchRef(ctx.git, branch)
   const plan = planRewrite(report, history(ctx), read.bind(undefined, ctx))
-  if (branch) {
-    plan.writeObjects((data) =>
-      git(['hash-object', '-t', 'commit', '-w', '--stdin'], data).trim(),
-    )
-    // Fail atomically if HEAD moved during planning or the branch already exists.
-    git(
-      ['update-ref', '--stdin'],
-      Buffer.from(
-        [
-          'start',
-          'verify HEAD ' + head,
-          'option no-deref',
-          'create ' + ref + ' ' + plan.tip,
-          'prepare',
-          'commit',
-          '',
-        ].join('\n'),
-      ),
-    )
-  }
+  if (ref !== undefined) publish(ctx, plan, ref)
   return { changes: plan.changes, mapping: plan.mapping }
 }
 /**
@@ -423,8 +274,8 @@ function rewrite(ctx: Connection, report: Report, branch?: string) {
  * @returns Tag labels and revision IDs.
  * @throws If Git cannot enumerate tags.
  */
-function tags({ git }: Connection) {
-  const lines = git([
+function tags(ctx: Connection) {
+  const lines = ctx.git([
     'for-each-ref',
     '--format=%(refname:strip=2)%00%(objectname)%00%(*objectname)',
     'refs/tags',
@@ -445,8 +296,9 @@ function tags({ git }: Connection) {
  * @returns Path and size records.
  * @throws If Git cannot read the tree.
  */
-function tree({ git }: Connection, id: string) {
-  return git(['ls-tree', '-rlz', '--full-tree', id])
+function tree(ctx: Connection, id: string) {
+  return ctx
+    .git(['ls-tree', '-rlz', '--full-tree', id])
     .split('\0')
     .filter((row) => row.startsWith('100'))
     .map((row) => {
@@ -463,8 +315,43 @@ function tree({ git }: Connection, id: string) {
  * @returns Whether the working repository has a shallow history boundary.
  * @throws If Git cannot inspect the repository.
  */
-function shallow({ git }: Connection) {
-  return git(['rev-parse', '--is-shallow-repository']).trim() === 'true'
+function shallow(ctx: Connection) {
+  return ctx.git(['rev-parse', '--is-shallow-repository']).trim() === 'true'
+}
+/**
+ * Apply one mailmap record to its checkpointed revision.
+ * @param commit - Measured revision.
+ * @param record - Object ID, author name and author email from Git.
+ * @returns The revision with its current identity.
+ * @throws If the record is incomplete or belongs to another revision.
+ */
+function identify(commit: Commit, record: readonly string[]): Commit {
+  const problem = 'Invalid Git author metadata'
+  const name = field(record, 1, problem)
+  const email = field(record, 2, problem)
+  if (commit.id !== record[0]) throw Error(problem)
+  return { ...commit, name, email, author: email.toLowerCase() || name }
+}
+/**
+ * Re-resolve identities for one bounded batch of revisions.
+ * @param git - Text-based Git command runner.
+ * @param batch - Measured revisions in report order.
+ * @returns The batch with identities from the current Git mailmap.
+ * @throws If Git fails or returns incomplete or reordered metadata.
+ */
+function resolveBatch(git: GitRun, batch: readonly Commit[]) {
+  const fields = git([
+    'log',
+    '--no-walk=unsorted',
+    '--no-notes',
+    '--no-show-signature',
+    '-z',
+    '--format=%H%x00%aN%x00%aE',
+    ...batch.map((c) => c.id),
+  ]).split('\0')
+  return batch.map((commit, index) =>
+    identify(commit, fields.slice(index * 3, index * 3 + 3)),
+  )
 }
 /**
  * Re-resolve mailmap identities for checkpointed revisions without reading their diffs.
@@ -473,30 +360,11 @@ function shallow({ git }: Connection) {
  * @returns Equivalent history with identities from the current Git mailmap.
  * @throws If Git fails or returns incomplete or reordered metadata.
  */
-function resolveAuthors({ git }: Connection, commits: readonly Commit[]) {
-  const result: Commit[] = []
-  for (let i = 0; i < commits.length; i += 256) {
-    const batch = commits.slice(i, i + 256)
-    const fields = git([
-      'log',
-      '--no-walk=unsorted',
-      '--no-notes',
-      '--no-show-signature',
-      '-z',
-      '--format=%H%x00%aN%x00%aE',
-      ...batch.map((c) => c.id),
-    ]).split('\0')
-    for (const [index, commit] of batch.entries()) {
-      const [id, name, email] = fields.slice(index * 3, index * 3 + 3)
-      if (commit.id !== id || name === undefined || email === undefined)
-        throw Error('Invalid Git author metadata')
-      result.push({
-        ...commit,
-        name,
-        email,
-        author: email.toLowerCase() || name,
-      })
-    }
-  }
-  return result
+function resolveAuthors(ctx: Connection, commits: readonly Commit[]) {
+  const size = 256
+  const batches = Array.from(
+    { length: Math.ceil(commits.length / size) },
+    (_, index) => commits.slice(index * size, (index + 1) * size),
+  )
+  return batches.flatMap((batch) => resolveBatch(ctx.git, batch))
 }

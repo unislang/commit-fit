@@ -42,7 +42,7 @@ describe('compile.ts', () => {
       const a = block('a', ['request'], ['text', 'unused'])
       const b = block('b', ['text', 'optional'], ['score'])
       b.inputSchema.required = ['text']
-      const [graph] = compile(
+      const graphs = compile(
         [a, b],
         [
           {
@@ -53,12 +53,51 @@ describe('compile.ts', () => {
           },
         ],
       )
-      expect(graph?.inputSchema).toEqual(a.inputSchema)
-      expect(graph?.outputSchema.required).toEqual(['score', 'text'])
-      expect(graph?.graph[1]).toMatchObject({
-        type: 'mapping',
-        mapConfig: JSON.stringify({ text: { step: 'a', path: 'text' } }),
-      })
+      expect(graphs.map((g) => g.inputSchema)).toEqual([a.inputSchema])
+      expect(graphs).toMatchObject([
+        { outputSchema: { required: ['score', 'text'] } },
+      ])
+      expect(graphs.map((g) => g.graph[1])).toMatchObject([
+        {
+          type: 'mapping',
+          mapConfig: JSON.stringify({ text: { step: 'a', path: 'text' } }),
+        },
+      ])
+    })
+    it('should read an input that no earlier call produces from the initial data', () => {
+      const a = block('a', ['request'], ['text'])
+      const b = block('b', ['request', 'text'], ['score'])
+      const graphs = compile(
+        [a, b],
+        [{ kind: 'paragraph', id: 'join', sequence: ['a', 'b'] }],
+      )
+      expect(graphs.map((g) => g.graph[1])).toMatchObject([
+        {
+          type: 'mapping',
+          id: '_bind_b',
+          mapConfig: JSON.stringify({
+            request: { initData: true, path: 'request' },
+            text: { step: 'a', path: 'text' },
+          }),
+        },
+      ])
+      expect(graphs.map((g) => g.outputSchema)).toEqual([b.outputSchema])
+    })
+    it('should reject a returned field that nothing provides', () => {
+      const a = block('a', ['request'], ['text'])
+      expect(() =>
+        compile(
+          [a],
+          [
+            {
+              kind: 'paragraph',
+              id: 'join',
+              sequence: ['a'],
+              returns: ['nope'],
+            },
+          ],
+        ),
+      ).toThrow('join: missing source for nope')
     })
     it('should reject invalid graphs before execution', () => {
       const a = block('a', ['text'], ['text'])

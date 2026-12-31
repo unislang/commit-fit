@@ -212,7 +212,7 @@ describe('review-history.ts', () => {
       earlier.findings = [growth, { ...growth, severity: 'high' }]
       const lower = change('b', 'a', 11, 5)
       const items = reviewHistory([earlier, lower]).queue
-      expect(items[0]?.priority).toBe('High')
+      expect(items[0]).toHaveProperty('priority', 'High')
       expect(items[1]).toMatchObject({
         priority: 'Context',
         later: { id: 'b', after: 5 },
@@ -223,7 +223,10 @@ describe('review-history.ts', () => {
         priority: 'Elevated',
         later: { id: 'b', after: 10 },
       })
-      expect(partial?.reason).toContain('still meets')
+      expect(partial).toHaveProperty(
+        'reason',
+        expect.stringContaining('still meets'),
+      )
       expect(earlier.findings[0]).toEqual(growth)
       for (const tip of [
         change('b', 'a', 11, 0),
@@ -232,7 +235,8 @@ describe('review-history.ts', () => {
         commit('c', ['other']),
         commit('m', ['a', 'b']),
       ])
-        expect(reviewHistory([earlier, tip]).queue[1]?.priority).toBe(
+        expect(reviewHistory([earlier, tip]).queue[1]).toHaveProperty(
+          'priority',
           'Elevated',
         )
       const introduced = change('start', 'root', 0, 23)
@@ -263,15 +267,15 @@ describe('review-history.ts', () => {
       })
       expect(
         reviewHistory([...series, change('rebound', 'extract', 10, 25)])
-          .queue[0]?.later,
-      ).toBeUndefined()
+          .queue[0],
+      ).not.toHaveProperty('later')
       expect(
         reviewHistory([
           introduced,
           change('remove', 'start', 23, 0),
           change('replace', 'remove', 0, 4),
-        ]).queue[0]?.later,
-      ).toBeUndefined()
+        ]).queue[0],
+      ).not.toHaveProperty('later')
       const gap = commit('gap', ['a'])
       gap.files = [
         {
@@ -286,9 +290,8 @@ describe('review-history.ts', () => {
         },
       ]
       expect(
-        reviewHistory([earlier, gap, change('c', 'gap', 11, 4)]).queue[1]
-          ?.priority,
-      ).toBe('Elevated')
+        reviewHistory([earlier, gap, change('c', 'gap', 11, 4)]).queue[1],
+      ).toHaveProperty('priority', 'Elevated')
     })
   })
 })

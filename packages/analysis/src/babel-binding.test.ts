@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as ast from '@babel/types'
 import { parse } from '@babel/parser'
+import { ok as assertFixture } from 'node:assert/strict'
 import {
   babelAdapter,
   babelBinding,
@@ -101,6 +102,10 @@ describe('babel-binding.ts', () => {
       expect(childrenOf(nested, 'case')).toBe(0)
       expect(childrenOf(choice, 'loop')).toBe(0)
     })
+
+    it('should count no branches on nodes that are not conditionals', () => {
+      expect(childrenOf(choice, 'branch')).toBe(0)
+    })
   })
 
   describe('functionLabel', () => {
@@ -109,12 +114,19 @@ describe('babel-binding.ts', () => {
     const method = ast.classMethod('method', ast.identifier('m'), [], block)
     const variable = ast.variableDeclarator(ast.identifier('handler'), fn)
     const pattern = ast.variableDeclarator(ast.objectPattern([]), fn)
+    const quoted = ast.classMethod('method', ast.stringLiteral('m'), [], block)
 
     it.each([
       ['its own identifier', named, undefined, 'run'],
       ['its method key', method, undefined, 'm'],
       ['the variable it initializes', fn, variable, 'handler'],
       ['a destructured variable', fn, pattern, '(anonymous)'],
+      [
+        'a method key that is not an identifier',
+        quoted,
+        undefined,
+        '(anonymous)',
+      ],
       ['no parent', arrow, undefined, '(anonymous)'],
     ] as const)('should name a function from %s', (_, node, parent, label) => {
       expect(functionLabel(node, parent)).toBe(label)
@@ -158,18 +170,31 @@ describe('babel-binding.ts', () => {
       expect(adapter.contract(choice, [])).toBeUndefined()
     })
 
+    /**
+     * Read the contract of the documented fixture function.
+     * @returns Contract of the parsed declaration.
+     * @throws When the fixture did not parse to a function.
+     */
+    function fixtureContract() {
+      assertFixture(declaration, 'missing declaration')
+      const contract = adapter.contract(declaration, [])
+      assertFixture(contract, 'missing contract')
+      return contract
+    }
+
     it('should collect missing documentation as the function is observed', () => {
-      const contract = declaration && adapter.contract(declaration, [])
+      const contract = fixtureContract()
       const [ret] = parse('return 1', { allowReturnOutsideFunction: true })
         .program.body
-      expect(contract?.missing('documentation')).toEqual(new Set())
-      expect(ret && contract?.observe(ret)).toBeUndefined()
-      expect(contract?.missing('documentation')).toEqual(new Set(['@returns']))
+      assertFixture(ret, 'missing return statement')
+      expect(contract.missing('documentation')).toEqual(new Set())
+      contract.observe(ret)
+      expect(contract.missing('documentation')).toEqual(new Set(['@returns']))
     })
 
     it('should reject missing elements for roles other than documentation', () => {
-      const contract = declaration && adapter.contract(declaration, [])
-      expect(() => contract?.missing('case')).toThrow(
+      const contract = fixtureContract()
+      expect(() => contract.missing('case')).toThrow(
         'The Babel binding measures missing documentation only',
       )
     })

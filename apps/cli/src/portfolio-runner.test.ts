@@ -160,18 +160,21 @@ describe('portfolio-runner.ts', async () => {
           { ...entry, name: 'org/old', archived: true },
         ],
       })
-      expect(portfolio.failures?.map((e) => e.stage)).toEqual([
-        'identity',
-        'metadata',
-        'analysis',
+      expect(portfolio).toMatchObject({
+        failures: [
+          { stage: 'identity', previous: { head: 'old' } },
+          { stage: 'metadata' },
+          { stage: 'analysis' },
+        ],
+        skipped: [
+          { reason: 'fork' },
+          { reason: 'disabled' },
+          { reason: 'archived' },
+        ],
+      })
+      expect(portfolio.repositories.map((entry) => entry.name)).toEqual([
+        'repo',
       ])
-      expect(portfolio.skipped?.map((s) => s.reason)).toEqual([
-        'fork',
-        'disabled',
-        'archived',
-      ])
-      expect(portfolio.repositories[0]?.name).toBe('repo')
-      expect(portfolio.failures?.[0]?.previous?.head).toBe('old')
       expect(JSON.stringify([portfolio, err.mock.calls])).not.toMatch(
         /sensitive|private|internal/,
       )

@@ -11,6 +11,9 @@ import { comparisons } from './outcome-comparison.js'
 
 type Inspect = (label: string, ids: string[]) => void
 
+const trialCaptions = { title: 'Agent trials', toggle: 'Repository history' }
+const historyCaptions = { title: 'Change outcomes', toggle: 'Agent trials' }
+
 /**
  * Keep comparison assumptions and evidence gaps available below the results.
  * @param panel - Active evidence source.
@@ -60,6 +63,60 @@ function methodology(panel: HTMLElement, trials: boolean) {
 }
 
 /**
+ * Flag acceptance that rests on reported or unverified trial claims.
+ * @param task - Region for the displayed task.
+ * @param run - Matched task and its outcomes.
+ */
+function trialWarnings(task: HTMLElement, run: ExperimentRun) {
+  if (run.outcomes.reportedOnly)
+    el(
+      task,
+      'p',
+      'Reported Docker acceptance · separate check results are missing for one or more passes.',
+      'warn',
+    )
+  if (run.outcomes.discrepancies.length)
+    el(
+      task,
+      'p',
+      'Recomputed from trial records. Unverified claims omitted for ' +
+        run.outcomes.discrepancies.join(', ') +
+        '.',
+      'warn',
+    )
+}
+
+/**
+ * Render one matched task with its pass counts, comparisons and commit link.
+ * @param task - Region for the displayed task.
+ * @param run - Matched task and its outcomes.
+ * @param open - Show task changes in the log.
+ */
+function trial(task: HTMLElement, run: ExperimentRun, open: Inspect) {
+  const { baseline, candidate, guard, rows } = run.outcomes
+  const label = run.pr + ' / ' + run.task.id
+  const meta = el(task, 'div', undefined, 'row outcome-context')
+  el(meta, 'small', label + ' · ' + run.model + ' · ' + run.task.oracle)
+  el(
+    meta,
+    'small',
+    String(baseline.accepted) +
+      '/' +
+      String(baseline.attempts) +
+      ' baseline passes → ' +
+      String(candidate.accepted) +
+      '/' +
+      String(candidate.attempts) +
+      ' candidate passes',
+  )
+  trialWarnings(task, run)
+  comparisons(task, rows, true, guard, run.outcomes.noPasses)
+  el(task, 'button', 'Inspect task changes', 'link').onclick = () => {
+    open(label, run.task.commits)
+  }
+}
+
+/**
  * Present one matched task at a time and preserve its commit links.
  * @param content - Destination region.
  * @param experiments - Matched tasks.
@@ -82,45 +139,42 @@ function trialsView(
   const task = el(content, 'div')
   paginate(controls, experiments, 'tasks', { size: 1 }, (items) => {
     task.replaceChildren()
-    for (const run of items) {
-      const { baseline, candidate, guard, rows } = run.outcomes
-      const label = run.pr + ' / ' + run.task.id
-      const meta = el(task, 'div', undefined, 'row outcome-context')
-      el(meta, 'small', label + ' · ' + run.model + ' · ' + run.task.oracle)
-      el(
-        meta,
-        'small',
-        String(baseline.accepted) +
-          '/' +
-          String(baseline.attempts) +
-          ' baseline passes → ' +
-          String(candidate.accepted) +
-          '/' +
-          String(candidate.attempts) +
-          ' candidate passes',
-      )
-      if (run.outcomes.reportedOnly)
-        el(
-          task,
-          'p',
-          'Reported Docker acceptance · separate check results are missing for one or more passes.',
-          'warn',
-        )
-      if (run.outcomes.discrepancies.length)
-        el(
-          task,
-          'p',
-          'Recomputed from trial records. Unverified claims omitted for ' +
-            run.outcomes.discrepancies.join(', ') +
-            '.',
-          'warn',
-        )
-      comparisons(task, rows, true, guard, run.outcomes.noPasses)
-      el(task, 'button', 'Inspect task changes', 'link').onclick = () => {
-        open(label, run.task.commits)
-      }
-    }
+    for (const run of items) trial(task, run, open)
   })
+}
+
+/**
+ * Summarize the latest revision and how much history it is compared with.
+ * @param content - Destination region.
+ * @param summary - Latest revision and its size.
+ * @param priorCount - Number of earlier selected changes.
+ */
+function historyContext(
+  content: HTMLElement,
+  summary: string,
+  priorCount: number,
+) {
+  const meta = el(content, 'div', undefined, 'row outcome-context')
+  el(meta, 'small', summary)
+  el(
+    meta,
+    'small',
+    'Compared with ' +
+      String(priorCount) +
+      (priorCount === 1 ? ' prior change' : ' prior changes'),
+  )
+}
+
+/**
+ * Report generated lines only where the settings name generated paths.
+ * @param outcomes - Historical readings and their settings.
+ * @param generated - Generated lines in the latest change.
+ * @returns A suffix for the size summary, or nothing.
+ */
+function generatedNote(outcomes: ChangeOutcomes, generated: number) {
+  return outcomes.settings.artifactPaths.length
+    ? ' · ' + generated.toLocaleString() + ' in generated files'
+    : ''
 }
 
 /**
@@ -144,36 +198,17 @@ function historyView(
     return
   }
   const short = latest.id.slice(0, 9)
-  const prior = outcomes.samples.slice(1)
-  const meta = el(content, 'div', undefined, 'row outcome-context')
-  el(
-    meta,
-    'small',
-    short +
-      ' · ' +
-      latest.volume.toLocaleString() +
-      ' lines changed' +
-      (outcomes.settings.artifactPaths.length
-        ? ' · ' + latest.generated.toLocaleString() + ' in generated files'
-        : ''),
-  )
-  el(
-    meta,
-    'small',
-    'Compared with ' +
-      String(prior.length) +
-      (prior.length === 1 ? ' prior change' : ' prior changes'),
-  )
+  const prior = outcomes.samples.slice(1).map((row) => row.id)
+  const lines = latest.volume.toLocaleString() + ' lines changed'
+  const note = generatedNote(outcomes, latest.generated)
+  historyContext(content, short + ' · ' + lines + note, prior.length)
   comparisons(content, outcomes.rows, false)
   el(content, 'button', 'Inspect ' + short, 'link').onclick = () => {
     open('Commit ' + short, [latest.id])
   }
   if (prior.length)
     el(content, 'button', 'Inspect prior changes', 'link').onclick = () => {
-      open(
-        'Comparison history',
-        prior.map((row) => row.id),
-      )
+      open('Comparison history', prior)
     }
 }
 
@@ -200,8 +235,9 @@ export function outcomeView(
    * Keep the source switch mounted to retain keyboard focus when switching.
    */
   function show() {
-    title.textContent = trials ? 'Agent trials' : 'Change outcomes'
-    toggle.textContent = trials ? 'Repository history' : 'Agent trials'
+    const captions = trials ? trialCaptions : historyCaptions
+    title.textContent = captions.title
+    toggle.textContent = captions.toggle
     content.replaceChildren()
     if (trials) trialsView(content, results.experiments, open)
     else historyView(content, results.outcomes, open)

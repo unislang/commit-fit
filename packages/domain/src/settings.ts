@@ -170,10 +170,9 @@ const profileSchema = z.strictObject({
       const url = new URL(value)
       return (
         ['http:', 'https:'].includes(url.protocol) &&
-        !url.username &&
-        !url.password &&
-        !url.search &&
-        !url.hash
+        [url.username, url.password, url.search, url.hash].every(
+          (part) => part === '',
+        )
       )
     }, 'Expected a plain HTTP(S) API base URL')
     .optional(),

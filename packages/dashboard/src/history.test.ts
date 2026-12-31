@@ -3,7 +3,7 @@
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
 import { encodeSnapshot, readHistory, packed, fileReader } from './history.js'
-import { reportSchema } from '@commit-fit/domain'
+import { reportSchema, type Report } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('history.ts', () => {
@@ -28,6 +28,18 @@ describe('history.ts', () => {
     generated: 'now',
     profiles: [],
     commits: [row],
+  }
+
+  /**
+   * Require the first file of the first revision.
+   * @param report - Restored history.
+   * @returns File change.
+   * @throws When the history has no file.
+   */
+  function firstFile(report: Report) {
+    const file = report.commits[0]?.files[0]
+    assertFixture(file, 'Missing file')
+    return file
   }
 
   beforeEach(vi.clearAllMocks)
@@ -90,16 +102,14 @@ describe('history.ts', () => {
       assertFixture(header)
       expect(parts).toHaveLength(3)
       const raw: unknown = JSON.parse(header)
-      const decoded = await readHistory(raw, parts)
-      const first = decoded.commits[0]?.files[0]
-      expect(first?.ranges).toEqual(ranges)
-      expect(first?.ranges).toBe(first?.ranges)
+      const first = firstFile(await readHistory(raw, parts))
+      expect(first.ranges).toEqual(ranges)
+      expect(first.ranges).toBe(first.ranges)
       const corrupt = await readHistory(
         raw,
         parts.map((p) => p.replace('newStart', 'wrong')),
       )
-      const deferred = corrupt.commits[0]?.files[0]
-      assertFixture(!(!deferred || !first), 'Missing file')
+      const deferred = firstFile(corrupt)
       const transfer = structuredClone(packed(deferred))
       expect(typeof transfer.ranges).toBe('string')
       const read = fileReader()

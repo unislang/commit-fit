@@ -157,20 +157,23 @@ describe('change-outcomes.ts', () => {
       })
       const results = changeOutcomes(commits, commits, settings)
       expect(results.samples.map((x) => x.id)).toEqual(['3', '1'])
-      expect(results.samples[0]?.rates.edits).toBeNull()
+      expect(results.samples[0]).toMatchObject({ rates: { edits: null } })
       const direct = { ...tip, parents: ['1'] }
       const sample = changeOutcomes([parent, direct], [direct], settings)
         .samples[0]
-      expect(sample?.rates).toMatchObject({
-        edits: 60,
-        repeat: 50,
-        flagged: 50,
-        growth: 20,
-        crossings: 20,
-        offset: 100,
+      const third: unknown = expect.closeTo(100 / 3)
+      expect(sample).toMatchObject({
+        generated: 5,
+        rates: {
+          edits: 60,
+          repeat: 50,
+          flagged: 50,
+          growth: 20,
+          crossings: 20,
+          offset: 100,
+          generated: third,
+        },
       })
-      expect(sample?.generated).toBe(5)
-      expect(sample?.rates.generated).toBeCloseTo(100 / 3)
       expect(changeOutcomes([parent, direct], [], settings).samples).toEqual([])
     })
     it('should reject gaps and incomplete ranges and limit comparison depth', () => {
@@ -183,9 +186,8 @@ describe('change-outcomes.ts', () => {
       for (const files of [[file], [], [{ ...file, added: 0 }]]) {
         const series = [{ ...revision, files }, broken]
         expect(
-          changeOutcomes(series, series, defaults.reporting).samples[0]?.rates
-            .edits,
-        ).toBeNull()
+          changeOutcomes(series, series, defaults.reporting).samples[0],
+        ).toMatchObject({ rates: { edits: null } })
       }
       const chain = Array.from({ length: 40 }, (_, i) => ({
         ...revision,
@@ -195,11 +197,10 @@ describe('change-outcomes.ts', () => {
       const result = changeOutcomes(chain, chain, defaults.reporting)
       expect(result.samples).toHaveLength(31)
       expect(result.rows).toHaveLength(6)
-      expect(result.rows[0]?.status).toBe('In range')
+      expect(result.rows[0]).toMatchObject({ status: 'In range' })
       expect(
-        changeOutcomes([revision], [revision], defaults.reporting).samples[0]
-          ?.rates.edits,
-      ).toBeNull()
+        changeOutcomes([revision], [revision], defaults.reporting).samples[0],
+      ).toMatchObject({ rates: { edits: null } })
     })
     it('should withhold repeat and overlap rates after a generated-only change', () => {
       const series = [
@@ -214,9 +215,9 @@ describe('change-outcomes.ts', () => {
       const policy = reportingSchema.parse({
         outcomes: { artifactPaths: ['a.ts'] },
       })
-      expect(
-        changeOutcomes(series, series, policy).samples[0]?.rates,
-      ).toMatchObject({ edits: null, repeat: null, flagged: 0 })
+      expect(changeOutcomes(series, series, policy).samples[0]).toMatchObject({
+        rates: { edits: null, repeat: null, flagged: 0 },
+      })
     })
     it('should exclude generated and binary changes from improvement', () => {
       const policy = reportingSchema.parse({
@@ -230,9 +231,9 @@ describe('change-outcomes.ts', () => {
           revision,
           { ...revision, id: '2', parents: ['1'], files: [next] },
         ]
-        expect(
-          changeOutcomes(series, series, policy).samples[0]?.rates.edits,
-        ).toBeNull()
+        expect(changeOutcomes(series, series, policy).samples[0]).toMatchObject(
+          { rates: { edits: null } },
+        )
       }
     })
     it('should retain units, traceable review guidance and measured denominators', () => {
@@ -264,10 +265,12 @@ describe('change-outcomes.ts', () => {
         expect(row.name.length).toBeGreaterThan(3)
         expect(row.action.length).toBeGreaterThan(12)
       }
-      expect(result.samples[0]?.rates.generated).toBe(100)
+      expect(result.samples[0]).toMatchObject({ rates: { generated: 100 } })
       const tip = { ...revision, id: 'merge', parents: ['1', '2'] }
       const merged = series.concat(tip)
-      expect(changeOutcomes(merged, merged, policy).samples[0]?.id).toBe('2')
+      expect(changeOutcomes(merged, merged, policy).samples[0]).toMatchObject({
+        id: '2',
+      })
     })
     it('should compare exact boundaries, decreases, removals and gains without denominator leakage', () => {
       const series = [
@@ -303,9 +306,14 @@ describe('change-outcomes.ts', () => {
           ],
         },
       ]
-      const rates = changeOutcomes(series, series, defaults.reporting)
-        .samples[0]?.rates
-      expect(rates).toMatchObject({ growth: 0, crossings: 10, offset: 50 })
+      const [sample] = changeOutcomes(
+        series,
+        series,
+        defaults.reporting,
+      ).samples
+      expect(sample).toMatchObject({
+        rates: { growth: 0, crossings: 10, offset: 50 },
+      })
     })
   })
 })

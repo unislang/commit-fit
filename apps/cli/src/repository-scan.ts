@@ -14,6 +14,7 @@ import { count, ratio, row, words } from './presentation.js'
 import { resolveReview } from './config.js'
 import { resolve } from 'node:path'
 import type {
+  Check,
   ReviewOptions,
   Settings,
   Commit,
@@ -118,6 +119,20 @@ type ScanPolicy = {
 }
 
 /**
+ * Describe which optional evidence can change the outcome of health checks.
+ * @param opts - Evidence specified on the command line.
+ * @param metadata - Remote observations and extension diagnostics.
+ * @returns Presence of an SBOM and a secret comparison, then diagnostic IDs.
+ */
+function availableEvidence(opts: ScanOptions, metadata: ScanInputs) {
+  return [
+    Boolean(opts.sbomFile || metadata.sbom),
+    Boolean(metadata.comparison),
+    metadata.diagnostics?.map((d) => d.id),
+  ]
+}
+
+/**
  * Fingerprint the analysis settings and available evidence for health comparisons.
  * @param settings - Validated workspace settings.
  * @param opts - Evidence specified on the command line.
@@ -135,11 +150,40 @@ function policyKey(settings: Settings, opts: ScanOptions, policy: ScanPolicy) {
     review,
     limit,
     store.branch,
-    Boolean(opts.sbomFile || metadata?.sbom),
-    Boolean(metadata?.comparison),
-    metadata?.diagnostics?.map((d) => d.id),
+    ...availableEvidence(opts, metadata ?? {}),
     ...(settings.cache ? [settings.cache.revision] : []),
   ])
+}
+
+/**
+ * Use the portfolio's checkpoint store, or keep a standalone scan's checkpoint
+ * inside its own report directory.
+ * @param repo - Local worktree or bare repository.
+ * @param out - Report directory.
+ * @param history - Checkpoint store supplied by a portfolio run, if any.
+ * @returns Checkpoint location and identity.
+ */
+function historyStore(
+  repo: string,
+  out: string,
+  history: HistoryStore | undefined,
+): HistoryStore {
+  return (
+    history ?? {
+      directory: resolve(out, 'health-state'),
+      identity: fingerprint(resolve(repo)),
+    }
+  )
+}
+
+/**
+ * Label a report with its portfolio name instead of its temporary clone path.
+ * @param scanned - Completed history analysis.
+ * @param member - Portfolio repository name, absent for a standalone scan.
+ * @returns The report, renamed when it belongs to a portfolio.
+ */
+function asMember(scanned: Report, member: string | undefined): Report {
+  return member ? { ...scanned, portfolioMember: true, repo: member } : scanned
 }
 
 /**
@@ -163,16 +207,10 @@ export async function runScan(
   const gates = resolveGates(opts, settings)
   const review = resolveReview(settings, opts)
   const limit = opts.limit ?? settings.limit
-  const store = history ?? {
-    directory: resolve(out, 'health-state'),
-    identity: fingerprint(resolve(repo)),
-  }
+  const store = historyStore(repo, out, history)
   const scope = { ...review, identity: store.identity, limit, settings }
   const scanned = await scanHistory(repo, scope, progress)
-  const enriched = attachEvidence(
-    member ? { ...scanned, portfolioMember: true, repo: member } : scanned,
-    opts,
-  )
+  const enriched = attachEvidence(asMember(scanned, member), opts)
   reportReuse(scanned.reuse)
   const policy = policyKey(settings, opts, { review, limit, store, metadata })
   const bundle = await attachHealth(
@@ -253,6 +291,16 @@ function serializeInsights(
 }
 
 /**
+ * Accept an absent threshold or a supported severity.
+ * @param level - Threshold from the command line, if any.
+ * @throws For an unsupported threshold.
+ */
+function requireSeverity(level: string | undefined) {
+  if (level && !checkSchema.shape.severity.safeParse(level).success)
+    throw Error('Choose medium or high')
+}
+
+/**
  * Resolve alert and health thresholds before opening the repository.
  * @param opts - Scan-specific overrides.
  * @param settings - Validated workspace defaults.
@@ -260,9 +308,8 @@ function serializeInsights(
  * @throws For an unsupported threshold.
  */
 function resolveGates(opts: ScanOptions, settings: Settings) {
-  for (const level of [opts.failOn, opts.failOnHealth])
-    if (level && !checkSchema.shape.severity.safeParse(level).success)
-      throw Error('Choose medium or high')
+  requireSeverity(opts.failOn)
+  requireSeverity(opts.failOnHealth)
   const failOn = opts.failOn ?? settings.failOn
   const failOnHealth = opts.failOnHealth ?? settings.health.failOn
   return { failOn, failOnHealth }
@@ -320,6 +367,32 @@ function triggersGate(
 }
 
 /**
+ * Log every health check that needs review.
+ * @param reviews - Health checks with review status.
+ */
+function warnHealth(reviews: readonly Check[]) {
+  for (const check of reviews)
+    logger.log(
+      LogLevel.Warn,
+      row('Health', check.severity, check.title, check.action),
+      { command: 'scan' },
+    )
+}
+
+/**
+ * Log the ten highest-priority findings of the review queue.
+ * @param result - Calculated insights.
+ */
+function warnFindings(result: ReturnType<typeof insights>) {
+  for (const f of result.review.queue.slice(0, 10))
+    logger.log(
+      LogLevel.Warn,
+      words(f.priority, f.id.slice(0, 9), f.rule, f.detail, f.reason),
+      { command: 'scan', commit: f.id },
+    )
+}
+
+/**
  * Display published evidence and set exit code 2 for a triggered policy.
  * @param report - Published history and health observations.
  * @param result - Calculated insights.
@@ -337,18 +410,8 @@ function reportResults(
   const reviews = report.health.filter(
     (check) => check.status === HealthStatus.review,
   )
-  for (const check of reviews)
-    logger.log(
-      LogLevel.Warn,
-      row('Health', check.severity, check.title, check.action),
-      { command: 'scan' },
-    )
-  for (const f of result.review.queue.slice(0, 10))
-    logger.log(
-      LogLevel.Warn,
-      words(f.priority, f.id.slice(0, 9), f.rule, f.detail, f.reason),
-      { command: 'scan', commit: f.id },
-    )
+  warnHealth(reviews)
+  warnFindings(result)
   if (triggersGate(failOnHealth, reviews) || triggersGate(failOn, issues))
     process.exitCode = 2
 }

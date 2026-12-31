@@ -16,6 +16,12 @@ import { analyze, compile, measureComplexity } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('main.ts', () => {
+  type Series = { label?: { formatter: (p: { dataIndex: number }) => string } }
+  type ChartOptions = {
+    xAxis?: { axisLabel?: { formatter?: (id: string) => string } }
+    series: Series[]
+  }
+  type Pointer = { componentType: string; name: string }
   const chart = {
     resize: vi.fn(),
     clicks: new Map<
@@ -52,19 +58,9 @@ describe('main.ts', () => {
        * Exercise label formatters for the supplied chart.
        * @param options - Chart configuration.
        */
-      setOption: (options: {
-        xAxis?: { axisLabel?: { formatter?: (id: string) => string } }
-        series: {
-          label?: { formatter: (p: { dataIndex: number }) => string }
-        }[]
-      }) => {
-        const format = options.xAxis?.axisLabel?.formatter
-        if (format) expect(format('01234567')).toBe('0123456')
-        for (const series of options.series)
-          if (series.label) {
-            chart.labels.push(series.label.formatter({ dataIndex: 2 }))
-            expect(series.label.formatter({ dataIndex: -1 })).toBe('')
-          }
+      setOption: (options: ChartOptions) => {
+        checkAxis(options)
+        options.series.forEach(collectLabel)
       },
     }),
   }))
@@ -73,6 +69,186 @@ describe('main.ts', () => {
     vi.doUnmock('echarts/core')
     vi.resetModules()
   })
+
+  /**
+   * Read the optional category label formatter.
+   * @param options - Chart configuration.
+   * @returns Formatter, when the chart abbreviates its categories.
+   */
+  function axisFormat(options: ChartOptions) {
+    return options.xAxis?.axisLabel?.formatter
+  }
+
+  /**
+   * Verify that category labels are abbreviated revision identifiers.
+   * @param options - Chart configuration.
+   */
+  function checkAxis(options: ChartOptions) {
+    const format = axisFormat(options)
+    if (format) expect(format('01234567')).toBe('0123456')
+  }
+
+  /**
+   * Record a point label and verify that an unknown point has none.
+   * @param series - Chart series.
+   */
+  function collectLabel(series: Series) {
+    if (!series.label) return
+    chart.labels.push(series.label.formatter({ dataIndex: 2 }))
+    expect(series.label.formatter({ dataIndex: -1 })).toBe('')
+  }
+
+  /**
+   * Simulate a pointer event on a mounted chart.
+   * @param id - Chart handler key.
+   * @param pointer - Event payload.
+   */
+  function fire(id: string, pointer: Pointer) {
+    chart.clicks.get(id)?.(pointer)
+  }
+
+  /**
+   * Read the element holding keyboard focus.
+   * @returns Identifier of the focused element.
+   */
+  function focused() {
+    return document.activeElement?.id
+  }
+
+  /**
+   * Format a fixture revision identifier.
+   * @param i - Position in the history.
+   * @returns Eight-digit identifier.
+   */
+  function revision(i: number) {
+    return String(i).padStart(8, '0')
+  }
+
+  /**
+   * Link every revision but the first to its predecessor.
+   * @param i - Position in the history.
+   * @returns Parent identifiers.
+   */
+  function parents(i: number) {
+    return i ? [revision(i - 1)] : []
+  }
+
+  /**
+   * Attribute the first fifty revisions to one author.
+   * @param i - Position in the history.
+   * @returns Author identity.
+   */
+  function author(i: number) {
+    return i < 50 ? { name: 'Lee', email: 'l' } : { name: 'Sam', email: 's' }
+  }
+
+  /**
+   * Mark early revisions as fixes of their predecessor.
+   * @param i - Position in the history.
+   * @returns Commit message body.
+   */
+  function message(i: number) {
+    return i > 0 && i < 16 ? 'Fixes: ' + revision(i - 1) : ''
+  }
+
+  /**
+   * Alternate subjects and paths.
+   * @param i - Position in the history.
+   * @returns Subject and changed path.
+   */
+  function change(i: number) {
+    return {
+      subject: i % 2 ? 'fix: protect input' : 'update',
+      path: i % 3 ? 'api/input.ts' : 'ui/form.ts',
+    }
+  }
+
+  /**
+   * Leave one revision without a patch.
+   * @param i - Position in the history.
+   * @returns Patch text.
+   */
+  function patch(i: number) {
+    return i === 52
+      ? ''
+      : 'diff --git a/input b/input\n@@ -1 +1,2 @@\n-old\n+eval(x)\n+line\n@@ -5,0 +6 @@\n+added'
+  }
+
+  /**
+   * Analyze one fixture revision.
+   * @param i - Position in the history.
+   * @returns Analyzed commit.
+   */
+  function fixture(i: number) {
+    const { subject, path } = change(i)
+    return analyze({
+      id: revision(i),
+      date: String(2020 + i) + '-01-01',
+      parents: parents(i),
+      ...author(i),
+      subject,
+      message: message(i),
+      files: [
+        { path, binary: false, added: 2, deleted: 1 },
+        { path: 'icon.bin', binary: true, added: 0, deleted: 0 },
+      ],
+      diff: patch(i),
+    })
+  }
+
+  /**
+   * Choose the source after a revision, leaving one revision without source.
+   * @param id - Revision identifier.
+   * @returns Source text after the change.
+   */
+  function after(id: string) {
+    return id.endsWith('52') ? '' : 'function newer(){if(x)return 1}'
+  }
+
+  /**
+   * Build a history whose last three revisions have measured complexity.
+   * @returns Analyzed commits.
+   */
+  function history() {
+    const commits = Array.from({ length: 54 }, (_, i) => fixture(i))
+    for (const [index, c] of commits.slice(-3).entries())
+      commits[commits.length - 3 + index] = measureComplexity(
+        c,
+        (paths) =>
+          new Map(
+            paths.map((path) => [
+              path,
+              { before: 'function old(){}', after: after(c.id) },
+            ]),
+          ),
+      )
+    commits[9]?.files.pop()
+    return commits
+  }
+
+  /**
+   * Expand one change log entry when it is mounted.
+   * @param index - Position in the visible log.
+   */
+  function openEntry(index: number) {
+    const other = document.querySelectorAll('#log details')[index]
+    if (!other) return
+    other.setAttribute('open', '')
+    other.dispatchEvent(new Event('toggle'))
+  }
+
+  /**
+   * Choose the first two options of one filter.
+   * @param select - Filter control.
+   */
+  function cycle(select: Element) {
+    node('#reset').click()
+    assertFixture(select instanceof HTMLSelectElement)
+    for (const index of [1, 2]) {
+      select.selectedIndex = index
+      select.dispatchEvent(new Event('input'))
+    }
+  }
 
   /**
    * Require a fixture dashboard element.
@@ -92,48 +268,7 @@ describe('main.ts', () => {
 
   describe('initialize', () => {
     it('should synchronize charts, search, pagination and expanded ranges', async () => {
-      const commits = Array.from({ length: 54 }, (_, i) =>
-        analyze({
-          id: String(i).padStart(8, '0'),
-          date: String(2020 + i) + '-01-01',
-          parents: i ? [String(i - 1).padStart(8, '0')] : [],
-          name: i < 50 ? 'Lee' : 'Sam',
-          email: i < 50 ? 'l' : 's',
-          subject: i % 2 ? 'fix: protect input' : 'update',
-          message:
-            i > 0 && i < 16 ? 'Fixes: ' + String(i - 1).padStart(8, '0') : '',
-          files: [
-            {
-              path: i % 3 ? 'api/input.ts' : 'ui/form.ts',
-              binary: false,
-              added: 2,
-              deleted: 1,
-            },
-            { path: 'icon.bin', binary: true, added: 0, deleted: 0 },
-          ],
-          diff:
-            i === 52
-              ? ''
-              : 'diff --git a/input b/input\n@@ -1 +1,2 @@\n-old\n+eval(x)\n+line\n@@ -5,0 +6 @@\n+added',
-        }),
-      )
-      for (const [index, c] of commits.slice(-3).entries())
-        commits[commits.length - 3 + index] = measureComplexity(
-          c,
-          (paths) =>
-            new Map(
-              paths.map((path) => [
-                path,
-                {
-                  before: 'function old(){}',
-                  after: c.id.endsWith('52')
-                    ? ''
-                    : 'function newer(){if(x)return 1}',
-                },
-              ]),
-            ),
-        )
-      commits[9]?.files.pop()
+      const commits = history()
       const root = commits[0]
       assertFixture(root)
       root.baseline = { findings: [] }
@@ -212,7 +347,7 @@ describe('main.ts', () => {
       await import('./main.js')
       expect(chart.resize).toHaveBeenCalledTimes(8)
       expect(chart.resize).toHaveBeenCalledWith()
-      chart.clicks.get('diff-zoom')?.({ componentType: 'datazoom', name: '' })
+      fire('diff-zoom', { componentType: 'datazoom', name: '' })
       expect(node('#diff-summary dd').textContent).toBe('2')
       expect(chart.labels).toContain('53 · 98%')
       expect(
@@ -230,9 +365,9 @@ describe('main.ts', () => {
       })
       node('.skip').click()
       node('#metrics article:nth-child(2) button').click()
-      expect(document.activeElement?.id).toBe('historyCard')
+      expect(focused()).toBe('historyCard')
       node('#metrics article:nth-child(3) button').click()
-      expect(document.activeElement?.id).toBe('hotspots')
+      expect(focused()).toBe('hotspots')
       const dimension = node('#dimension')
       assertFixture(dimension instanceof HTMLSelectElement)
       expect(dimension.value).toBe('File')
@@ -299,7 +434,7 @@ describe('main.ts', () => {
       })
       node('#author').dispatchEvent(new Event('input'))
       node('#jump button').click()
-      expect(document.activeElement?.id).toBe('exploreHome')
+      expect(focused()).toBe('exploreHome')
       node('#advanced').click()
       const tag = node('#type')
       assertFixture(tag instanceof HTMLSelectElement)
@@ -307,9 +442,9 @@ describe('main.ts', () => {
       tag.dispatchEvent(new Event('input'))
       node('#chips button').click()
       expect(tag.selectedIndex).toBe(0)
-      chart.clicks.get('diff')?.({ componentType: 'axis', name: '' })
+      fire('diff', { componentType: 'axis', name: '' })
       await navigate(() => {
-        chart.clicks.get('diff')?.({
+        fire('diff', {
           componentType: 'series',
           name: '00000053',
         })
@@ -364,14 +499,14 @@ describe('main.ts', () => {
       await navigate(() => {
         location.hash = '#overview'
       })
-      chart.clicks.get('complexity')?.({
+      fire('complexity', {
         componentType: 'series',
         name: '00000053',
       })
       expect(node('#metrics strong').textContent).toBe('1')
       node('#reset').click()
-      chart.clicks.get('files')?.({ componentType: 'axis', name: 'ignored' })
-      chart.clicks.get('files')?.({ componentType: 'series', name: '2–3' })
+      fire('files', { componentType: 'axis', name: 'ignored' })
+      fire('files', { componentType: 'series', name: '2–3' })
       expect(node('#chips').textContent).toContain('Files')
       node('#chips button').click()
       node('#areas button').click()
@@ -405,17 +540,8 @@ describe('main.ts', () => {
       expect(node('#changes').hidden).toBe(false)
       expect(node('#navCount').textContent).toBe('1')
       node('#reset').click()
-      const other = document.querySelectorAll('#log details')[4]
-      other?.setAttribute('open', '')
-      other?.dispatchEvent(new Event('toggle'))
-      for (const select of document.querySelectorAll('#filters select')) {
-        node('#reset').click()
-        assertFixture(select instanceof HTMLSelectElement)
-        for (const index of [1, 2]) {
-          select.selectedIndex = index
-          select.dispatchEvent(new Event('input'))
-        }
-      }
+      openEntry(4)
+      document.querySelectorAll('#filters select').forEach(cycle)
       const search = node('#filters input')
       assertFixture(search instanceof HTMLInputElement, 'Expected search')
       search.value = 'nothing matching'

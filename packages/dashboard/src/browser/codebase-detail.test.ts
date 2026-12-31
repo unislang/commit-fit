@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'lit-html'
 import type { CodebaseNode } from '@commit-fit/reporting'
 import { detail, type MapActions, type MapModel } from './codebase-detail.js'
+import { requiredWithin as found } from './element.js'
 
 describe('codebase-detail.ts', () => {
   /**
@@ -86,8 +87,8 @@ describe('codebase-detail.ts', () => {
    */
   const measures = (host: HTMLElement) =>
     [...host.querySelectorAll('dl > div')].map((cell) => [
-      cell.querySelector('dt')?.textContent,
-      cell.querySelector('dd')?.textContent,
+      found(cell, 'dt').textContent,
+      found(cell, 'dd').textContent,
     ])
 
   beforeEach(vi.clearAllMocks)
@@ -97,17 +98,17 @@ describe('codebase-detail.ts', () => {
     it("should state a file's measures, movement and complexity history", () => {
       const host = mount(model(), spies())
 
-      expect(host.querySelector('small')?.textContent).toBe('File · 2025-02')
-      expect(host.querySelector('b')?.textContent).toBe('src/a.ts')
+      expect(found(host, 'small').textContent).toBe('File · 2025-02')
+      expect(found(host, 'b').textContent).toBe('src/a.ts')
       expect(measures(host)).toEqual([
         ['Lines', '1,500'],
         ['Complexity', '12'],
         ['Files', '2'],
       ])
-      expect(host.querySelector('.cb-period')?.textContent.trim()).toBe(
+      expect(found(host, '.cb-period').textContent.trim()).toBe(
         '+6 −1 lines · complexity +3',
       )
-      expect(host.querySelector('.cb-trail')?.textContent).toMatch(
+      expect(found(host, '.cb-trail').textContent).toMatch(
         /Complexity 7 →\s+12\s+over 2 changed periods/,
       )
     })
@@ -119,12 +120,12 @@ describe('codebase-detail.ts', () => {
         spies(),
       )
 
-      expect(host.querySelector('small')?.textContent).toBe('Folder · 2025-02')
+      expect(found(host, 'small').textContent).toBe('Folder · 2025-02')
       expect(measures(host).at(-1)).toEqual(['Findings', '40'])
-      expect(host.querySelector('.cb-period')?.textContent.trim()).toBe(
+      expect(found(host, '.cb-period').textContent.trim()).toBe(
         '+6 −1 lines · complexity +3 · findings +5',
       )
-      expect(host.querySelector('.cb-trail')?.textContent).toMatch(
+      expect(found(host, '.cb-trail').textContent).toMatch(
         /Findings 35 →\s+40\s+over 2 changed periods/,
       )
     })
@@ -133,15 +134,11 @@ describe('codebase-detail.ts', () => {
       const actions = spies()
       const host = mount(model(), actions)
 
-      host.querySelector<HTMLElement>('.cb-open')?.click()
-      host.querySelector<HTMLElement>('.cb-all')?.click()
+      found(host, '.cb-open').click()
+      found(host, '.cb-all').click()
 
-      expect(host.querySelector('.cb-open')?.textContent).toBe(
-        'Open 1 from 2025-02',
-      )
-      expect(host.querySelector('.cb-all')?.textContent).toBe(
-        'Open all 2 commits',
-      )
+      expect(found(host, '.cb-open').textContent).toBe('Open 1 from 2025-02')
+      expect(found(host, '.cb-all').textContent).toBe('Open all 2 commits')
       expect(actions.open.mock.calls).toEqual([
         ['src/a.ts · 2025-02', ['c2']],
         ['src/a.ts', ['c1', 'c2']],
@@ -153,7 +150,7 @@ describe('codebase-detail.ts', () => {
       const actions = spies()
       const host = mount(model({ mode: 'list' }), actions)
 
-      host.querySelector<HTMLElement>('.cb-locate')?.click()
+      found(host, '.cb-locate').click()
 
       expect(actions.locate).toHaveBeenCalledExactlyOnceWith(
         'src/',
@@ -169,9 +166,9 @@ describe('codebase-detail.ts', () => {
         spies(),
       )
 
-      expect(host.querySelector('small')?.textContent).toBe('Folder · ')
-      expect(host.querySelector('b')?.textContent).toBe('Repository')
-      expect(host.querySelector('.cb-period')?.textContent.trim()).toBe(
+      expect(found(host, 'small').textContent).toBe('Folder · ')
+      expect(found(host, 'b').textContent).toBe('Repository')
+      expect(found(host, '.cb-period').textContent.trim()).toBe(
         'Unchanged in this period',
       )
       expect(host.querySelector('button')).toBeNull()
@@ -182,7 +179,7 @@ describe('codebase-detail.ts', () => {
       const actions = spies()
       const host = mount(model({ folder: '', focus: node('') }), actions)
 
-      host.querySelector<HTMLElement>('.cb-open')?.click()
+      found(host, '.cb-open').click()
 
       expect(actions.open).toHaveBeenCalledExactlyOnceWith(
         'Repository · 2025-02',

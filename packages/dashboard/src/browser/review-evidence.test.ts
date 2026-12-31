@@ -4,6 +4,7 @@
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import type { ReviewItem, Reduction } from '@commit-fit/reporting'
 import { reviewEvidence } from './review-evidence.js'
+import { ok as assertFixture } from 'node:assert/strict'
 
 describe('review-evidence.ts', () => {
   const reduction: Reduction = {
@@ -45,6 +46,19 @@ describe('review-evidence.ts', () => {
     return { list, open }
   }
 
+  /**
+   * Locate an element that the scenario depends on.
+   * @param root - Rendered review list.
+   * @param selector - CSS selector for the expected element.
+   * @returns The matching element.
+   * @throws If the element was not rendered.
+   */
+  function required(root: HTMLElement, selector: string) {
+    const node = root.querySelector<HTMLElement>(selector)
+    assertFixture(node, 'missing ' + selector)
+    return node
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -60,14 +74,10 @@ describe('review-evidence.ts', () => {
         [...list.querySelectorAll('.review-file dd')].map((d) => d.textContent),
       ).toEqual(['-56', '+70', '+14'])
       expect(
-        list
-          .querySelector<HTMLElement>('.review-chart')
-          ?.style.getPropertyValue('--limit'),
+        required(list, '.review-chart').style.getPropertyValue('--limit'),
       ).toBe(String((12 / 70) * 100) + '%')
-      expect(
-        list.querySelector<HTMLElement>('.review-track .above')?.style.width,
-      ).toBe('20%')
-      list.querySelector('button')?.click()
+      expect(required(list, '.review-track .above').style.width).toBe('20%')
+      required(list, 'button').click()
       expect(open).toHaveBeenCalledExactlyOnceWith(reduction.id)
     })
     it.each([
@@ -83,25 +93,23 @@ describe('review-evidence.ts', () => {
           priority,
           severity,
         })
-        expect(list.querySelector('li')?.className).toBe('tone-' + priority)
-        expect(list.querySelector('.review-badge')?.className).toBe(
-          'review-badge',
-        )
-        expect(list.querySelector('.review-badge')?.textContent).toBe(priority)
+        expect(required(list, 'li').className).toBe('tone-' + priority)
+        expect(required(list, '.review-badge').className).toBe('review-badge')
+        expect(required(list, '.review-badge').textContent).toBe(priority)
       },
     )
     it('should separate function threshold status from whole-file concerns', () => {
       const below = { ...reduction, after: 11, delta: -59 }
       const mixed = render(below).list
-      expect(mixed.querySelector('li')?.className).toBe('tone-Caution')
-      expect(mixed.querySelector('.review-badge')?.textContent).toBe(
+      expect(required(mixed, 'li').className).toBe('tone-Caution')
+      expect(required(mixed, '.review-badge').textContent).toBe(
         'Below threshold',
       )
       expect(mixed.textContent).toContain('Inspect file growth')
       for (const fileDelta of [0, -1]) {
         const lower = render({ ...below, fileDelta }).list
-        expect(lower.querySelector('li')?.className).toBe('tone-Improved')
-        expect(lower.querySelector('.review-badge')?.textContent).toBe(
+        expect(required(lower, 'li').className).toBe('tone-Improved')
+        expect(required(lower, '.review-badge').textContent).toBe(
           'Below threshold',
         )
         expect(lower.textContent).toContain('Verify behavior with tests')
@@ -115,7 +123,7 @@ describe('review-evidence.ts', () => {
         fileDelta: 0,
       }).list
       expect(equal.textContent).toContain('At the review threshold')
-      expect(equal.querySelector('li')?.className).toBe('tone-Caution')
+      expect(required(equal, 'li').className).toBe('tone-Caution')
       expect(equal.textContent).toContain(
         'Total file complexity stayed the same',
       )
@@ -141,10 +149,8 @@ describe('review-evidence.ts', () => {
       expect(
         [...list.querySelectorAll('.review-bar b')].map((el) => el.textContent),
       ).toEqual(['5', '16', '9'])
-      expect(list.querySelector('details')?.textContent).toContain(
-        finding.detail,
-      )
-      list.querySelector<HTMLButtonElement>('button:last-child')?.click()
+      expect(required(list, 'details').textContent).toContain(finding.detail)
+      required(list, 'button:last-child').click()
       expect(open).toHaveBeenCalledExactlyOnceWith('later')
     })
     it('should avoid applying function thresholds to other units or incomplete measurements', () => {

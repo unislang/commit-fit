@@ -1,25 +1,17 @@
 /** @file Compare the cost and complexity of accepted task implementations. */
 
 import { measureComplexity, analyze } from '@commit-fit/analysis'
-import type { Settings } from '@commit-fit/domain'
+import type { CommitComplexity, Settings } from '@commit-fit/domain'
 import type { Task } from './manifest.js'
 
 /**
- * Measure only editable files using the same analysis policy as scans.
+ * Describe the editable files as a synthetic revision for analysis.
  * @param task - Replay task.
- * @param initial - Original file snapshot.
- * @param current - Trial result.
  * @param settings - Analysis settings.
- * @returns Complexity totals, change and measured paths.
- * @throws If the complexity configuration or measurement fails.
+ * @returns Analyzed revision that lists every editable path.
  */
-export function evaluateComplexity(
-  task: Task,
-  initial: ReadonlyMap<string, string>,
-  current: ReadonlyMap<string, string>,
-  settings: Settings,
-) {
-  const patch = analyze(
+function editablePatch(task: Task, settings: Settings) {
+  return analyze(
     {
       id: task.id,
       parents: [],
@@ -39,8 +31,38 @@ export function evaluateComplexity(
     null,
     settings.analysis,
   )
+}
+/**
+ * Report complexity totals, keeping an unmeasured result distinct from zero.
+ * @param complexity - Totals over measured files, absent when none were measured.
+ * @returns Final complexity, its change and the number of measured files.
+ */
+function totals(complexity: CommitComplexity | undefined) {
+  return complexity
+    ? {
+        complexity: complexity.after,
+        complexityDelta: complexity.delta,
+        measuredFiles: complexity.measured,
+      }
+    : { complexity: null, complexityDelta: null, measuredFiles: 0 }
+}
+/**
+ * Measure only editable files using the same analysis policy as scans.
+ * @param task - Replay task.
+ * @param initial - Original file snapshot.
+ * @param current - Trial result.
+ * @param settings - Analysis settings.
+ * @returns Complexity totals, change and measured paths.
+ * @throws If the complexity configuration or measurement fails.
+ */
+export function evaluateComplexity(
+  task: Task,
+  initial: ReadonlyMap<string, string>,
+  current: ReadonlyMap<string, string>,
+  settings: Settings,
+) {
   const measured = measureComplexity(
-    patch,
+    editablePatch(task, settings),
     (paths) =>
       new Map(
         paths.map((path) => [
@@ -50,11 +72,8 @@ export function evaluateComplexity(
       ),
     settings.analysis.complexity,
   )
-  const cc = measured.complexity
   return {
-    complexity: cc?.after ?? null,
-    complexityDelta: cc?.delta ?? null,
-    measuredFiles: cc?.measured ?? 0,
+    ...totals(measured.complexity),
     measuredPaths: measured.files
       .filter((f) => f.complexity)
       .map((f) => f.path),

@@ -35,19 +35,31 @@ describe('projects.ts', () => {
       expect(root.querySelectorAll('article')).toHaveLength(12)
       const field = root.querySelector<HTMLInputElement>('input[type="search"]')
       assertFixture(field, 'Missing search')
-      root.querySelectorAll<HTMLButtonElement>('.pager button')[1]?.click()
-      expect(root.querySelector('h2')?.textContent).toBe('project-12')
+      /**
+       * Find a rendered project element.
+       * @param selector - CSS selector for the element.
+       * @param index - Position among the matches.
+       * @returns The matching element.
+       * @throws When the element is missing.
+       */
+      const find = (selector: string, index = 0) => {
+        const node = root.querySelectorAll<HTMLElement>(selector)[index]
+        assertFixture(node, 'Missing ' + selector)
+        return node
+      }
+      find('.pager button', 1).click()
+      expect(find('h2').textContent).toBe('project-12')
       field.value = 'lib-30'
       field.dispatchEvent(new Event('input'))
       expect(root.querySelectorAll('article')).toHaveLength(1)
-      expect(root.querySelector('h2')?.textContent).toBe('project-30')
+      expect(find('h2').textContent).toBe('project-30')
       field.value = ''
       field.dispatchEvent(new Event('input'))
-      expect(root.querySelector('h2')?.textContent).toBe('project-0')
+      expect(find('h2').textContent).toBe('project-0')
       field.value = 'unmatched'
       field.dispatchEvent(new Event('input'))
       expect(root.textContent).toContain('No matching projects')
-      root.querySelector<HTMLButtonElement>('.empty-state button')?.click()
+      find('.empty-state button').click()
       expect(field.value).toBe('')
       expect(root.querySelectorAll('article')).toHaveLength(12)
     })

@@ -1,6 +1,7 @@
 /** @file Grade comparable repository windows using measured exposure and explicit evidence gates. */
 import {
   gradingDefaults,
+  type Commit,
   type GradingPolicy,
   type Report,
 } from '@commit-fit/domain'
@@ -34,7 +35,13 @@ const ranks = [
   'F',
   'Unrated',
 ] as const satisfies readonly Grade[]
+const directions = new Map<number, 'Improved' | 'Declined'>([
+  [1, 'Improved'],
+  [-1, 'Declined'],
+])
 const core: Area[] = ['safety', 'verification', 'maintainability']
+const letters = ['A', 'B', 'C'] as const satisfies readonly Grade[]
+type Bucket = 'unmeasured' | 'measured' | 'flagged' | 'critical'
 type Sample = {
   possible: number
   unmeasured: string[]
@@ -58,6 +65,20 @@ function sample(): Sample {
 }
 
 /**
+ * Name the evidence sets one observation belongs to.
+ * @param observation - Evidence attached to an eligible revision.
+ * @returns The unmeasured set alone, or the measured set with each adverse set that applies.
+ */
+function buckets(observation: Observation): Bucket[] {
+  if (observation.flagged === undefined) return ['unmeasured']
+  const adverse: [Bucket, boolean | undefined][] = [
+    ['flagged', observation.flagged],
+    ['critical', observation.critical],
+  ]
+  return ['measured', ...adverse.filter(([, on]) => on).map(([key]) => key)]
+}
+
+/**
  * Count each eligible revision once, keeping unmeasured revisions out of the observed rate.
  * @param counts - Private window accumulator.
  * @param id - Eligible revision.
@@ -66,13 +87,59 @@ function sample(): Sample {
 function record(counts: Sample, id: string, observation: Observation) {
   if (!observation.possible) return
   counts.possible++
-  if (observation.flagged === undefined) {
-    counts.unmeasured.push(id)
-    return
-  }
-  counts.measured.push(id)
-  if (observation.flagged) counts.flagged.push(id)
-  if (observation.critical) counts.critical.push(id)
+  for (const key of buckets(observation)) counts[key].push(id)
+}
+
+/**
+ * Express flagged revisions as a percentage of measured ones.
+ * @param counts - Evidence in one area.
+ * @returns The adverse rate, or null when nothing was measured.
+ */
+function adverseRate(counts: Sample) {
+  const n = counts.measured.length
+  return n ? (100 * counts.flagged.length) / n : null
+}
+
+/**
+ * Check the measured sample against the minimum count and share.
+ * @param counts - Evidence in one area.
+ * @param policy - Resolved grade settings.
+ * @returns Whether the sample is large and broad enough to grade.
+ */
+function sufficientSample(counts: Sample, policy: GradingPolicy) {
+  const n = counts.measured.length
+  return (
+    n >= policy.minimumChanges &&
+    counts.possible > 0 &&
+    n / counts.possible >= policy.minimumShare
+  )
+}
+
+/**
+ * Find the first inclusive percentage limit that a rate satisfies.
+ * @param rate - Adverse rate of a sufficient sample.
+ * @param policy - Resolved grade settings.
+ * @returns The matching letter, or D beyond the last limit.
+ */
+function letter(rate: number, policy: GradingPolicy): Grade {
+  return letters[policy.maximumRates.findIndex((limit) => rate <= limit)] ?? 'D'
+}
+
+/**
+ * Apply inclusive percentage limits, with confirmed critical failures taking precedence.
+ * @param counts - Evidence in one area.
+ * @param rate - Adverse rate of a sufficient sample, or null to abstain.
+ * @param policy - Resolved grade settings.
+ * @returns A letter or an explicit abstention.
+ */
+function areaGrade(
+  counts: Sample,
+  rate: number | null,
+  policy: GradingPolicy,
+): Grade {
+  if (counts.critical.length) return 'F'
+  if (rate === null) return 'Unrated'
+  return letter(rate, policy)
 }
 
 /**
@@ -82,20 +149,55 @@ function record(counts: Sample, id: string, observation: Observation) {
  * @returns Evidence, adverse rate and letter or explicit abstention.
  */
 function assess(counts: Sample, policy: GradingPolicy) {
-  const n = counts.measured.length
-  const rate = n ? (100 * counts.flagged.length) / n : null
-  const [a, b, c] = policy.maximumRates
-  const sufficient =
-    n >= policy.minimumChanges &&
-    counts.possible > 0 &&
-    n / counts.possible >= policy.minimumShare
-  let grade: Grade = 'Unrated'
-  if (counts.critical.length) grade = 'F'
-  else if (rate !== null && sufficient)
-    grade = rate <= a ? 'A' : rate <= b ? 'B' : rate <= c ? 'C' : 'D'
+  const rate = adverseRate(counts)
+  const sufficient = sufficientSample(counts, policy)
+  const grade = areaGrade(counts, sufficient ? rate : null, policy)
   return { ...counts, rate, grade, sufficient }
 }
 type Results = Record<Area, ReturnType<typeof assess>>
+
+/**
+ * Order rated areas from the weakest grade and highest adverse rate.
+ * @param areas - Independent dimension scores.
+ * @returns Rated area keys, worst first.
+ */
+function ratedAreas(areas: Results) {
+  return gradeAreas
+    .filter((key) => areas[key].grade !== 'Unrated')
+    .sort(
+      (a, b) =>
+        ranks.indexOf(areas[b].grade) - ranks.indexOf(areas[a].grade) ||
+        Number(areas[b].rate) - Number(areas[a].rate),
+    )
+}
+
+/**
+ * Pick the overall letter, with critical failures taking precedence over abstention.
+ * @param areas - Independent dimension scores.
+ * @param critical - Revisions with confirmed critical failures.
+ * @param rated - Supported areas, worst first, or none when the result is unavailable.
+ * @returns The weakest supported grade, a failure or an abstention.
+ */
+function overallGrade(
+  areas: Results,
+  critical: string[],
+  rated: Area[],
+): Grade {
+  if (critical.length) return 'F'
+  const worst = rated[0]
+  return worst ? areas[worst].grade : 'Unrated'
+}
+
+/**
+ * Decide whether the evidence can support an overall letter.
+ * @param incomplete - Whether the history was sampled or shallow.
+ * @param missing - Core areas without a sufficient sample.
+ * @param rated - Areas that received a letter.
+ * @returns Whether the overall grade must abstain.
+ */
+function unsupported(incomplete: boolean, missing: Area[], rated: Area[]) {
+  return incomplete || missing.length > 0 || rated.length === 0
+}
 
 /**
  * Select the weakest supported result without allowing high scores to mask critical failures.
@@ -108,20 +210,9 @@ function combine(areas: Results, incomplete: boolean) {
     ...new Set(gradeAreas.flatMap((key) => areas[key].critical)),
   ]
   const missing = core.filter((key) => !areas[key].sufficient)
-  const rated = gradeAreas
-    .filter((key) => areas[key].grade !== 'Unrated')
-    .sort(
-      (a, b) =>
-        ranks.indexOf(areas[b].grade) - ranks.indexOf(areas[a].grade) ||
-        Number(areas[b].rate) - Number(areas[a].rate),
-    )
-  const worst = rated[0]
-  const unavailable = incomplete || missing.length > 0 || !worst
-  const grade = critical.length
-    ? 'F'
-    : unavailable
-      ? 'Unrated'
-      : areas[worst].grade
+  const rated = ratedAreas(areas)
+  const unavailable = unsupported(incomplete, missing, rated)
+  const grade = overallGrade(areas, critical, unavailable ? [] : rated)
   const reasons =
     grade === 'Unrated'
       ? [...missing.slice(0, 1), ...rated, ...missing.slice(1)]
@@ -155,6 +246,24 @@ function confidence(
 }
 
 /**
+ * Check that a revision has one parent and a usable diff.
+ * @param c - Scanned revision.
+ * @returns Whether the revision can be compared with its parent.
+ */
+function comparable(c: Commit) {
+  return c.parents.length === 1 && !c.baseline && !c.diffUnavailable
+}
+
+/**
+ * Read the commit time, falling back to the author date.
+ * @param c - Scanned revision.
+ * @returns Milliseconds since the epoch, or NaN for an invalid date.
+ */
+function committed(c: Commit) {
+  return Date.parse(c.committedAt ?? c.date)
+}
+
+/**
  * Collect comparable changes in a half-open elapsed-time interval.
  * @param report - Validated snapshot.
  * @param start - Exclusive start in milliseconds.
@@ -162,13 +271,20 @@ function confidence(
  * @returns Unique commit IDs with valid timestamps.
  */
 function timestamps(report: Report, start: number, end: number) {
-  const dates = new Map<string, number>()
-  for (const c of report.commits) {
-    if (c.parents.length !== 1 || c.baseline || c.diffUnavailable) continue
-    const date = Date.parse(c.committedAt ?? c.date)
-    if (date > start && date <= end) dates.set(c.id, date)
-  }
-  return dates
+  const dated = report.commits
+    .filter(comparable)
+    .map((c): [string, number] => [c.id, committed(c)])
+  return new Map(dated.filter(([, date]) => date > start && date <= end))
+}
+
+/**
+ * Record exceptional failures as measured, flagged and critical.
+ * @param counts - Private accumulator for the affected area.
+ * @param ids - Revisions linked to a critical event.
+ */
+function recordFailures(counts: Sample, ids: Iterable<string>) {
+  for (const id of ids)
+    record(counts, id, { possible: true, flagged: true, critical: true })
 }
 
 /**
@@ -194,22 +310,15 @@ function measureAreas(
     documentation: sample(),
   }
   const failures = lateFailures(report, policy, dates, end)
-  for (const key of ['safety', 'security'] as const) {
-    for (const id of failures[key])
-      record(samples[key], id, {
-        possible: true,
-        flagged: true,
-        critical: true,
-      })
-  }
-  for (const c of report.commits) {
-    if (!dates.delete(c.id)) continue
+  recordFailures(samples.safety, failures.safety)
+  recordFailures(samples.security, failures.security)
+  for (const c of report.commits.filter((c) => dates.delete(c.id))) {
     const facts = observe(c)
     for (const key of gradeAreas) record(samples[key], c.id, facts[key])
   }
-
   return samples
 }
+
 /**
  * Build a dated assessment without retaining patches or contributor data.
  * @param report - Complete report independent of interactive filters.
@@ -249,6 +358,34 @@ function period(
 export type GradePeriod = ReturnType<typeof period>
 
 /**
+ * Detect an area that is rated in only one of two periods.
+ * @param current - Latest assessment.
+ * @param previous - Immediately preceding window.
+ * @returns Whether the set of rated areas differs.
+ */
+function scopeChanged(current: GradePeriod, previous: GradePeriod) {
+  return gradeAreas.some(
+    (k) =>
+      (previous.areas[k].grade === 'Unrated') !==
+      (current.areas[k].grade === 'Unrated'),
+  )
+}
+
+/**
+ * Require usable confidence and the same rated areas in both periods.
+ * @param current - Latest assessment.
+ * @param previous - Immediately preceding window.
+ * @returns Whether the two grades can be compared.
+ */
+function comparablePeriods(current: GradePeriod, previous: GradePeriod) {
+  return (
+    current.confidence !== 'Low' &&
+    previous.confidence !== 'Low' &&
+    !scopeChanged(current, previous)
+  )
+}
+
+/**
  * Suppress apparent movement driven by a change of evidence scope.
  * @param current - Latest assessment.
  * @param previous - Immediately preceding window.
@@ -258,18 +395,21 @@ function movement(
   current: GradePeriod,
   previous: GradePeriod,
 ): 'No comparison' | 'Improved' | 'Declined' | 'Steady' {
-  if (
-    current.confidence === 'Low' ||
-    previous.confidence === 'Low' ||
-    gradeAreas.some(
-      (k) =>
-        (previous.areas[k].grade === 'Unrated') !==
-        (current.areas[k].grade === 'Unrated'),
-    )
-  )
-    return 'No comparison'
+  if (!comparablePeriods(current, previous)) return 'No comparison'
   const delta = ranks.indexOf(previous.grade) - ranks.indexOf(current.grade)
-  return delta > 0 ? 'Improved' : delta < 0 ? 'Declined' : 'Steady'
+  return directions.get(Math.sign(delta)) ?? 'Steady'
+}
+
+/**
+ * Detect a sampled, shallow or partly unreadable history.
+ * @param report - Unfiltered report.
+ * @returns Whether the scan cannot support an overall grade.
+ */
+function incompleteScan(report: Report) {
+  return (
+    Boolean(report.activity?.limited) ||
+    report.commits.some((c) => Boolean(c.diffUnavailable))
+  )
 }
 
 /**
@@ -280,9 +420,7 @@ function movement(
 export function repositoryGrade(report: Report) {
   const policy = report.reporting?.grading ?? gradingDefaults
   const end = Date.parse(report.generated)
-  const incomplete =
-    Boolean(report.activity?.limited) ||
-    report.commits.some((c) => Boolean(c.diffUnavailable))
+  const incomplete = incompleteScan(report)
   const current = period(report, policy, end, incomplete)
   const previous = period(
     report,

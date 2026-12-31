@@ -1,6 +1,6 @@
 /** @file Verify a five-digit offline history keeps bounded, correctly keyed browser views. */
 
-import { expect, test } from 'playwright/test'
+import { expect, test, type Page } from 'playwright/test'
 import { writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { dashboard } from '../index.js'
@@ -68,6 +68,34 @@ test.describe('history.ts', () => {
       commits,
       head: '000010002',
     }
+  }
+
+  /**
+   * Open a chart's data table and compare its first two pages.
+   * @param page - Browser page showing the overview.
+   * @param chart - Chart identifier prefix.
+   * @param limit - Expected row count of a full page.
+   * @param revisions - Last listed revision of the first and second page, when rows name revisions.
+   * @returns A promise resolving after both pages are verified.
+   */
+  async function verifyTable(
+    page: Page,
+    chart: string,
+    limit: number,
+    revisions: readonly string[],
+  ) {
+    await page.locator('#' + chart + '-toggle').click()
+    const body = page.locator('#' + chart + '-data tbody tr')
+    await expect(body).toHaveCount(limit)
+    for (const id of revisions.slice(0, 1))
+      await expect(body.last()).toContainText(id)
+    await page
+      .locator('#' + chart + '-pages button')
+      .first()
+      .click()
+    await expect(body).toHaveCount(limit)
+    for (const id of revisions.slice(1))
+      await expect(body.last()).toContainText(id)
   }
 
   test.describe('changeLog', () => {
@@ -175,20 +203,8 @@ test.describe('history.ts', () => {
         ['diff', 100, ['000010002', '000009902']],
         ['complexity', 100, ['000010002', '000009902']],
         ['chart', 120, []],
-      ] as const) {
-        await page.locator('#' + chart + '-toggle').click()
-        const body = page.locator('#' + chart + '-data tbody tr')
-        await expect(body).toHaveCount(limit)
-        for (const id of revisions.slice(0, 1))
-          await expect(body.last()).toContainText(id)
-        await page
-          .locator('#' + chart + '-pages button')
-          .first()
-          .click()
-        await expect(body).toHaveCount(limit)
-        for (const id of revisions.slice(1))
-          await expect(body.last()).toContainText(id)
-      }
+      ] as const)
+        await verifyTable(page, chart, limit, revisions)
       const pageNumber = page.getByRole('spinbutton', { name: 'Page of diffs' })
       await pageNumber.fill('1')
       await pageNumber.press('Enter')

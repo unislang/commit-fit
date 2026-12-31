@@ -69,11 +69,13 @@ describe('repository.ts', () => {
         generated: 'today',
         ...compile([analyze(repo.inspect(head))]),
       }
-      expect(report.commits[0]?.files[0]?.binary).toBe(true)
-      expect(report.commits[0]?.committedAt).toBe(
-        git('show', '-s', '--format=%cI', head),
-      )
-      expect(report.commits[0]?.date).toContain('2001-01-01')
+      expect(report.commits).toMatchObject([
+        {
+          files: [{ binary: true }],
+          committedAt: git('show', '-s', '--format=%cI', head),
+        },
+      ])
+      expect(report.commits.map((c) => c.date).join()).toContain('2001-01-01')
       expect(() => repo.rewrite({ ...report, head: '' })).toThrow(/full scan/)
       expect(() => repo.rewrite(report, '-bad')).toThrow(/Invalid branch/)
       const preview = repo.rewrite(report)
@@ -126,8 +128,8 @@ describe('repository.ts', () => {
         repo.sources(repo.inspect(git('rev-parse', 'HEAD')), [file]).get(file),
       ).toEqual({ before: body, after: '' })
       expect(
-        repo.sources(repo.inspect(head), ['file']).get('file')?.before,
-      ).toBe('')
+        repo.sources(repo.inspect(head), ['file']).get('file'),
+      ).toMatchObject({ before: '' })
     })
   })
 })

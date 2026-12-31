@@ -95,15 +95,79 @@ function json(value: object) {
  */
 export function encodeSnapshot(report: Report | Portfolio) {
   if (!('commits' in report)) return json(report)
+  if (embeddable(report.commits)) return json(report)
+  return chunked(report)
+}
+
+/**
+ * Recognize a revision that needs a history block of its own.
+ * @param c - Recorded revision.
+ * @returns Whether its file or hunk list is very long.
+ */
+function giant(c: Commit) {
+  return c.files.length > 1000 || c.files.some((f) => f.ranges.length > 1000)
+}
+
+/**
+ * Decide whether a history is small enough to stay in the report header.
+ * @param commits - Recorded history.
+ * @returns Whether the snapshot can remain a single script.
+ */
+function embeddable(commits: readonly Commit[]) {
+  return commits.length < 500 && !commits.some(giant)
+}
+
+/**
+ * Keep long hunk lists as text until a view reads them.
+ * @param c - Recorded revision.
+ * @returns Revision with long hunk lists encoded.
+ * @throws If a hunk list cannot be serialized.
+ */
+function pack(c: Commit) {
+  return {
+    ...c,
+    files: c.files.map((f) =>
+      f.ranges.length > 20 ? { ...f, ranges: JSON.stringify(f.ranges) } : f,
+    ),
+  }
+}
+
+/**
+ * Close a block before a revision that would exceed its file budget.
+ * @param rows - Revisions already in the block.
+ * @param files - File count including the next revision.
+ * @returns Whether the next revision belongs to a later block.
+ */
+function overflows(rows: number, files: number) {
+  return rows > 0 && files > 1000
+}
+
+/**
+ * Take up to 100 revisions and about 1,000 files, but always at least one revision.
+ * @param commits - Recorded history.
+ * @param offset - Index of the first revision in the block.
+ * @returns Packed revisions of the next block.
+ * @throws If a hunk list cannot be serialized.
+ */
+function blockRows(commits: readonly Commit[], offset: number) {
+  const rows = []
+  let files = 0
+  for (const c of commits.slice(offset, offset + 100)) {
+    files += c.files.length
+    if (overflows(rows.length, files)) break
+    rows.push(pack(c))
+  }
+  return rows
+}
+
+/**
+ * Split a large history at commit boundaries behind an empty header.
+ * @param report - Repository snapshot.
+ * @returns Header followed by inert data scripts.
+ * @throws If report data cannot be serialized.
+ */
+function chunked(report: Report) {
   const { commits } = report
-  if (
-    commits.length < 500 &&
-    !commits.some(
-      (c) =>
-        c.files.length > 1000 || c.files.some((f) => f.ranges.length > 1000),
-    )
-  )
-    return json(report)
   const parts = [
     json({
       ...report,
@@ -112,22 +176,32 @@ export function encodeSnapshot(report: Report | Portfolio) {
     }),
   ]
   for (let offset = 0; offset < commits.length;) {
-    const rows = []
-    let files = 0
-    for (const c of commits.slice(offset, offset + 100)) {
-      if (rows.length && files + c.files.length > 1000) break
-      files += c.files.length
-      rows.push({
-        ...c,
-        files: c.files.map((f) =>
-          f.ranges.length > 20 ? { ...f, ranges: JSON.stringify(f.ranges) } : f,
-        ),
-      })
-    }
+    const rows = blockRows(commits, offset)
     parts.push(json({ offset, rows }))
     offset += rows.length
   }
   return parts.join('</script><script type="application/json" data-history>')
+}
+
+/**
+ * Accept the next block only at the position it declares.
+ * @param commits - Revisions loaded so far.
+ * @param block - Validated block.
+ * @throws For a missing, reordered or duplicated block.
+ */
+function append(commits: Commit[], block: { offset: number; rows: Commit[] }) {
+  if (block.offset !== commits.length) throw Error('Unexpected history offset')
+  commits.push(...block.rows)
+}
+
+/**
+ * Refuse a history that ends before its declared count.
+ * @param loaded - Number of revisions read.
+ * @param count - Number of revisions the header declares.
+ * @throws For a truncated history.
+ */
+function requireComplete(loaded: number, count: number) {
+  if (loaded !== count) throw Error('Incomplete history')
 }
 
 /**
@@ -147,11 +221,9 @@ export async function readHistory(
   const commits: Commit[] = []
   const schema = blockSchema()
   for (const text of blocks) {
-    const { offset, rows } = schema.parse(JSON.parse(text))
-    if (offset !== commits.length) throw Error('Unexpected history offset')
-    commits.push(...rows)
+    append(commits, schema.parse(JSON.parse(text)))
     await progress?.(commits.length, history.count)
   }
-  if (commits.length !== history.count) throw Error('Incomplete history')
+  requireComplete(commits.length, history.count)
   return { ...metadata, commits }
 }

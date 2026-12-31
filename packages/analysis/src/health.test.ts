@@ -1,7 +1,7 @@
 /** @file Test diagnostic policies and unavailable evidence. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
-import { healthPolicy, type Report } from '@commit-fit/domain'
+import { healthPolicy, type Check, type Report } from '@commit-fit/domain'
 import { evaluateHealth } from './health.js'
 import { analyze } from './analyze-commit.js'
 import { ok as assertFixture } from 'node:assert/strict'
@@ -14,6 +14,16 @@ describe('health.ts', () => {
     provider: 'offline',
     profiles: [],
     commits: [],
+  }
+
+  /**
+   * Read the outcome of one check by its identifier.
+   * @param checks - Evaluated checks.
+   * @param id - Check identifier.
+   * @returns Status of the check, or undefined when it is absent.
+   */
+  function statusOf(checks: readonly Check[], id: string) {
+    return checks.find((check) => check.id === id)?.status
   }
 
   beforeEach(vi.clearAllMocks)
@@ -53,12 +63,8 @@ describe('health.ts', () => {
         ...report,
         commits: [{ ...c, baseline: { findings: [] } }],
       })
-      expect(
-        initial.find((check) => check.id === 'complexity-rise')?.status,
-      ).toBe('unknown')
-      expect(
-        initial.find((check) => check.id === 'high-priority')?.status,
-      ).toBe('review')
+      expect(statusOf(initial, 'complexity-rise')).toBe('unknown')
+      expect(statusOf(initial, 'high-priority')).toBe('review')
       const checks = await evaluateHealth({
         ...report,
         commits: [c],
@@ -95,9 +101,8 @@ describe('health.ts', () => {
           },
         ],
       })
-      expect(
-        (await evaluateHealth({ ...report, commits: [c] }, counts))[0]?.status,
-      ).toBe('review')
+      const flagged = await evaluateHealth({ ...report, commits: [c] }, counts)
+      expect(flagged.map((check) => check.status)).toEqual(['review'])
       expect(checks[3]).toMatchObject({
         status: 'review',
         observations: {

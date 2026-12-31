@@ -259,6 +259,19 @@ export type RoleResult = Pick<
   comparison: Comparison | null
 }
 
+type Selection = ReturnType<typeof selection>
+type Cached = { key: string; rows: readonly Commit[]; q: Selection }
+const filePanels = ['ownership', 'impact', 'matrix']
+
+/**
+ * Detect a scope that restricts at least one file dimension.
+ * @param scope - File dimensions shared with the browser.
+ * @returns Whether a project or language is selected.
+ */
+function restricts(scope: FileScope) {
+  return Boolean(scope.project || scope.language)
+}
+
 /**
  * Keep parent paths and review history in the same scope as the selected file totals.
  * @param report - Immutable repository snapshot.
@@ -273,8 +286,7 @@ function scopedSelection(
   lookup: ReadonlyMap<string, Commit>,
   scope?: FileScope,
 ) {
-  if (!scope || (!scope.project && !scope.language))
-    return selection(report, rows, lookup)
+  if (!scope || !restricts(scope)) return selection(report, rows, lookup)
   const commits = report.commits.map((c) => scopeCommit(c, scope))
   const index = new Map(commits.map((c) => [c.id, c]))
   const selected = rows.flatMap((c) => {
@@ -282,6 +294,36 @@ function scopedSelection(
     return row?.files.length ? [row] : []
   })
   return selection({ ...report, commits }, selected, index)
+}
+
+/**
+ * Compare two selections by commit identity and order.
+ * @param previous - Rows of the cached selection.
+ * @param rows - Rows of the incoming request.
+ * @returns Whether both hold the same commit objects in the same order.
+ */
+function sameRows(previous: readonly Commit[], rows: readonly Commit[]) {
+  return (
+    previous.length === rows.length &&
+    rows.every((row, i) => previous[i] === row)
+  )
+}
+
+/**
+ * Decide whether the cached selection still answers a request.
+ * @param current - Cached selection, if any.
+ * @param key - Serialized scope of the request.
+ * @param rows - Rows of the request.
+ * @returns Whether scope, membership and order are unchanged.
+ */
+function reusable(
+  current: Cached | undefined,
+  key: string,
+  rows: readonly Commit[],
+): current is Cached {
+  return (
+    current !== undefined && current.key === key && sameRows(current.rows, rows)
+  )
 }
 
 /**
@@ -297,9 +339,7 @@ export function roleQuery(
     report.commits.map((c) => [c.id, c]),
   ),
 ) {
-  let current:
-    | { key: string; rows: readonly Commit[]; q: ReturnType<typeof selection> }
-    | undefined
+  let current: Cached | undefined
   /**
    * Read only panels required by this view.
    * @param rows - Selected revisions from this report.
@@ -309,13 +349,7 @@ export function roleQuery(
    */
   return (rows: Commit[], view: View, scope?: FileScope): RoleResult => {
     const key = JSON.stringify(scope)
-    const previous = current?.rows ?? []
-    if (
-      !current ||
-      current.key !== key ||
-      previous.length !== rows.length ||
-      rows.some((row, i) => previous[i] !== row)
-    ) {
+    if (!reusable(current, key, rows)) {
       const snapshot = rows.slice()
       current = {
         key,
@@ -326,40 +360,78 @@ export function roleQuery(
     return project(current.q, view)
   }
 }
+
+/**
+ * Read each requested panel once.
+ * @param q - Current selection readers.
+ * @param view - Requested panels.
+ * @returns Panel data keyed by panel name.
+ */
+function panelEntries(q: Selection, view: View) {
+  const panels: PanelEntries = {}
+  for (const key of new Set(view.panels)) panels[key] = q.read(key)
+  return panels
+}
+
+/**
+ * Count changed and measured paths only for views with file panels.
+ * @param q - Current selection readers.
+ * @param view - Requested panels.
+ * @returns Path counts, with a null path total when no file panel was requested.
+ */
+function fileCounts(q: Selection, view: View) {
+  if (!view.panels.some((k) => filePanels.includes(k)))
+    return { paths: null, measured: 0 }
+  return { paths: q.files().length, measured: q.observed().length }
+}
+
+/**
+ * Read co-change limits and hubs only for views with the coupling panel.
+ * @param q - Current selection readers.
+ * @param view - Requested panels.
+ * @returns Connection statistics, empty when coupling was not requested.
+ */
+function connectionCounts(q: Selection, view: View) {
+  return view.panels.includes('coupling')
+    ? q.connections()
+    : { skipped: 0, budgetSkipped: 0, hubs: [] }
+}
+
+/**
+ * Build outcome comparisons for the Engineering role or an experiments panel.
+ * @param q - Current selection readers.
+ * @param view - Role name and requested panels.
+ * @returns Outcomes, experiments and diagnostics, or null when not requested.
+ */
+function comparisonFor(q: Selection, view: View) {
+  return view.name === 'Engineering' || view.panels.includes('experiments')
+    ? {
+        outcomes: q.outcomes(),
+        experiments: q.experiments(),
+        diagnostics: q.checks(),
+      }
+    : null
+}
+
 /**
  * Materialize an explicitly requested subset without exposing the caches.
  * @param q - Current selection readers.
  * @param view - Requested panels and outcome preferences.
  * @returns Independent serializable role output.
  */
-function project(q: ReturnType<typeof selection>, view: View): RoleResult {
-  const panels: PanelEntries = {}
-  for (const key of new Set(view.panels)) panels[key] = q.read(key)
-  const files = view.panels.some((k) =>
-    ['ownership', 'impact', 'matrix'].includes(k),
-  )
-    ? q.files()
-    : null
-  const { skipped, budgetSkipped, hubs } = view.panels.includes('coupling')
-    ? q.connections()
-    : { skipped: 0, budgetSkipped: 0, hubs: [] }
-  const comparison =
-    view.name === 'Engineering' || view.panels.includes('experiments')
-      ? {
-          outcomes: q.outcomes(),
-          experiments: q.experiments(),
-          diagnostics: q.checks(),
-        }
-      : null
+function project(q: Selection, view: View): RoleResult {
+  const panels = panelEntries(q, view)
+  const { paths, measured } = fileCounts(q, view)
+  const { skipped, budgetSkipped, hubs } = connectionCounts(q, view)
   return {
     policy: q.policy,
     nonMerge: q.nonMerge,
-    paths: files ? files.length : null,
-    measured: files ? q.observed().length : 0,
+    paths,
+    measured,
     skipped,
     budgetSkipped,
     hubs,
     panels,
-    comparison,
+    comparison: comparisonFor(q, view),
   }
 }

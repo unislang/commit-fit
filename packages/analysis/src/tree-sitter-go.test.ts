@@ -102,6 +102,7 @@ describe('tree-sitter-go.ts', () => {
       ['func f() { go func() {}() }', 'func_literal', '(anonymous)'],
       ['func f() { m[k] = func() {} }', 'func_literal', '(anonymous)'],
       ['func f() { x := g(func() {}) }', 'func_literal', '(anonymous)'],
+      ['func f() func() { return func() {} }', 'func_literal', '(anonymous)'],
     ])('should label %j', (source, type, label) => {
       expect(goLabel(last(parse(source), type))).toBe(label)
     })

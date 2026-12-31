@@ -61,6 +61,47 @@ function cards(summary: Summary, count: number, language: Language): Card[] {
   ]
 }
 
+/** Change log destinations for the cards that open a list of commits. */
+const logs = new Map([
+  [Action.Log, '#changes'],
+  [Action.Flagged, flaggedLog],
+])
+
+/**
+ * Link a metric to the matching change log.
+ * @param card - Displayed metric.
+ * @param href - Change log destination.
+ * @param language - Locale-specific formatters.
+ * @returns Accessible link naming the metric and its count.
+ */
+function logLink(card: Card, href: string, language: Language) {
+  const label = card.label
+  const count = card.count
+  const name = language.text('openLog', { label, count })
+  return html`<a href=${href} aria-label=${name}>${label}</a>`
+}
+
+/**
+ * Offer a local action that moves to the timeline or the file hotspots.
+ * @param card - Displayed metric and intended action.
+ * @param browse - Switch hotspot grouping to files.
+ * @param language - Locale-specific formatters.
+ * @returns Accessible button naming its destination.
+ */
+function jumpButton(card: Card, browse: () => void, language: Language) {
+  const label = card.label
+  const files = card.action === Action.Files
+  return html`<button
+    aria-label=${language.text(files ? 'browseFiles' : 'timeline', { label })}
+    @click=${() => {
+      if (files) browse()
+      jump(requiredElement(files ? '#hotspots' : '#historyCard'))
+    }}
+  >
+    ${label}
+  </button>`
+}
+
 /**
  * Offer a link or a local action only for a nonempty selection.
  * @param card - Displayed metric and intended action.
@@ -69,25 +110,10 @@ function cards(summary: Summary, count: number, language: Language): Card[] {
  * @returns Accessible metric heading.
  */
 function heading(card: Card, browse: () => void, language: Language) {
-  const { label, count, action } = card
-  if (!count) return label
-  const { text } = language
-  if (action === Action.Log || action === Action.Flagged) {
-    const href = action === Action.Log ? '#changes' : flaggedLog
-    return html`<a href=${href} aria-label=${text('openLog', { label, count })}
-      >${label}</a
-    >`
-  }
-  const files = action === Action.Files
-  return html`<button
-    aria-label=${text(files ? 'browseFiles' : 'timeline', { label })}
-    @click=${() => {
-      if (files) browse()
-      jump(requiredElement(files ? '#hotspots' : '#historyCard'))
-    }}
-  >
-    ${label}
-  </button>`
+  if (!card.count) return card.label
+  const href = logs.get(card.action)
+  if (href) return logLink(card, href, language)
+  return jumpButton(card, browse, language)
 }
 
 /**

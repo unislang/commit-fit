@@ -1,13 +1,10 @@
 /** @file Compare observable contributor practices within a selection and retain commit evidence. */
 import { createMessages } from '@commit-fit/i18n'
+import { type Commit, type Report } from '@commit-fit/domain'
 import {
-  contributorDefaults,
-  defaults,
-  type Commit,
-  type Report,
-} from '@commit-fit/domain'
-import {
+  complexityThreshold,
   contributorEvidence,
+  contributorPolicy,
   measures,
   type Measure,
 } from './contributor-evidence.js'
@@ -91,18 +88,8 @@ function order(rows: ContributorRow[], metric: Measure, minimum: number) {
   )
   missing.sort((a, b) => a.author.localeCompare(b.author))
   const first = qualified.at(0)
-  const ranked = Boolean(
-    first &&
-    qualified.some((r) => difference(first.rates[metric], r.rates[metric])),
-  )
-  let rank = 1
-  if (ranked)
-    for (const [i, r] of qualified.entries()) {
-      const previous = qualified[i - 1]
-      if (previous && difference(previous.rates[metric], r.rates[metric]))
-        rank = i + 1
-      r.rank = rank
-    }
+  const ranked = qualified.some((r) => differs(first, r, metric))
+  if (ranked) assignRanks(qualified, metric)
   return {
     rows: [...qualified, ...missing],
     qualified: qualified.length,
@@ -111,17 +98,101 @@ function order(rows: ContributorRow[], metric: Measure, minimum: number) {
 }
 
 /**
+ * Tell whether a row's observed rate departs from a reference row.
+ * @param reference - Row to compare against, absent before the first row.
+ * @param row - Row under comparison.
+ * @param metric - One explicit practice or outcome.
+ * @returns Whether both rows exist and their rates are unequal.
+ */
+function differs(
+  reference: ContributorRow | undefined,
+  row: ContributorRow,
+  metric: Measure,
+) {
+  return (
+    reference !== undefined &&
+    difference(reference.rates[metric], row.rates[metric]) !== 0
+  )
+}
+
+/**
+ * Number sorted rows so that equal rates share the earliest position.
+ * @param qualified - Rows with enough evidence, best rate first.
+ * @param metric - One explicit practice or outcome.
+ */
+function assignRanks(qualified: ContributorRow[], metric: Measure) {
+  let rank = 1
+  qualified.forEach((row, index) => {
+    if (differs(qualified[index - 1], row, metric)) rank = index + 1
+    row.rank = rank
+  })
+}
+
+/** Reasons a revision is withheld from individual comparison, in precedence order. */
+const exclusions = [
+  {
+    reason: 'unavailable',
+    /**
+     * Detect baselines, roots, merges and revisions without a diff.
+     * @param c - Selected revision.
+     * @returns Whether the revision has no comparable single-parent diff.
+     */
+    applies: (c: Commit) =>
+      Boolean(c.baseline) ||
+      c.parents.length !== 1 ||
+      Boolean(c.diffUnavailable),
+  },
+  {
+    reason: 'shared',
+    /**
+     * Detect work credited to more than one person.
+     * @param c - Selected revision.
+     * @returns Whether the revision names a co-author.
+     */
+    applies: (c: Commit) => Boolean(c.coauthored),
+  },
+  {
+    reason: 'excluded',
+    /**
+     * Detect unattributed revisions and identities removed by policy.
+     * @param c - Selected revision.
+     * @param excluded - Normalized Git identities excluded by policy.
+     * @returns Whether the author is missing or excluded.
+     */
+    applies: (c: Commit, excluded: ReadonlySet<string>) =>
+      !c.author || excluded.has(c.author.toLowerCase()),
+  },
+  {
+    reason: 'legacy',
+    /**
+     * Detect scans that predate file role classification.
+     * @param c - Selected revision.
+     * @returns Whether any changed file lacks a role.
+     */
+    applies: (c: Commit) => c.files.some((f) => !f.role),
+  },
+] as const
+
+/**
  * Identify the first reason a revision lacks comparable individual evidence.
  * @param c - Selected revision.
  * @param excluded - Normalized Git identities excluded by policy.
  * @returns An exclusion counter or null when attribution is supported.
  */
 function exclusion(c: Commit, excluded: ReadonlySet<string>) {
-  if (c.baseline || c.parents.length !== 1 || c.diffUnavailable)
-    return 'unavailable'
-  if (c.coauthored) return 'shared'
-  if (!c.author || excluded.has(c.author.toLowerCase())) return 'excluded'
-  return c.files.some((f) => !f.role) ? 'legacy' : null
+  const rule = exclusions.find((item) => item.applies(c, excluded))
+  return rule ? rule.reason : null
+}
+
+/**
+ * Count one observation of a measure when the revision was eligible for it.
+ * @param count - Running rate for the measure.
+ * @param value - Observation, absent when the revision is not eligible.
+ */
+function tally(count: Count, value: { match: boolean } | undefined) {
+  if (!value) return
+  count.eligible++
+  count.hits += Number(value.match)
 }
 
 /**
@@ -141,13 +212,23 @@ function recordRevision(
   row.changes++
   row.testChanges += Number(test)
   row.docChanges += Number(docs)
-  for (const key of measures) {
-    const value = observed[key]
-    if (!value) continue
-    row.rates[key].eligible++
-    row.rates[key].hits += Number(value.match)
-    if (key === metric) row.examples.push({ id: c.id, date: c.date, ...value })
-  }
+  measures.forEach((key) => {
+    tally(row.rates[key], observed[key])
+  })
+  const example = observed[metric]
+  if (example) row.examples.push({ id: c.id, date: c.date, ...example })
+}
+
+/**
+ * Find or create the accumulator for a revision's author.
+ * @param grouped - Accumulators keyed by Git identity.
+ * @param c - Eligible revision.
+ * @returns The author's accumulator, registered in the index.
+ */
+function rowFor(grouped: Map<string, ContributorRow>, c: Commit) {
+  const row = grouped.get(c.author) ?? start(c)
+  grouped.set(c.author, row)
+  return row
 }
 
 /**
@@ -156,28 +237,21 @@ function recordRevision(
  * @returns A reader for successive filtered histories.
  */
 function comparisonReader(report: Report) {
-  const policy = report.reporting?.contributors ?? contributorDefaults
+  const policy = contributorPolicy(report)
   const excluded = new Set(
     policy.excludeAuthors.map((name) => name.toLowerCase()),
   )
   const observe = contributorEvidence(report)
 
-  const threshold =
-    report.reporting?.functionComplexity ??
-    defaults.reporting.functionComplexity
+  const threshold = complexityThreshold(report)
   const { minimumChanges, followupDays } = policy
   return (selected: readonly Commit[], metric: Measure) => {
     const grouped = new Map<string, ContributorRow>()
     const skipped = { shared: 0, unavailable: 0, excluded: 0, legacy: 0 }
     for (const c of selected) {
       const reason = exclusion(c, excluded)
-      if (reason) {
-        skipped[reason]++
-        continue
-      }
-      const row = grouped.get(c.author) ?? start(c)
-      grouped.set(c.author, row)
-      recordRevision(row, c, observe, metric)
+      if (reason) skipped[reason]++
+      else recordRevision(rowFor(grouped, c), c, observe, metric)
     }
 
     return {
@@ -222,6 +296,14 @@ export function compareContributors(
 }
 
 /**
+ * Choose the message that states whether contributors were ranked.
+ * @param ranked - Whether enough evidence distinguished two rates.
+ * @returns Message key for the ranking sentence.
+ */
+const rankingMessage = (ranked: boolean) =>
+  ranked ? ('ranking' as const) : ('noRanking' as const)
+
+/**
  * Explain the selected denominator and any reason to withhold a rank.
  * @param comparison - One scoped comparison with its eligibility settings.
  * @param text - Localized message formatter for CLI and dashboard consumers.
@@ -235,7 +317,7 @@ export function comparisonNote(
     comparison
   return [
     text(`${metric}Help`, { threshold, days: followupDays }),
-    text(ranked ? 'ranking' : 'noRanking'),
+    text(rankingMessage(ranked)),
     text('minimumEvidence', { count: minimumChanges }),
     skipped.legacy ? text('rescan') : '',
   ]

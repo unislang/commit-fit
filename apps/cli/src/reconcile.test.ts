@@ -70,6 +70,11 @@ describe('reconcile.ts', () => {
       ])
     })
 
+    it('should leave the columns of a short header empty', () => {
+      expect(parseLog(record + 'c3')).toEqual([
+        { id: 'c3', author: '', month: '', files: [] },
+      ])
+    })
     it('should return nothing for empty output', () => {
       expect(parseLog('')).toEqual([])
     })

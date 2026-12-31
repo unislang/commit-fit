@@ -7,7 +7,11 @@ import { resolve, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type * as axeCore from 'axe-core'
 import { test, expect, type Page } from 'playwright/test'
-import { portfolioSchema, reportSchema } from '@commit-fit/domain'
+import {
+  portfolioSchema,
+  reportSchema,
+  type PortfolioRepository,
+} from '@commit-fit/domain'
 
 declare global {
   interface Window {
@@ -61,6 +65,110 @@ test.describe('navigation.ts', () => {
     )
   }
 
+  /**
+   * Measure, inside the page, the focused element against the sticky regions.
+   * @returns Viewport fit, focused text and vertical edges; a missing element measures as NaN so comparisons fail.
+   */
+  function focusLayout() {
+    /**
+     * Read the vertical edges of an element.
+     * @param node - Element to measure, if present.
+     * @returns Top and bottom edges, or NaN when the element is missing.
+     */
+    const edges = (node: Element | null) => {
+      if (!node) return { top: Number.NaN, bottom: Number.NaN }
+      const box = node.getBoundingClientRect()
+      return { top: box.top, bottom: box.bottom }
+    }
+    const focused = document.activeElement
+    return {
+      text: focused ? focused.textContent : null,
+      fits: document.body.scrollWidth <= innerWidth,
+      height: innerHeight,
+      target: edges(focused),
+      header: edges(document.querySelector('header')),
+      controls: edges(document.querySelector('.time-controls')),
+    }
+  }
+
+  /**
+   * Create one committed TypeScript file in a new local repository.
+   * @param base - Directory holding the repositories.
+   * @param dir - Repository directory and owner name.
+   * @throws On Git failure.
+   */
+  function seedRepository(base: string, dir: string) {
+    /**
+     * Run Git beside the repositories.
+     * @param args - Git arguments.
+     * @returns Command output.
+     * @throws On Git failure.
+     */
+    const git = (...args: string[]) =>
+      execFileSync('git', args, { cwd: base, stdio: 'pipe' })
+    const identity = ['user.email=user@example.org', 'user.name=Demo']
+    const config = [...identity, 'commit.gpgsign=false'].flatMap((entry) => [
+      '-c',
+      entry,
+    ])
+    git('init', '-q', '-b', 'main', dir)
+    writeFileSync(
+      join(base, dir, 'index.ts'),
+      'export const owner = "' + dir + '"',
+    )
+    git('-C', dir, 'add', 'index.ts')
+    git('-C', dir, ...config, 'commit', '-qm', 'feat: add ' + dir)
+  }
+
+  /**
+   * Read and validate the saved report of one portfolio member.
+   * @param base - Portfolio output directory.
+   * @param key - Repository key.
+   * @returns Parsed report.
+   * @throws For missing or invalid output.
+   */
+  function memberReport(base: string, key: string) {
+    const path = join(base, 'portfolio', 'repositories', key, 'knowledge.json')
+    return reportSchema.parse(JSON.parse(readFileSync(path, 'utf8')))
+  }
+
+  /**
+   * Compare one portfolio card and its link against the saved member report.
+   * @param page - Playwright page.
+   * @param base - Portfolio output directory.
+   * @param member - Portfolio entry under test.
+   * @returns Promise resolving after the assertions.
+   * @throws When the card disagrees with the report.
+   */
+  async function verifyMember(
+    page: Page,
+    base: string,
+    member: PortfolioRepository,
+  ) {
+    const data = memberReport(base, member.key)
+    const flagged = data.commits.filter((c) => c.findings.length).length
+    expect(member.commits).toBe(data.commits.length)
+    expect(member.flagged).toBe(flagged)
+    const link = page.getByRole('link', {
+      name: member.owner + '/' + member.name,
+      exact: true,
+    })
+    await expect(link).toHaveAttribute(
+      'href',
+      'repositories/' + member.key + '/index.html',
+    )
+    const card = page.locator('.portfolio-list article').filter({ has: link })
+    await expect(card).toContainText(data.head.slice(0, 9))
+    await expect(card.locator('dd')).toHaveText(
+      [
+        data.commits.length,
+        flagged,
+        data.commits.reduce((total, c) => total + c.added + c.deleted, 0),
+        data.profiles.length,
+      ].map(String),
+    )
+  }
+
   test.describe('rolePicker', () => {
     // Scan each rendered state with axe, including the controls hidden until expansion.
     // Check keyboard reachability separately.
@@ -77,17 +185,19 @@ test.describe('navigation.ts', () => {
       assert.equal(new Set(positions).size, 1)
       await audit(page)
       await page.setViewportSize({ width: 320, height: 860 })
-      await page.waitForFunction(() => {
-        const target = document.activeElement?.getBoundingClientRect()
-        const header = document.querySelector('header')?.getBoundingClientRect()
-        return (
-          document.body.scrollWidth <= innerWidth &&
-          target &&
-          header &&
-          target.top >= header.bottom &&
-          target.bottom <= innerHeight
+      await expect
+        .poll(
+          async () => {
+            const layout = await page.evaluate(focusLayout)
+            return [
+              layout.fits,
+              layout.target.top >= layout.header.bottom,
+              layout.target.bottom <= layout.height,
+            ]
+          },
+          { timeout: 30_000 },
         )
-      })
+        .toEqual([true, true, true])
       assert.ok(
         await page
           .locator('#people caption')
@@ -163,16 +273,9 @@ test.describe('navigation.ts', () => {
         .locator('.section-menu')
         .getByRole('button', { name: 'Software bill of materials' })
         .press('Enter')
-      assert.ok(
-        await page.evaluate(
-          () =>
-            document.activeElement?.textContent ===
-              'Software bill of materials' &&
-            document.activeElement.getBoundingClientRect().top >=
-              (document.querySelector('header')?.getBoundingClientRect()
-                .bottom ?? Infinity),
-        ),
-      )
+      const arrival = await page.evaluate(focusLayout)
+      assert.equal(arrival.text, 'Software bill of materials')
+      assert.ok(arrival.target.top >= arrival.header.bottom)
       await audit(page)
     })
   })
@@ -201,22 +304,10 @@ test.describe('navigation.ts', () => {
         .locator('.section-menu button')
         .filter({ hasText: 'Changes ·' })
         .press('Enter')
-      const pinned = await page.evaluate(() => {
-        const header = document.querySelector('header')?.getBoundingClientRect()
-        const controls = document
-          .querySelector('.time-controls')
-          ?.getBoundingClientRect()
-        const target = document.activeElement?.getBoundingClientRect()
-        return (
-          header &&
-          controls &&
-          target &&
-          controls.top >= header.bottom &&
-          controls.top < header.bottom + 2 &&
-          target.top >= controls.bottom
-        )
-      })
-      assert.ok(pinned)
+      const pinned = await page.evaluate(focusLayout)
+      assert.ok(pinned.controls.top >= pinned.header.bottom)
+      assert.ok(pinned.controls.top < pinned.header.bottom + 2)
+      assert.ok(pinned.target.top >= pinned.controls.bottom)
       await move.press('ArrowLeft')
       assert.match(
         await page.locator('.time-context h2').innerText(),
@@ -352,27 +443,8 @@ test.describe('navigation.ts', () => {
         { name: 'alpha/service', path: 'alpha' },
         { name: 'beta/service', path: 'beta.git' },
       ]
-      for (const dir of ['alpha', 'beta']) {
-        git('init', '-q', '-b', 'main', dir)
-        writeFileSync(
-          join(base, dir, 'index.ts'),
-          'export const owner = "' + dir + '"',
-        )
-        git('-C', dir, 'add', 'index.ts')
-        git(
-          '-C',
-          dir,
-          '-c',
-          'user.email=user@example.org',
-          '-c',
-          'user.name=Demo',
-          '-c',
-          'commit.gpgsign=false',
-          'commit',
-          '-qm',
-          'feat: add ' + dir,
-        )
-      }
+      seedRepository(base, 'alpha')
+      seedRepository(base, 'beta')
       git('clone', '--bare', '--single-branch', '--', 'beta', 'beta.git')
       const manifest = join(base, 'manifest.json')
       writeFileSync(manifest, JSON.stringify({ repositories }))
@@ -423,46 +495,8 @@ test.describe('navigation.ts', () => {
         )
       }
       await validateTotals(initial.repositories)
-      for (const member of initial.repositories) {
-        const data = reportSchema.parse(
-          JSON.parse(
-            readFileSync(
-              join(
-                base,
-                'portfolio',
-                'repositories',
-                member.key,
-                'knowledge.json',
-              ),
-              'utf8',
-            ),
-          ),
-        )
-        expect(member.commits).toBe(data.commits.length)
-        expect(member.flagged).toBe(
-          data.commits.filter((c) => c.findings.length).length,
-        )
-        const link = page.getByRole('link', {
-          name: member.owner + '/' + member.name,
-          exact: true,
-        })
-        await expect(link).toHaveAttribute(
-          'href',
-          'repositories/' + member.key + '/index.html',
-        )
-        const card = page
-          .locator('.portfolio-list article')
-          .filter({ has: link })
-        await expect(card).toContainText(data.head.slice(0, 9))
-        await expect(card.locator('dd')).toHaveText(
-          [
-            data.commits.length,
-            data.commits.filter((c) => c.findings.length).length,
-            data.commits.reduce((total, c) => total + c.added + c.deleted, 0),
-            data.profiles.length,
-          ].map(String),
-        )
-      }
+      for (const member of initial.repositories)
+        await verifyMember(page, base, member)
       await page.locator('.portfolio-list a').first().waitFor()
       assert.equal(await page.locator('.portfolio-list h2 a').count(), 2)
       await audit(page)
@@ -490,7 +524,8 @@ test.describe('navigation.ts', () => {
       const next = portfolio()
       const alpha = initial.repositories.find((r) => r.owner === 'alpha')
       const beta = initial.repositories.find((r) => r.owner === 'beta')
-      assert.ok(alpha && beta)
+      assert.ok(alpha)
+      assert.ok(beta)
       expect(next.failures).toMatchObject([
         {
           owner: 'alpha',

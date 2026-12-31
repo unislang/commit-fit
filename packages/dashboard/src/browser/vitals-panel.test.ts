@@ -4,8 +4,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Vital, Vitals } from '@commit-fit/reporting'
 import { comparison, drawVitals, vitalValue } from './vitals-panel.js'
+import { ok as assertFixture } from 'node:assert/strict'
 
 describe('vitals-panel.ts', () => {
+  /**
+   * Read the text of an element inside a root.
+   * @param root - Element searched.
+   * @param selector - CSS selector of the element.
+   * @returns Its text, or undefined when it is absent.
+   */
+  function text(root: Element, selector: string) {
+    return root.querySelector(selector)?.textContent
+  }
+
   /**
    * Build one compared signal.
    * @param extra - Field overrides.
@@ -79,20 +90,23 @@ describe('vitals-panel.ts', () => {
       )
 
       const tiles = [...root.querySelectorAll('.vital')]
-      expect(root.querySelector('.vital-window')?.textContent).toContain(
+      const [first, second] = tiles
+      assertFixture(first)
+      assertFixture(second)
+      expect(text(root, '.vital-window')).toContain(
         'Last 7 days (2025-01-01 – 2025-01-07) compared with the 7 days before',
       )
       expect(tiles.map((tile) => tile.getAttribute('data-tone'))).toEqual([
         'up',
         'up',
       ])
-      expect(tiles[0]?.querySelector('strong')?.textContent).toBe('+12')
-      expect(tiles[0]?.querySelector('svg')).not.toBeNull()
-      expect(tiles[1]?.querySelector('svg')).toBeNull()
-      expect(tiles[1]?.querySelector('button')?.textContent).toContain(
-        'Open 1 commit',
-      )
-      tiles[0]?.querySelector('button')?.click()
+      expect(text(first, 'strong')).toBe('+12')
+      expect(first.querySelector('svg')).not.toBeNull()
+      expect(second.querySelector('svg')).toBeNull()
+      expect(text(second, 'button')).toContain('Open 1 commit')
+      const evidence = first.querySelector('button')
+      assertFixture(evidence)
+      evidence.click()
       expect(open).toHaveBeenCalledExactlyOnceWith('Complexity added', [
         'a',
         'b',
@@ -111,12 +125,10 @@ describe('vitals-panel.ts', () => {
       )
 
       expect(root.querySelectorAll('.vital')).toHaveLength(1)
-      expect(root.querySelector('strong')?.textContent).toBe('—')
-      expect(root.querySelector('strong')?.dataset.value).toBeUndefined()
+      expect(text(root, 'strong')).toBe('—')
+      expect(root.querySelector('strong[data-value]')).toBeNull()
       expect(root.querySelector('.vital button')).toBeNull()
-      expect(root.querySelector('.vital-window')?.textContent).toContain(
-        'Last 1 day ',
-      )
+      expect(text(root, '.vital-window')).toContain('Last 1 day ')
       expect(open).toHaveBeenCalledTimes(0)
     })
 
@@ -125,7 +137,7 @@ describe('vitals-panel.ts', () => {
 
       drawVitals(root, data([], { from: '', to: '' }), vi.fn())
 
-      expect(root.querySelector('.vital-window')?.textContent).toContain(
+      expect(text(root, '.vital-window')).toContain(
         'No dated commits in this selection',
       )
       expect(root.querySelectorAll('.vital')).toHaveLength(0)

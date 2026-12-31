@@ -40,6 +40,12 @@ describe('dependencies.ts', () => {
       ).toEqual(['Example'])
       expect(dependencies('package.json', '{').parsed).toBe(false)
       expect(dependencies('setup.py', 'run()').parsed).toBe(false)
+      expect(
+        dependencies(
+          'pom.xml',
+          '<dependency><groupId>a</groupId><artifactId>b</artifactId></dependency>',
+        ),
+      ).toEqual({ parsed: false, libraries: [], declared: undefined })
     })
   })
 })

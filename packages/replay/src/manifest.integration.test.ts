@@ -78,9 +78,13 @@ describe('manifest.ts', () => {
       )
       expect(() => run({ ...data, head: data.base })).toThrow(/ancestor/)
       const prepared = run(data)
-      expect(prepared.tasks[0]?.commits).toEqual([prepared.head])
-      expect(prepared.tasks[0]?.initial.get('x.js')).toBe('a')
-      expect(prepared.tasks[0]?.reference.get('x.js')).toBe('b')
+      expect(prepared.tasks).toMatchObject([
+        {
+          commits: [prepared.head],
+          initial: new Map([['x.js', 'a']]),
+          reference: new Map([['x.js', 'b']]),
+        },
+      ])
       expect(() =>
         run({ ...data, tasks: [{ ...task, context: ['lib'] }] }),
       ).toThrow('individual regular files')

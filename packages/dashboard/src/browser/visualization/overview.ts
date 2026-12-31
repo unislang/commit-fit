@@ -223,6 +223,23 @@ function diffRenderer(
   }
 }
 /**
+ * Count the eligible changes that fall in each size range.
+ * @param diffs - Eligible changes.
+ * @param dimension - Measured file or line count.
+ * @param ranges - Configured thresholds.
+ * @returns Number of changes by range label.
+ */
+function rangeTotals(
+  diffs: Commit[],
+  dimension: 'Files' | 'Lines',
+  ranges: RangeBuckets,
+) {
+  const totals = new Map<string, number>()
+  for (const group of diffs.flatMap((c) => dimensionKeys(c, dimension, ranges)))
+    totals.set(group, (totals.get(group) ?? 0) + 1)
+  return totals
+}
+/**
  * Synchronize the file or line distribution and accessible data.
  * @param view - Chart and matching table.
  * @param dimension - Measured file or line count.
@@ -241,11 +258,7 @@ function distribution(
   requiredElement('#' + dimension.toLowerCase()).style.minHeight =
     String((bounds.length + 1) * 29) + 'px'
   const labels = [...bounds, Infinity].map((n) => bucket(n, bounds))
-  const totals = new Map<string, number>()
-  for (const c of diffs)
-    for (const group of dimensionKeys(c, dimension, ranges))
-      totals.set(group, (totals.get(group) ?? 0) + 1)
-
+  const totals = rangeTotals(diffs, dimension, ranges)
   const data = rangeRows(labels, totals, diffs.length)
   view.table(data.rows)
   view.chart.setOption(

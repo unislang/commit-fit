@@ -46,6 +46,30 @@ describe('role-client.ts', () => {
     }
   }
 
+  /**
+   * Deliver a worker reply to the client's current message handler.
+   * @param target - Test port whose handler receives the reply.
+   * @param data - Projection carried by the reply.
+   * @throws If the client has not subscribed to messages.
+   */
+  function reply(target: RolePort, data?: unknown) {
+    assertFixture(target.onmessage, 'missing message handler')
+    target.onmessage.call(
+      vi.fn<() => Worker>()(),
+      new MessageEvent('message', { data }),
+    )
+  }
+
+  /**
+   * Report a worker failure to the client's current error handler.
+   * @param target - Test port whose handler receives the failure.
+   * @throws If the client has not subscribed to errors.
+   */
+  function fail(target: RolePort) {
+    assertFixture(target.onerror, 'missing error handler')
+    target.onerror.call(vi.fn<() => Worker>()(), new ErrorEvent('error'))
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(() => {
@@ -68,14 +92,9 @@ describe('role-client.ts', () => {
       vi.runAllTimers()
       expect(first.terminate).toHaveBeenCalledExactlyOnceWith()
       expect(first.postMessage).toHaveBeenCalledTimes(2)
-      expect(first.postMessage).toHaveBeenNthCalledWith(
-        1,
-        expect.objectContaining({
-          kind: 'open',
-        }),
-      )
-      expect(vi.mocked(first.postMessage).mock.calls[0]?.[0]).toMatchObject({
-        report: { repo: report.repo },
+      expect(first.postMessage).toHaveBeenNthCalledWith(1, {
+        kind: 'open',
+        report: { ...report, commits: [] },
       })
       expect(second.postMessage).toHaveBeenCalledTimes(5)
       expect(second.postMessage).toHaveBeenLastCalledWith(
@@ -85,21 +104,17 @@ describe('role-client.ts', () => {
           ids: commits.slice(2).map((c) => c.id),
         }),
       )
-      const worker = vi.fn<() => Worker>()()
-      first.onmessage?.call(worker, new MessageEvent('message'))
-      first.onerror?.call(worker, new ErrorEvent('error'))
+      reply(first)
+      fail(first)
       expect(publish).toHaveBeenCalledTimes(0)
-      second.onmessage?.call(
-        worker,
-        new MessageEvent('message', { data: 'ready' }),
-      )
+      reply(second, 'ready')
       expect(publish).toHaveBeenCalledExactlyOnceWith('ready')
       client.read([], view, publish)
       expect(second.postMessage).toHaveBeenCalledTimes(6)
       expect(second.postMessage).toHaveBeenLastCalledWith(
         expect.objectContaining({ kind: 'read', view, ids: [] }),
       )
-      second.onerror?.call(worker, new ErrorEvent('error'))
+      fail(second)
       expect(second.terminate).toHaveBeenCalledExactlyOnceWith()
       expect(publish).toHaveBeenCalledTimes(2)
       expect(publish).toHaveBeenCalledWith(

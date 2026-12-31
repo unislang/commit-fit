@@ -49,7 +49,7 @@ export function registerReplay(cli: Command) {
           flags.allowDocker === true,
         )
         save(out, 'replay.json', JSON.stringify(result, null, 2))
-        for (const task of result.results) {
+        result.results.forEach((task) => {
           output.write(words(task.id, task.oracle))
           output.table(
             task.trials.map(
@@ -78,7 +78,7 @@ export function registerReplay(cli: Command) {
           )
           output.table(task.summary)
           if (task.trials.some((t) => t.acceptance !== 1)) process.exitCode = 2
-        }
+        })
         output.write(resolve(out, 'replay.json'))
       },
     )

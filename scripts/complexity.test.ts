@@ -3,7 +3,7 @@
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { z } from 'zod'
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
-import { ESLint } from 'eslint'
+import { ESLint, type Linter } from 'eslint'
 import tseslint from 'typescript-eslint'
 import sonar from 'eslint-plugin-sonarjs'
 import { relative } from 'node:path'
@@ -23,13 +23,53 @@ describe('complexity.ts', () => {
   ) {
     const remaining = new Map(baseline.map((row) => [row.key, row.score]))
     const violations = readings.filter((row) => {
-      const maximum = row.key.endsWith(' · max-lines-per-function') ? 35 : 15
+      const maximum = ceiling(row.key)
       if (row.score <= maximum) return false
       const limit = remaining.get(row.key) ?? maximum
       remaining.delete(row.key)
       return row.score > limit
     })
     return { violations, unused: [...remaining.keys()] }
+  }
+
+  /**
+   * Choose the limit that applies to a reading without an allowance.
+   * @param key - File, signature and rule of the reading.
+   * @returns The line limit for size readings and the score limit otherwise.
+   */
+  function ceiling(key: string) {
+    return key.endsWith(' · max-lines-per-function') ? 35 : 15
+  }
+
+  /**
+   * Read the rule and the measured score from one lint message.
+   * @param file - Workspace path of the linted module.
+   * @param message - Size or complexity warning.
+   * @returns The rule name and the score in its message.
+   * @throws If the message carries no rule or no score.
+   */
+  function measured(file: string, message: Linter.LintMessage) {
+    const rule = message.ruleId
+    const found =
+      /(?:complexity of |Complexity from |too many lines \()(\d+)/.exec(
+        message.message,
+      )
+    if (!found || !rule) throw Error(file + ' · ' + message.message)
+    return { rule, score: Number(found[1]) }
+  }
+
+  /**
+   * Read the trimmed source line on which a function starts.
+   * @param file - Workspace path of the linted module.
+   * @param source - Lines of the module.
+   * @param line - One-based line of the warning.
+   * @returns The signature line used in allowance keys.
+   * @throws If the line is blank or outside the module.
+   */
+  function signatureAt(file: string, source: readonly string[], line: number) {
+    const signature = source[line - 1]?.trim()
+    if (!signature) throw Error('Missing function signature in ' + file)
+    return signature
   }
 
   beforeEach(vi.clearAllMocks)
@@ -103,18 +143,9 @@ describe('complexity.ts', () => {
         const file = relative('.', result.filePath).replaceAll('\\', '/')
         const source = readFileSync(file, 'utf8').split(/\r?\n/)
         return result.messages.map((message) => {
-          const rule = message.ruleId
-          const found =
-            /(?:complexity of |Complexity from |too many lines \()(\d+)/.exec(
-              message.message,
-            )
-          if (!found || !rule) throw Error(file + ' · ' + message.message)
-          const signature = source[message.line - 1]?.trim()
-          if (!signature) throw Error('Missing function signature in ' + file)
-          return {
-            key: file + ' · ' + signature + ' · ' + rule,
-            score: Number(found[1]),
-          }
+          const { rule, score } = measured(file, message)
+          const signature = signatureAt(file, source, message.line)
+          return { key: file + ' · ' + signature + ' · ' + rule, score }
         })
       })
 

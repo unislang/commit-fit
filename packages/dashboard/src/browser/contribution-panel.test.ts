@@ -5,6 +5,7 @@ import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { defaults, type Commit, type Report } from '@commit-fit/domain'
 import { contributionPanel } from './contribution-panel.js'
 import { ok as assertFixture } from 'node:assert/strict'
+import { requiredWithin as found } from './element.js'
 
 describe('contribution-panel.ts', () => {
   const file = {
@@ -94,14 +95,10 @@ describe('contribution-panel.ts', () => {
       )
       draw([base])
       const selector = root.querySelector('select')
-      expect(selector).toBeTruthy()
-      selector
-        ?.querySelector('option[value="docs"]')
-        ?.setAttribute('selected', '')
-      selector?.dispatchEvent(new Event('change'))
-      expect(root.querySelector('.chosen i')?.getAttribute('style')).toContain(
-        '100%',
-      )
+      assertFixture(selector)
+      found(selector, 'option[value="docs"]').setAttribute('selected', '')
+      selector.dispatchEvent(new Event('change'))
+      expect(found(root, '.chosen i').getAttribute('style')).toContain('100%')
     })
     it('should compare filtered changes and open both sides of each attributed follow-up', () => {
       const root = document.createElement('div')
@@ -110,9 +107,7 @@ describe('contribution-panel.ts', () => {
       draw(commits)
       expect(root.textContent).toContain('#1 · Alice')
       expect(root.textContent).toContain('#2 · bob')
-      expect(root.querySelector<HTMLElement>('.chosen i')?.style.width).toBe(
-        '50%',
-      )
+      expect(found(root, '.chosen i').style.width).toBe('50%')
       const select = root.querySelector('select')
       assertFixture(select)
       select.value = 'followups'
@@ -124,10 +119,10 @@ describe('contribution-panel.ts', () => {
       row.dispatchEvent(new Event('toggle'))
       row.dispatchEvent(new Event('toggle'))
       expect(row.querySelectorAll('.contribution-example')).toHaveLength(0)
-      row.querySelector<HTMLButtonElement>('.evidence-open')?.click()
+      found(row, '.evidence-open').click()
       expect(row.querySelectorAll('.contribution-example')).toHaveLength(2)
       expect(row.querySelector('.contribution-more .chosen')).toBeNull()
-      expect(row.querySelector('.contribution-more')?.textContent).toContain(
+      expect(found(row, '.contribution-more').textContent).toContain(
         'Test additions',
       )
       expect(

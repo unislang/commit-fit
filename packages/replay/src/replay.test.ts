@@ -104,14 +104,15 @@ describe('replay.ts', async () => {
           allow,
         )
       const result = await run()
-      expect(experimentSchema.parse(result).results[0]?.trials).toHaveLength(4)
-      expect(result.results[0]?.trials.map((t) => t.variant)).toEqual([
-        'baseline',
-        'candidate',
-        'candidate',
-        'baseline',
-      ])
-      expect(result.results[0]?.pairs[0]?.reductions[0]?.percent).toBe(25)
+      expect(
+        experimentSchema.parse(result).results.map((r) => r.trials.length),
+      ).toEqual([4])
+      expect(result.results.map((r) => r.trials.map((t) => t.variant))).toEqual(
+        [['baseline', 'candidate', 'candidate', 'baseline']],
+      )
+      expect(
+        result.results.flatMap((r) => r.pairs.flatMap((p) => p.reductions))[0],
+      ).toMatchObject({ metric: 'tokens', percent: 25 })
       mocks.implement.mockClear()
       mocks.prepare.mockReturnValue({
         ...plan,
@@ -132,7 +133,7 @@ describe('replay.ts', async () => {
         .mockReturnValue(true)
       await expect(run(true)).rejects.toThrow('Acceptance')
       await expect(run(true)).rejects.toThrow('Acceptance')
-      expect((await run(true)).results[0]?.oracle).toBe('docker')
+      expect((await run(true)).results.map((r) => r.oracle)).toEqual(['docker'])
       mocks.prepare.mockReturnValue(plan)
       mocks.implement.mockRejectedValueOnce(Error('agent stopped'))
       vi.spyOn(console, 'error').mockImplementation(() => {})

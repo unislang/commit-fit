@@ -39,6 +39,17 @@ describe('outcome-view.ts', () => {
         assertFixture(button, label)
         button.click()
       }
+      /**
+       * Read the text of one rendered element.
+       * @param selector - CSS selector for the element.
+       * @returns Its text content.
+       * @throws For a missing element.
+       */
+      function shown(selector: string) {
+        const node = root.querySelector(selector)
+        assertFixture(node, selector)
+        return node.textContent
+      }
       click('Agent trials')
       expect(root.textContent).toContain('No linked agent')
       root.replaceChildren()
@@ -122,14 +133,10 @@ describe('outcome-view.ts', () => {
       expect(root.textContent).toContain('Unverified claims')
       expect(root.textContent).toContain('Reported Docker acceptance')
       expect(root.textContent).toContain('Acceptance fell')
-      expect(root.querySelector('.outcome-item')?.textContent).toContain(
-        'Acceptance',
-      )
-      expect(root.querySelector('.mixed')?.textContent).toContain('Trade-off')
+      expect(shown('.outcome-item')).toContain('Acceptance')
+      expect(shown('.mixed')).toContain('Trade-off')
       expect(root.textContent).toContain('Tokens per pass')
-      expect(root.querySelector('.mixed')?.textContent).toContain(
-        'Tokens per pass',
-      )
+      expect(shown('.mixed')).toContain('Tokens per pass')
       click('Next tasks')
       expect(root.textContent).toContain('PR / two')
       click('Inspect task')
@@ -165,7 +172,7 @@ describe('outcome-view.ts', () => {
         false,
         open,
       )
-      expect(root.querySelector('.outcome-context')?.textContent).toContain(
+      expect(shown('.outcome-context')).toContain(
         'Compared with 1 prior change',
       )
       click('Inspect prior')

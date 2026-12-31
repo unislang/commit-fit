@@ -11,9 +11,16 @@ import { el } from './element.js'
  * @returns Whether the page should change.
  */
 function validPage(value: number, current: number, count: number) {
-  return (
-    Number.isInteger(value) && value >= 1 && value <= count && value !== current
-  )
+  return value !== current && existingPage(value, count)
+}
+/**
+ * Recognize a whole page number within the available pages.
+ * @param value - Requested page.
+ * @param count - Maximum page.
+ * @returns Whether the page exists.
+ */
+function existingPage(value: number, count: number) {
+  return Number.isInteger(value) && value >= 1 && value <= count
 }
 /**
  * Accept direct jumps without re-rendering when Enter is followed by blur.
@@ -131,9 +138,8 @@ export function paginate<T>(
   paging: { size: number; recent?: boolean },
   render: (rows: T[], offset: number) => void,
 ) {
-  const { size, recent = false } = paging
-  if (!Number.isSafeInteger(size) || size <= 0)
-    throw RangeError('Invalid page size')
+  const { size } = paging
+  requireSize(size)
   host.replaceChildren()
   host.hidden = items.length <= size
   if (host.hidden) {
@@ -141,22 +147,41 @@ export function paginate<T>(
     return
   }
   const count = Math.ceil(items.length / size)
-  const { controls, previous, next, status } = pagerControls(host, unit)
-  const show = bindPager(
-    { controls, previous, next, status },
-    unit,
-    count,
-    (page) => {
-      const offset =
-        (page - 1) * size - (recent ? count * size - items.length : 0)
-      const start = Math.max(0, offset)
-      const end = Math.min(items.length, offset + size)
+  const { shift, first } = anchor(paging, count, items.length)
+  const show = bindPager(pagerControls(host, unit), unit, count, (page) => {
+    const offset = (page - 1) * size - shift
+    const start = Math.max(0, offset)
+    const end = Math.min(items.length, offset + size)
 
-      render(items.slice(start, end), start)
-      return { first: start + 1, last: end, total: items.length }
-    },
-  )
-  show(recent ? count : 1)
+    render(items.slice(start, end), start)
+    return { first: start + 1, last: end, total: items.length }
+  })
+  show(first)
+}
+/**
+ * Choose the opening page and where a partial page falls.
+ * @param paging - Page size and optional alignment to the most recent values.
+ * @param count - Number of pages.
+ * @param total - Number of matching items.
+ * @returns Rows missing from the oldest page and the page shown first.
+ */
+function anchor(
+  paging: { size: number; recent?: boolean },
+  count: number,
+  total: number,
+) {
+  if (!paging.recent) return { shift: 0, first: 1 }
+  // Recent alignment leaves the partial page at the older end.
+  return { shift: count * paging.size - total, first: count }
+}
+/**
+ * Reject page sizes that cannot divide a selection.
+ * @param size - Requested rows per page.
+ * @throws If the page size is not a positive safe integer.
+ */
+function requireSize(size: number) {
+  if (!Number.isSafeInteger(size) || size <= 0)
+    throw RangeError('Invalid page size')
 }
 
 /**

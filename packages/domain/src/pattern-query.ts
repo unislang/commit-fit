@@ -8,19 +8,31 @@ import type {
 } from './pattern-schema.js'
 
 /**
+ * Read the node types a binding gives a role.
+ * @param role - Role to look up.
+ * @param binding - Node type names for each role.
+ * @returns At least one node type name.
+ * @throws When the binding has no node type for the role.
+ */
+function boundTypes(role: SyntaxRole, binding: SyntaxBinding) {
+  const types = binding[role] ?? []
+  if (types.length === 0)
+    throw Error('The binding has no node type for the ' + role + ' role')
+  return types
+}
+
+/**
  * Render one role as a node, or as an alternation when the binding gives the
  * role several node types, repeating the inner children in each alternative.
  * @param role - Role to render.
  * @param inner - Already rendered children, each with a leading space.
  * @param binding - Node type names for each role.
  * @returns Node or alternation text without quantifier or capture.
- * @throws When the binding has no node type for the role.
  */
 function alternatives(role: SyntaxRole, inner: string, binding: SyntaxBinding) {
-  const types = binding[role] ?? []
-  if (types.length === 0)
-    throw Error('The binding has no node type for the ' + role + ' role')
-  const nodes = types.map((type) => '(' + type + inner + ')')
+  const nodes = boundTypes(role, binding).map(
+    (type) => '(' + type + inner + ')',
+  )
   return nodes.length === 1 ? nodes.join('') : '[' + nodes.join(' ') + ']'
 }
 
@@ -33,6 +45,28 @@ function alternatives(role: SyntaxRole, inner: string, binding: SyntaxBinding) {
 function precedes(layout: SyntaxLayout, role: SyntaxRole) {
   const placement = layout[role]
   return placement !== undefined && 'preceding' in placement
+}
+
+/**
+ * Read the wrapper node a layout puts around a role.
+ * @param layout - Child placement for roles that are not nested directly.
+ * @param role - Child role.
+ * @returns Wrapper node type, or undefined for a directly nested role.
+ */
+function wrapper(layout: SyntaxLayout, role: SyntaxRole) {
+  const placement = layout[role]
+  return placement !== undefined && 'via' in placement
+    ? placement.via
+    : undefined
+}
+
+/**
+ * Carry a child's optionality over to its wrapper.
+ * @param child - Child query.
+ * @returns An optional quantifier when the child may be absent, else nothing.
+ */
+function wrapperQuantifier(child: NodeQuery) {
+  return ['?', '*'].includes(child.quantifier ?? '') ? '?' : ''
 }
 
 /**
@@ -49,10 +83,29 @@ function nested(
   layout: SyntaxLayout,
 ) {
   const text = printQuery(child, binding, layout)
-  const placement = layout[child.role]
-  if (placement === undefined || !('via' in placement)) return text
-  const optional = child.quantifier === '?' || child.quantifier === '*'
-  return '(' + placement.via + ' ' + text + ')' + (optional ? '?' : '')
+  const via = wrapper(layout, child.role)
+  if (via === undefined) return text
+  return '(' + via + ' ' + text + ')' + wrapperQuantifier(child)
+}
+
+/**
+ * Render the quantifier and capture that follow a node.
+ * @param query - Root or child node query.
+ * @returns Suffix text, empty when the node has neither.
+ */
+function suffix(query: NodeQuery) {
+  const capture = query.capture === undefined ? '' : ' @' + query.capture
+  return (query.quantifier ?? '') + capture
+}
+
+/**
+ * Wrap a node with the siblings that must come immediately before it.
+ * @param before - Rendered preceding siblings, each ending in an anchor.
+ * @param node - Rendered node.
+ * @returns The node alone, or a group that anchors the siblings to it.
+ */
+function anchored(before: readonly string[], node: string) {
+  return before.length === 0 ? node : '(' + before.join('') + node + ')'
 }
 
 /**
@@ -65,7 +118,6 @@ function nested(
  * @param binding - Node type names for each role.
  * @param layout - Child placement for roles that are not nested directly.
  * @returns Query text with quantifiers and captures.
- * @throws When the binding has no node type for a role in the query.
  */
 export function printQuery(
   query: NodeQuery,
@@ -77,13 +129,9 @@ export function printQuery(
     .filter(({ role }) => !precedes(layout, role))
     .map((child) => ' ' + nested(child, binding, layout))
     .join('')
-  const capture = query.capture === undefined ? '' : ' @' + query.capture
-  const node =
-    alternatives(query.role, inner, binding) +
-    (query.quantifier ?? '') +
-    capture
+  const node = alternatives(query.role, inner, binding) + suffix(query)
   const before = children
     .filter(({ role }) => precedes(layout, role))
     .map((child) => printQuery(child, binding, layout) + ' . ')
-  return before.length === 0 ? node : '(' + before.join('') + node + ')'
+  return anchored(before, node)
 }

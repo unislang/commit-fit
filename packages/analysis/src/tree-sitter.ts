@@ -1,7 +1,7 @@
 /** @file Measure structural patterns and complexity with tree-sitter's WebAssembly parser, kept apart from the package index so only hosts that load grammars bundle it. */
 
 import { createRequire } from 'node:module'
-import { Language, Parser, Query, type Node } from 'web-tree-sitter'
+import { Language, Parser, Query, type Node, type Tree } from 'web-tree-sitter'
 import {
   patternEntries,
   printQuery,
@@ -57,6 +57,16 @@ export function walk(node: Node, visitor: Visitor) {
 }
 
 /**
+ * Add one path to a function's score, starting from one for a scope that
+ * has no score yet.
+ * @param scores - Cyclomatic scores by function.
+ * @param scope - Name of the function that holds the decision.
+ */
+function addPath(scores: Map<string, number>, scope: string) {
+  scores.set(scope, (scores.get(scope) ?? 1) + 1)
+}
+
+/**
  * Score every function and evaluate a pattern catalog over one parsed tree,
  * naming functions and attributing decisions as the Babel walk does.
  * @param root - Program node.
@@ -89,10 +99,7 @@ export function snapshotTree<Id extends string>(
       if (reader.roleOf(node) === 'function')
         scores.set(names.enter(language.label(node)), 1)
       shape.enter(node, names.current(), undefined)
-      if (reader.decides(node)) {
-        const scope = names.current()
-        scores.set(scope, (scores.get(scope) ?? 1) + 1)
-      }
+      if (reader.decides(node)) addPath(scores, names.current())
     },
     /**
      * Leave a node, closing the scope of a function.
@@ -116,6 +123,46 @@ const installed: Locate = (file) =>
   createRequire(import.meta.url).resolve(file.package + '/' + file.file)
 
 /**
+ * Load the grammar of each language, sharing a grammar file between the
+ * languages that use it.
+ * @param selected - Languages to load.
+ * @param locate - Resolver for packaged files.
+ * @returns Grammar for each loaded language.
+ * @throws When a grammar cannot be loaded.
+ */
+async function loadGrammars(selected: readonly Syntax[], locate: Locate) {
+  const grammars = new Map<string, Language>()
+  const loaded = new Map<Syntax, Language>()
+  for (const syntax of selected) {
+    const { grammar } = grammarLanguages[syntax]
+    const language =
+      grammars.get(grammar.file) ?? (await Language.load(locate(grammar)))
+    grammars.set(grammar.file, language)
+    loaded.set(syntax, language)
+  }
+  return loaded
+}
+
+/**
+ * Choose how to find packaged files.
+ * @param locate - Host resolver, when the host supplies one.
+ * @returns The host resolver, or Node's module resolution.
+ */
+function locatorOf(locate: Locate | undefined) {
+  return locate ?? installed
+}
+
+/**
+ * Release a tree that cannot be used and report the failure.
+ * @param tree - Tree with a syntax error, or null without a tree.
+ * @throws Always, as the source could not be parsed.
+ */
+function rejectTree(tree: Tree | null): never {
+  tree?.delete()
+  throw SyntaxError('tree-sitter could not parse the source')
+}
+
+/**
  * Load the WebAssembly runtime and the grammars for some languages once.
  * @param options - Languages to load, all by default, and how to find files.
  * @returns Parsers for measuring, scoring and querying, and a cleanup function.
@@ -127,8 +174,7 @@ export async function treeSitterStructure(
     locate?: Locate | undefined
   } = {},
 ) {
-  const { locate = installed } = options
-  const selected = options.syntaxes ?? syntaxes
+  const locate = locatorOf(options.locate)
   await Parser.init({
     /**
      * Point the runtime at its own WebAssembly file.
@@ -136,15 +182,7 @@ export async function treeSitterStructure(
      */
     locateFile: () => locate(runtimeFile),
   })
-  const grammars = new Map<string, Language>()
-  const loaded = new Map<Syntax, Language>()
-  for (const syntax of selected) {
-    const { grammar } = grammarLanguages[syntax]
-    const language =
-      grammars.get(grammar.file) ?? (await Language.load(locate(grammar)))
-    grammars.set(grammar.file, language)
-    loaded.set(syntax, language)
-  }
+  const loaded = await loadGrammars(options.syntaxes ?? syntaxes, locate)
   return treeSitterParsers(loaded)
 }
 
@@ -179,8 +217,7 @@ function grammarParser(loaded: ReadonlyMap<Syntax, Language>) {
       parser.setLanguage(grammar(syntax))
       const tree = parser.parse(source)
       if (tree && !tree.rootNode.hasError) return tree
-      tree?.delete()
-      throw SyntaxError('tree-sitter could not parse the source')
+      return rejectTree(tree)
     },
     /** Release the parser. */
     dispose: () => {

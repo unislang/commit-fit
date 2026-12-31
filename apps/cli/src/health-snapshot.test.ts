@@ -39,7 +39,8 @@ describe('health-snapshot.ts', () => {
       expect(previousSnapshot(store)).toBeUndefined()
       publish()
       const previous = previousSnapshot(store)
-      expect(previous?.checks[0]).not.toHaveProperty('observations')
+      assertFixture(previous)
+      expect(previous.checks[0]).not.toHaveProperty('observations')
       const check = report.health?.[0]
       assertFixture(check)
       check.status = 'unknown'
@@ -47,7 +48,9 @@ describe('health-snapshot.ts', () => {
         prepareSnapshot(store, fingerprint('v2'), report).change,
       ).toBeUndefined()
       const { change } = prepareSnapshot(store, policy, Object.freeze(report))
-      expect(change?.changes).toMatchObject([{ from: 'review', to: 'unknown' }])
+      expect(change).toMatchObject({
+        changes: [{ from: 'review', to: 'unknown' }],
+      })
       const file = join(directory, store.identity + '.json')
       writeFileSync(
         file,

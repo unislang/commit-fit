@@ -20,6 +20,29 @@ export function cacheRoot(settings: CacheSettings) {
 }
 
 /**
+ * Detect a database file that was replaced by a symbolic link.
+ * @param path - Candidate database location.
+ * @returns Whether an existing entry is a link.
+ */
+function linked(path: string) {
+  return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()
+}
+
+/**
+ * Resolve the file of a named database inside the cache root.
+ * @param settings - Cache location.
+ * @param name - Internal database name without path components.
+ * @returns Absolute database path.
+ * @throws For invalid names or unsafe paths.
+ */
+function databasePath(settings: CacheSettings, name: string) {
+  if (!/^[a-z0-9-]+$/.test(name)) throw Error('Invalid cache database name')
+  const path = join(cacheRoot(settings), name + '.sqlite')
+  if (linked(path)) throw Error('Unsafe cache link')
+  return path
+}
+
+/**
  * Open a local database for one operation and release resources on all exits.
  * @param settings - Cache location and maximum lock wait.
  * @param name - Internal database name without path components.
@@ -32,10 +55,7 @@ export async function withDatabase<T>(
   name: string,
   use: (db: DatabaseSync) => T | Promise<T>,
 ) {
-  if (!/^[a-z0-9-]+$/.test(name)) throw Error('Invalid cache database name')
-  const path = join(cacheRoot(settings), name + '.sqlite')
-  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink())
-    throw Error('Unsafe cache link')
+  const path = databasePath(settings, name)
   const { DatabaseSync } = await import('node:sqlite')
   const db = new DatabaseSync(path)
   try {

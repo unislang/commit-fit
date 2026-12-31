@@ -55,7 +55,9 @@ ESLint limits production files to 350 code lines and functions to 35. Blank line
 
 The [remaining oversized functions](../scripts/function-size-limits.json) have individual ceilings. Staged lint uses the largest outstanding ceiling for each affected file. The workspace check measures every function, including anonymous callbacks, and rejects new, larger, duplicate or obsolete exceptions. Remove a ceiling when its function reaches 35 lines. Run `pnpm exec vitest run scripts/complexity.test.ts` to inspect the readings.
 
-[Complexity checks](../scripts/complexity.test.ts) use ESLint cyclomatic complexity and SonarJS cognitive complexity on production TypeScript. Review cyclomatic scores above 10 in `test-results/complexity.json`. New scores over 15 in either measure fail. The [legacy limits](../scripts/complexity-limits.json) identify individual readings by path, declaration line and rule. An increased score, duplicate use of an allowance or a stale exception fails the gate. Lower the corresponding limit when simplifying a legacy function and delete it once the score reaches 15 or less. These source checks are independent of the configurable Git history thresholds.
+ESLint limits every function to a cyclomatic complexity of 3, in production code and in tests. It counts each `if`, loop, `case`, ternary, `&&`, `||`, `??`, `?.` and default parameter value, and measures each callback separately. There are no exceptions. Split a function into named steps, or replace a chain of conditions with a lookup, when it goes over. In tests, read an optional value through a helper that fails when it is missing instead of chaining `?.` inside an assertion.
+
+[Complexity checks](../scripts/complexity.test.ts) also apply SonarJS cognitive complexity to production TypeScript and fail above 15. The [legacy limits](../scripts/complexity-limits.json) list is empty and stays empty. These source checks are independent of the configurable Git history thresholds.
 
 ### Dead code and duplication
 

@@ -15,6 +15,8 @@ import {
   githubSchema,
   repositoryName,
   githubInventorySchema,
+  type GitHubSettings,
+  type GithubInventory,
 } from '@commit-fit/domain'
 import { github } from '../github.js'
 import { paths } from '../options.js'
@@ -41,6 +43,98 @@ function limits(command: Command) {
       z.coerce.number().int().positive().parse(value),
     )
 }
+type ScanOptions = Options & {
+  sbom?: boolean
+  compareSecrets?: boolean
+  org?: string[]
+  inventory?: string
+  includeForks?: boolean
+  includeArchived?: boolean
+}
+
+/**
+ * Read JSON that an editor may have saved with a byte order mark.
+ * @param file - JSON document path.
+ * @returns Parsed content before validation.
+ * @throws If the file is unreadable or malformed.
+ */
+function readJson(file: string): unknown {
+  return JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
+}
+
+/**
+ * Log organizations that could not be listed and fail the invocation.
+ * @param gaps - Owners whose repositories were not visible.
+ */
+function reportGaps(gaps: readonly string[]) {
+  if (!gaps.length) return
+  logger.log(
+    LogLevel.Error,
+    row('Unable to list organizations', gaps.join(', ')),
+    { command: 'github' },
+  )
+  process.exitCode = 1
+}
+
+/**
+ * Reject a scan that names more than one source of repositories.
+ * @param names - Repositories given as arguments.
+ * @param options - Inventory and organization flags.
+ * @throws If arguments, an inventory or organizations are combined.
+ */
+function requireOneSource(names: readonly string[], options: ScanOptions) {
+  const sources = [names.length, options.inventory, options.org]
+  if (sources.filter(Boolean).length > 1)
+    throw Error('Choose one source of repositories')
+}
+
+/**
+ * Prefer an explicit command flag over the configured policy.
+ * @param flag - Flag value, absent when the user did not pass it.
+ * @param configured - Policy from the configuration file.
+ * @returns The effective setting.
+ */
+function preferFlag(flag: boolean | undefined, configured: boolean) {
+  return flag ?? configured
+}
+
+/**
+ * Apply discovery and metadata flags to the configured connection.
+ * @param config - Validated connection settings.
+ * @param options - Scan flags.
+ * @returns Connection settings for this scan.
+ */
+function scanConnection(config: GitHubSettings, options: ScanOptions) {
+  return {
+    ...config,
+    includeArchived: preferFlag(
+      options.includeArchived,
+      config.includeArchived,
+    ),
+    includeForks: preferFlag(options.includeForks, config.includeForks),
+    compareSecrets: preferFlag(options.compareSecrets, config.compareSecrets),
+    sbom: preferFlag(options.sbom, config.sbom),
+  }
+}
+
+/**
+ * List scan targets from an inventory, the arguments or the configuration.
+ * @param inventory - Discovered or loaded inventory, if one was selected.
+ * @param names - Repositories given as arguments.
+ * @param config - Connection settings with default repositories.
+ * @returns Named targets, with discovery metadata when available.
+ */
+function scanTargets(
+  inventory: GithubInventory | undefined,
+  names: readonly string[],
+  config: GitHubSettings,
+) {
+  if (inventory)
+    return inventory.repositories.map((entry) => ({ name: entry.name, entry }))
+  const listed = names.length ? names : config.repositories
+  return listed.map((name) => ({ name }))
+}
+
 /**
  * Register portfolio and GitHub commands without initiating authentication.
  * @param cli - Root Commander instance.
@@ -51,9 +145,7 @@ export function registerPortfolio(cli: Command) {
       .command('portfolio <manifest>')
       .description('Scan local repositories listed in a JSON manifest'),
   ).action(async (file: string, options: Options) => {
-    const data = manifest.parse(
-      JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')),
-    )
+    const data = manifest.parse(readJson(file))
     await publishPortfolio(
       paths(cli),
       data.repositories.map((t) => ({
@@ -104,15 +196,24 @@ export function registerPortfolio(cli: Command) {
     const { out } = paths(cli)
     save(out, 'github-inventory.json', JSON.stringify(inventory, null, 2))
     output.write(resolve(out, 'github-inventory.json'))
-    if (inventory.gaps.length) {
-      logger.log(
-        LogLevel.Error,
-        row('Unable to list organizations', inventory.gaps.join(', ')),
-        { command: 'github' },
-      )
-      process.exitCode = 1
-    }
+    reportGaps(inventory.gaps)
     return inventory
+  }
+  /**
+   * Discover organizations or load a saved inventory when the scan asks for one.
+   * @param options - Inventory and organization flags.
+   * @param client - Session shared with the scan.
+   * @returns The selected inventory, or undefined for named repositories.
+   * @throws If discovery fails or the saved inventory is invalid.
+   */
+  async function scanInventory(
+    options: ScanOptions,
+    client: ReturnType<typeof github>,
+  ) {
+    if (options.org) return discover(options.org, client)
+    if (options.inventory)
+      return githubInventorySchema.parse(readJson(options.inventory))
+    return undefined
   }
   group
     .command('discover')
@@ -173,49 +274,17 @@ export function registerPortfolio(cli: Command) {
       .description(
         'Scan repositories by name, organization or discovery inventory',
       ),
-  ).action(
-    async (
-      names: string[],
-      options: Options & {
-        sbom?: boolean
-        compareSecrets?: boolean
-        org?: string[]
-        inventory?: string
-        includeForks?: boolean
-        includeArchived?: boolean
-      },
-    ) => {
-      const config = connection()
-      if (
-        [names.length, options.inventory, options.org].filter(Boolean).length >
-        1
-      )
-        throw Error('Choose one source of repositories')
-      const selected = {
-        ...config,
-        includeArchived: options.includeArchived ?? config.includeArchived,
-        includeForks: options.includeForks ?? config.includeForks,
-        compareSecrets: options.compareSecrets ?? config.compareSecrets,
-        sbom: options.sbom ?? config.sbom,
-      }
-      const client = github(selected, paths(cli).settings.cache)
-      const inventory = options.org
-        ? await discover(options.org, client)
-        : options.inventory
-          ? githubInventorySchema.parse(
-              JSON.parse(
-                readFileSync(options.inventory, 'utf8').replace(/^\uFEFF/, ''),
-              ),
-            )
-          : undefined
-      const targets = inventory
-        ? inventory.repositories.map((entry) => ({ name: entry.name, entry }))
-        : (names.length ? names : config.repositories).map((name) => ({ name }))
-      await publishPortfolio(paths(cli), targets, options, {
-        connection: selected,
-        inventory,
-        remote: client,
-      })
-    },
-  )
+  ).action(async (names: string[], options: ScanOptions) => {
+    const config = connection()
+    requireOneSource(names, options)
+    const selected = scanConnection(config, options)
+    const client = github(selected, paths(cli).settings.cache)
+    const inventory = await scanInventory(options, client)
+    const targets = scanTargets(inventory, names, config)
+    await publishPortfolio(paths(cli), targets, options, {
+      connection: selected,
+      inventory,
+      remote: client,
+    })
+  })
 }

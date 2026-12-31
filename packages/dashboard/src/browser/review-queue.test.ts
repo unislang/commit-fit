@@ -7,6 +7,33 @@ import { reviewQueue } from './review-queue.js'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('review-queue.ts', () => {
+  /**
+   * Locate an element that the scenario depends on.
+   * @param root - Rendered review panel.
+   * @param selector - CSS selector for the expected element.
+   * @returns The matching element.
+   * @throws If the element was not rendered.
+   */
+  function required(root: HTMLElement, selector: string) {
+    const node = root.querySelector<HTMLElement>(selector)
+    assertFixture(node, 'missing ' + selector)
+    return node
+  }
+
+  /**
+   * Locate the first two buttons of a paired control.
+   * @param root - Rendered review panel.
+   * @param selector - CSS selector matching both buttons.
+   * @returns The two buttons in document order.
+   * @throws If fewer than two buttons were rendered.
+   */
+  function pair(root: HTMLElement, selector: string) {
+    const [first, second] = root.querySelectorAll<HTMLButtonElement>(selector)
+    assertFixture(first, 'missing first ' + selector)
+    assertFixture(second, 'missing second ' + selector)
+    return [first, second] as const
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -67,25 +94,13 @@ describe('review-queue.ts', () => {
         ],
       }
       reviewQueue(root, { ...report, commits: [first, second] }, open)
-      const [all, reduced] = root.querySelectorAll<HTMLButtonElement>(
-        '.review-modes button',
-      )
-      const [prev, next] = root.querySelectorAll<HTMLButtonElement>(
-        '.review-pages button',
-      )
-      const elevated = root.querySelector<HTMLButtonElement>(
-        '.review-filters .tone-Elevated',
-      )
-      assertFixture(
-        !(!all || !reduced || !prev || !next || !elevated),
-        'missing paging controls',
-      )
+      const [all, reduced] = pair(root, '.review-modes button')
+      const [prev, next] = pair(root, '.review-pages button')
+      const elevated = required(root, '.review-filters .tone-Elevated')
       expect(root.querySelectorAll('li')).toHaveLength(5)
-      expect(root.querySelector('li')?.textContent).toContain('Elevated')
-      expect(root.querySelector('.review-guide')?.textContent).toContain(
-        'priority',
-      )
-      expect(root.querySelector('.review-prompt')?.textContent).toContain(
+      expect(required(root, 'li').textContent).toContain('Elevated')
+      expect(required(root, '.review-guide').textContent).toContain('priority')
+      expect(required(root, '.review-prompt').textContent).toContain(
         '1 priority finding out of 17',
       )
       root
@@ -109,10 +124,10 @@ describe('review-queue.ts', () => {
       reduced.click()
       expect(reduced.getAttribute('aria-pressed')).toBe('true')
       expect(
-        root.querySelector('.review-guide .tone-Caution')?.textContent,
+        required(root, '.review-guide .tone-Caution').textContent,
       ).toContain('≥ 10')
       expect(
-        root.querySelector('.review-guide .tone-Improved')?.textContent,
+        required(root, '.review-guide .tone-Improved').textContent,
       ).toContain('< 10')
       expect(root.querySelectorAll('li')).toHaveLength(1)
       expect(
@@ -145,8 +160,8 @@ describe('review-queue.ts', () => {
       const later = [
         ...root.querySelectorAll<HTMLButtonElement>('li button'),
       ].find((button) => button.textContent.startsWith('Later reduction'))
-      expect(later).toBeDefined()
-      later?.click()
+      assertFixture(later, 'missing later reduction link')
+      later.click()
       expect(open).toHaveBeenLastCalledWith('abc')
       root.replaceChildren()
       reviewQueue(
@@ -162,13 +177,13 @@ describe('review-queue.ts', () => {
         },
         open,
       )
-      expect(root.querySelector('.review-prompt')?.textContent).toContain(
+      expect(required(root, '.review-prompt').textContent).toContain(
         '2 priority findings',
       )
       first.findings = [finding]
       root.replaceChildren()
       reviewQueue(root, { ...report, commits: [first] }, open)
-      expect(root.querySelector('.review-prompt')?.textContent).toContain(
+      expect(required(root, '.review-prompt').textContent).toContain(
         'No high or elevated',
       )
       first.findings = []

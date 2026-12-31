@@ -19,6 +19,8 @@ export type Figures = {
   folderLines: Record<string, number>
 }
 
+const totalFields = ['commits', 'authors', 'files', 'added', 'deleted'] as const
+
 const groupFields = [
   'months',
   'folders',
@@ -57,15 +59,64 @@ export function logArgs(head: string) {
 }
 
 /**
+ * Read a line count, which Git prints as a dash for binary files.
+ * @param text - Added or deleted column, if present.
+ * @returns The count, or zero when it is not a number.
+ */
+function lineCount(text: string | undefined) {
+  return Number(text) || 0
+}
+
+/**
+ * Decode a path that Git quoted because of special characters.
+ * @param path - Path column as printed.
+ * @returns The plain path.
+ */
+function unquote(path: string) {
+  return path.startsWith('"') ? String(JSON.parse(path)) : path
+}
+
+/**
  * Read one `--numstat` row. Binary files count no lines.
  * @param row - Tab-separated added, deleted and path columns.
  * @returns The file change.
  */
 function numstatRow(row: string) {
-  const [added = '', deleted = '', ...rest] = row.split('\t')
-  const quoted = rest.join('\t')
-  const path = quoted.startsWith('"') ? String(JSON.parse(quoted)) : quoted
-  return { path, added: Number(added) || 0, deleted: Number(deleted) || 0 }
+  const [added, deleted, ...rest] = row.split('\t')
+  return {
+    path: unquote(rest.join('\t')),
+    added: lineCount(added),
+    deleted: lineCount(deleted),
+  }
+}
+
+/**
+ * Read a column that a short row may omit.
+ * @param columns - Separated values.
+ * @param index - Zero-based column position.
+ * @returns The value, or an empty string when the column is missing.
+ */
+function column(columns: readonly string[], index: number) {
+  return columns[index] ?? ''
+}
+
+/**
+ * Read one commit with its changed files.
+ * @param chunk - Header line followed by `--numstat` rows.
+ * @returns The commit entry.
+ */
+function logEntry(chunk: string): LogEntry {
+  const rows = chunk.split('\n')
+  const header = column(rows, 0).split(field)
+  return {
+    id: column(header, 0),
+    author: column(header, 1).toLowerCase() || column(header, 2),
+    month: column(header, 3),
+    files: rows
+      .slice(1)
+      .filter((row) => row.includes('\t'))
+      .map(numstatRow),
+  }
 }
 
 /**
@@ -78,16 +129,7 @@ export function parseLog(output: string): LogEntry[] {
   return output
     .split(record)
     .filter((chunk) => chunk.trim())
-    .map((chunk) => {
-      const [header = '', ...rows] = chunk.split('\n')
-      const [id = '', email = '', name = '', month = ''] = header.split(field)
-      return {
-        id,
-        author: email.toLowerCase() || name,
-        month,
-        files: rows.filter((row) => row.includes('\t')).map(numstatRow),
-      }
-    })
+    .map(logEntry)
 }
 
 /**
@@ -124,6 +166,33 @@ function empty(commits: number): Figures {
 }
 
 /**
+ * Add one commit's file changes to the line totals.
+ * @param figures - Figures being accumulated.
+ * @param entry - Commit from Git.
+ * @param depth - Folder group depth used by the scan.
+ * @param paths - Every path seen so far, extended in place.
+ * @returns The folder groups this commit touched.
+ */
+function addFiles(
+  figures: Figures,
+  entry: LogEntry,
+  depth: number,
+  paths: Set<string>,
+) {
+  const folders = new Set<string>()
+  for (const { path, added, deleted } of entry.files) {
+    const folder = folderOf(path, depth)
+    paths.add(path)
+    folders.add(folder)
+    figures.added += added
+    figures.deleted += deleted
+    increment(figures.monthLines, entry.month, added + deleted)
+    increment(figures.folderLines, folder, added + deleted)
+  }
+  return folders
+}
+
+/**
  * Total the overview figures from Git log entries.
  * @param entries - Commits from {@link parseLog}.
  * @param depth - Folder group depth used by the scan.
@@ -136,17 +205,8 @@ export function figuresOf(entries: readonly LogEntry[], depth: number) {
     increment(figures.months, entry.month)
     increment(figures.authorCommits, entry.author)
     increment(figures.monthLines, entry.month, 0)
-    const folders = new Set<string>()
-    for (const { path, added, deleted } of entry.files) {
-      const folder = folderOf(path, depth)
-      paths.add(path)
-      folders.add(folder)
-      figures.added += added
-      figures.deleted += deleted
-      increment(figures.monthLines, entry.month, added + deleted)
-      increment(figures.folderLines, folder, added + deleted)
-    }
-    for (const folder of folders) increment(figures.folders, folder)
+    for (const folder of addFiles(figures, entry, depth, paths))
+      increment(figures.folders, folder)
   }
   figures.authors = Object.keys(figures.authorCommits).length
   figures.files = paths.size
@@ -184,6 +244,16 @@ export function reportFigures(report: Pick<Report, 'commits'>): Figures {
 }
 
 /**
+ * Add a commit's lines to each month it belongs to.
+ * @param monthLines - Lines by month, extended in place.
+ * @param commit - Report commit.
+ */
+function addMonthLines(monthLines: Record<string, number>, commit: Commit) {
+  for (const month of keys(commit, 'Month'))
+    increment(monthLines, month, commit.added + commit.deleted)
+}
+
+/**
  * Sum lines per month from each commit and per folder group from each file,
  * the counts the time chart and the activity map add up.
  * @param commits - Report commits.
@@ -192,12 +262,53 @@ export function reportFigures(report: Pick<Report, 'commits'>): Figures {
 function lineGroups(commits: Commit[]) {
   const { monthLines, folderLines } = empty(0)
   for (const commit of commits) {
-    for (const month of keys(commit, 'Month'))
-      increment(monthLines, month, commit.added + commit.deleted)
+    addMonthLines(monthLines, commit)
     for (const file of commit.files)
       increment(folderLines, file.folder, file.added + file.deleted)
   }
   return { monthLines, folderLines }
+}
+
+/**
+ * List the overall totals that differ between Git and a report.
+ * @param git - Figures computed from Git.
+ * @param report - Figures the dashboard shows.
+ * @returns One line per differing total.
+ */
+function totalDifferences(git: Figures, report: Figures) {
+  return totalFields
+    .filter((name) => git[name] !== report[name])
+    .map(
+      (name) =>
+        name +
+        ': Git ' +
+        String(git[name]) +
+        ', report ' +
+        String(report[name]),
+    )
+}
+
+/**
+ * List the labels of one grouping whose counts differ, in label order.
+ * @param name - Grouping shown in each line.
+ * @param git - Counts by label computed from Git.
+ * @param report - Counts by label the dashboard shows.
+ * @returns One line per differing label.
+ */
+function groupDifferences(
+  name: string,
+  git: Record<string, number>,
+  report: Record<string, number>,
+) {
+  const labels = new Set([...Object.keys(git), ...Object.keys(report)])
+  return [...labels]
+    .sort()
+    .map((label) => [label, git[label] ?? 0, report[label] ?? 0] as const)
+    .filter(([, left, right]) => left !== right)
+    .map(
+      ([label, left, right]) =>
+        `${name} ${label}: Git ${String(left)}, report ${String(right)}`,
+    )
 }
 
 /**
@@ -207,34 +318,10 @@ function lineGroups(commits: Commit[]) {
  * @returns One line per difference, empty when they agree.
  */
 export function differences(git: Figures, report: Figures) {
-  const found: string[] = []
-  for (const name of [
-    'commits',
-    'authors',
-    'files',
-    'added',
-    'deleted',
-  ] as const)
-    if (git[name] !== report[name])
-      found.push(
-        name +
-          ': Git ' +
-          String(git[name]) +
-          ', report ' +
-          String(report[name]),
-      )
-  for (const name of groupFields) {
-    const labels = new Set([
-      ...Object.keys(git[name]),
-      ...Object.keys(report[name]),
-    ])
-    for (const label of [...labels].sort()) {
-      const [left, right] = [git[name][label] ?? 0, report[name][label] ?? 0]
-      if (left !== right)
-        found.push(
-          `${name} ${label}: Git ${String(left)}, report ${String(right)}`,
-        )
-    }
-  }
-  return found
+  return [
+    ...totalDifferences(git, report),
+    ...groupFields.flatMap((name) =>
+      groupDifferences(name, git[name], report[name]),
+    ),
+  ]
 }

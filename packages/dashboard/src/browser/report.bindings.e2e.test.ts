@@ -35,6 +35,49 @@ test.describe('main.ts', () => {
 
   let report: Report
 
+  type FunctionScore = {
+    name: string
+    before: number
+    after: number
+    delta: number
+  }
+  type Reduction = FunctionScore & { file: string; id: string; net: number }
+  type Indicator = { bar: string; ink: string; fill: string }
+
+  /**
+   * Read the embedded report and any chunked history from an unexecuted page.
+   * @param source - Offline page with scripting disabled.
+   * @returns The validated report with its complete history.
+   * @throws If the payload is missing or invalid.
+   */
+  async function embeddedReport(source: Page) {
+    const script = source.locator('script#report[type="application/json"]')
+    await expect(script).toHaveCount(1)
+    const raw: unknown = JSON.parse((await script.textContent()) ?? '')
+    const blocks = await source
+      .locator('script[data-history]')
+      .allTextContents()
+    return blocks.length
+      ? await readHistory(raw, blocks)
+      : reportSchema.parse(raw)
+  }
+
+  /**
+   * Compare the saved knowledge file with the report embedded in the page.
+   * @param folder - Report directory containing knowledge.json.
+   * @throws If the saved snapshot is invalid or differs from the embedded one.
+   */
+  function verifySnapshot(folder: string) {
+    const saved: unknown = JSON.parse(
+      readFileSync(resolve(folder, 'knowledge.json'), 'utf8'),
+    )
+    const validated = reportSchema.parse(saved)
+    expect(
+      isDeepStrictEqual(validated, report),
+      'knowledge.json and embedded report must contain the same snapshot',
+    ).toBe(true)
+  }
+
   // Read the unexecuted payload separately. The dashboard consumes and removes it at startup.
   test.beforeAll(async ({ browser }) => {
     const source = await browser.newPage({
@@ -43,25 +86,8 @@ test.describe('main.ts', () => {
     })
     try {
       await source.goto(url)
-      const script = source.locator('script#report[type="application/json"]')
-      await expect(script).toHaveCount(1)
-      const raw: unknown = JSON.parse((await script.textContent()) ?? '')
-      const blocks = await source
-        .locator('script[data-history]')
-        .allTextContents()
-      report = blocks.length
-        ? await readHistory(raw, blocks)
-        : reportSchema.parse(raw)
-      if (directory) {
-        const saved: unknown = JSON.parse(
-          readFileSync(resolve(directory, 'knowledge.json'), 'utf8'),
-        )
-        const validated = reportSchema.parse(saved)
-        expect(
-          isDeepStrictEqual(validated, report),
-          'knowledge.json and embedded report must contain the same snapshot',
-        ).toBe(true)
-      }
+      report = await embeddedReport(source)
+      if (directory) verifySnapshot(directory)
     } finally {
       await source.close()
     }
@@ -124,6 +150,27 @@ test.describe('main.ts', () => {
     await expect(page.locator('#navCount')).toHaveText(fmt(rows.length))
   }
 
+  /**
+   * Label one interval by its bounds, leaving the last interval open-ended.
+   * @param lower - Smallest size in the interval.
+   * @param upper - Largest size in the interval, or infinity.
+   * @returns Displayed interval label.
+   */
+  function intervalLabel(lower: number, upper: number) {
+    if (upper === Infinity) return fmt(lower) + '+'
+    return lower === upper ? String(lower) : String(lower) + '–' + String(upper)
+  }
+
+  /**
+   * Express a count as a rounded percentage of the selection.
+   * @param count - Commits in one interval.
+   * @param total - Commits in the selected scope.
+   * @returns Displayed share, zero for an empty selection.
+   */
+  function share(count: number, total: number) {
+    return String(total ? Math.round((100 * count) / total) : 0) + '%'
+  }
+
   // Compute intervals independently of the dashboard's bucketing and filter functions.
   /**
    * Group source commits independently of the chart.
@@ -138,17 +185,11 @@ test.describe('main.ts', () => {
     )
     return [...bounds, Infinity].map((upper, index) => {
       const lower = (bounds[index - 1] ?? -1) + 1
-      const label =
-        upper === Infinity
-          ? fmt(lower) + '+'
-          : lower === upper
-            ? String(lower)
-            : String(lower) + '–' + String(upper)
       const count = sizes.filter((n) => n >= lower && n <= upper).length
       return [
-        label,
+        intervalLabel(lower, upper),
         fmt(count),
-        String(rows.length ? Math.round((100 * count) / rows.length) : 0) + '%',
+        share(count, rows.length),
       ]
     })
   }
@@ -196,13 +237,13 @@ test.describe('main.ts', () => {
     return row.evaluate((item) => {
       const bar = getComputedStyle(item, '::before')
       const badge = item.querySelector('.review-badge')
-      if (
-        !badge ||
-        bar.left !== '0px' ||
-        parseFloat(bar.borderLeftWidth) < 4 ||
-        parseFloat(bar.height) < item.clientHeight / 2 ||
-        bar.borderLeftStyle === 'none'
-      )
+      const faults = [
+        bar.left !== '0px',
+        parseFloat(bar.borderLeftWidth) < 4,
+        parseFloat(bar.height) < item.clientHeight / 2,
+        bar.borderLeftStyle === 'none',
+      ]
+      if (!badge || faults.includes(true))
         throw Error('Expected a visible left bar beside the review evidence')
       const label = getComputedStyle(badge)
       return {
@@ -417,44 +458,55 @@ test.describe('main.ts', () => {
         await table
           .getByRole('button', { name: 'Filter by ' + target.id, exact: true })
           .click()
-        const row = page.locator('#log > details[open]')
-        await expect(row).toHaveCount(1)
-        await expect(row).toContainText(target.id + ' · ' + target.subject)
-        await expect(row.locator('summary .tag')).toHaveText(target.tags ?? [])
-        const files = row.locator('.fileChange')
-        await expect(files).toHaveCount(Math.min(20, target.files.length))
-        /**
-         * Format an expected line interval.
-         * @param start - First line.
-         * @param count - Line count.
-         * @returns Inclusive interval label.
-         */
-        function span(start: number, count: number) {
-          if (!count) return '—'
-          return count === 1
-            ? String(start)
-            : String(start) + '–' + String(start + count - 1)
-        }
-        for (const [i, file] of target.files.slice(0, 20).entries()) {
-          const item = files.nth(i)
-          await expect(item.locator('p.mono')).toHaveText(fileLabel(file))
-          await expect(
-            item.locator('.range').filter({ hasText: /^Old / }),
-          ).toHaveText(
-            file.ranges
-              .slice(0, 20)
-              .map(
-                (r) =>
-                  'Old ' +
-                  span(r.oldStart, r.deleted) +
-                  ' → New ' +
-                  span(r.newStart, r.added),
-              ),
-          )
-        }
+        await verifyOpenRevision(page, target)
       }
     })
   })
+
+  /**
+   * Format an expected line interval.
+   * @param start - First line.
+   * @param count - Line count.
+   * @returns Inclusive interval label.
+   */
+  function span(start: number, count: number) {
+    if (!count) return '—'
+    return count === 1
+      ? String(start)
+      : String(start) + '–' + String(start + count - 1)
+  }
+
+  /**
+   * Compare the open change log record and its visible file spans with one revision.
+   * @param page - Active browser page showing the change log.
+   * @param target - Revision expected to be open.
+   * @returns Completion of the revision and file comparisons.
+   */
+  async function verifyOpenRevision(page: Page, target: Commit) {
+    const row = page.locator('#log > details[open]')
+    await expect(row).toHaveCount(1)
+    await expect(row).toContainText(target.id + ' · ' + target.subject)
+    await expect(row.locator('summary .tag')).toHaveText(target.tags ?? [])
+    const files = row.locator('.fileChange')
+    await expect(files).toHaveCount(Math.min(20, target.files.length))
+    for (const [i, file] of target.files.slice(0, 20).entries()) {
+      const item = files.nth(i)
+      await expect(item.locator('p.mono')).toHaveText(fileLabel(file))
+      await expect(
+        item.locator('.range').filter({ hasText: /^Old / }),
+      ).toHaveText(
+        file.ranges
+          .slice(0, 20)
+          .map(
+            (r) =>
+              'Old ' +
+              span(r.oldStart, r.deleted) +
+              ' → New ' +
+              span(r.newStart, r.added),
+          ),
+      )
+    }
+  }
 
   test.describe('changeLog', () => {
     // Move pages with the keyboard after opening a revision.
@@ -505,6 +557,73 @@ test.describe('main.ts', () => {
     if (check.status === 'review')
       await expect(row.locator('.check-body p')).toHaveText(check.action)
   }
+
+  const operators = {
+    equal: '=',
+    notEqual: '≠',
+    greaterThan: '>',
+    greaterThanInclusive: '≥',
+    lessThan: '<',
+    lessThanInclusive: '≤',
+  }
+
+  /**
+   * Expand one health check with the keyboard and compare its criteria and evidence.
+   * @param row - Disclosure for this check.
+   * @param check - Diagnostic backing that row.
+   * @returns Completion of the comparisons, with the row collapsed again.
+   */
+  async function verifyCheck(row: Locator, check: Check) {
+    const summary = row.locator('summary')
+    await expect(summary.locator('b')).toHaveText(check.title)
+    await expect(summary.locator('span')).toHaveClass('status-' + check.status)
+    await summary.press('Enter')
+    const table = row.getByRole('table', { name: check.title + ' criteria' })
+    await expect(table.getByRole('columnheader')).toHaveText([
+      'Measure',
+      'Review if',
+      'Observed',
+    ])
+    const terms = criteria(check)
+    expect(await tableRows(table)).toEqual(
+      terms.map((t) => [
+        t.fact,
+        operators[t.operator] + ' ' + String(t.value),
+        String(check.observations[t.fact]?.value ?? 'Unknown'),
+      ]),
+    )
+    await verifyRecommendation(row, check)
+    const ids = terms.flatMap((t) =>
+      (check.observations[t.fact]?.examples ?? [])
+        .slice(0, 20)
+        .flatMap((e) => (e.commit ? [e.commit.slice(0, 9)] : [])),
+    )
+    await expect(row.locator('.check-evidence button .mono')).toHaveText(ids)
+    await summary.press('Enter')
+    await expect(table).toBeHidden()
+  }
+
+  /**
+   * Filter the checks by each state and compare the visible titles.
+   * @param page - Current health view.
+   * @param rows - Disclosures for the visible checks.
+   * @param checks - All health checks in the report.
+   * @returns Completion of the three filter comparisons.
+   */
+  async function verifyStateFilter(page: Page, rows: Locator, checks: Check[]) {
+    for (const state of ['review', 'unknown', 'clear']) {
+      await page
+        .getByRole('combobox', { name: 'Show checks' })
+        .selectOption(state)
+      await expect(rows.locator('summary b')).toHaveText(
+        checks
+          .filter((c) => c.status === state)
+          .slice(0, 20)
+          .map((c) => c.title),
+      )
+    }
+  }
+
   test.describe('showHealth', () => {
     // Expand each health check with Enter.
     // Match thresholds and example IDs to that check before filtering by state.
@@ -515,66 +634,28 @@ test.describe('main.ts', () => {
       const checks = report.health ?? []
       const rows = page.locator('.diagnostics details')
       await expect(rows).toHaveCount(Math.min(20, checks.length))
-      const operators = {
-        equal: '=',
-        notEqual: '≠',
-        greaterThan: '>',
-        greaterThanInclusive: '≥',
-        lessThan: '<',
-        lessThanInclusive: '≤',
-      }
       const ordered = ['review', 'unknown', 'clear'].flatMap((state) =>
         checks.filter((c) => c.status === state),
       )
-      for (const [index, check] of ordered.slice(0, 20).entries()) {
-        const row = rows.nth(index)
-        const summary = row.locator('summary')
-        await expect(summary.locator('b')).toHaveText(check.title)
-        await expect(summary.locator('span')).toHaveClass(
-          'status-' + check.status,
-        )
-        await summary.press('Enter')
-        const table = row.getByRole('table', {
-          name: check.title + ' criteria',
-        })
-        await expect(table.getByRole('columnheader')).toHaveText([
-          'Measure',
-          'Review if',
-          'Observed',
-        ])
-        const terms = criteria(check)
-        expect(await tableRows(table)).toEqual(
-          terms.map((t) => [
-            t.fact,
-            operators[t.operator] + ' ' + String(t.value),
-            String(check.observations[t.fact]?.value ?? 'Unknown'),
-          ]),
-        )
-        await verifyRecommendation(row, check)
-        const ids = terms.flatMap((t) =>
-          (check.observations[t.fact]?.examples ?? [])
-            .slice(0, 20)
-            .flatMap((e) => (e.commit ? [e.commit.slice(0, 9)] : [])),
-        )
-        await expect(row.locator('.check-evidence button .mono')).toHaveText(
-          ids,
-        )
-        await summary.press('Enter')
-        await expect(table).toBeHidden()
-      }
-      for (const state of ['review', 'unknown', 'clear']) {
-        await page
-          .getByRole('combobox', { name: 'Show checks' })
-          .selectOption(state)
-        await expect(rows.locator('summary b')).toHaveText(
-          checks
-            .filter((c) => c.status === state)
-            .slice(0, 20)
-            .map((c) => c.title),
-        )
-      }
+      for (const [index, check] of ordered.slice(0, 20).entries())
+        await verifyCheck(rows.nth(index), check)
+      await verifyStateFilter(page, rows, checks)
     })
   })
+
+  /**
+   * Sum changed lines per folder directly from the embedded commits.
+   * @returns Lines added and deleted, keyed by folder.
+   */
+  function folderTotals() {
+    const folders = new Map<string, number>()
+    for (const file of report.commits.flatMap((c) => c.files))
+      folders.set(
+        file.folder,
+        (folders.get(file.folder) ?? 0) + file.added + file.deleted,
+      )
+    return folders
+  }
 
   test.describe('fileMap', () => {
     // Start with the map totals and follow a file into its detail view.
@@ -583,13 +664,7 @@ test.describe('main.ts', () => {
       page,
     }) => {
       const map = page.locator('#exploreHome')
-      const folders = new Map<string, number>()
-      for (const c of report.commits)
-        for (const file of c.files)
-          folders.set(
-            file.folder,
-            (folders.get(file.folder) ?? 0) + file.added + file.deleted,
-          )
+      const folders = folderTotals()
       test.skip(!folders.size, 'The report has no files')
       await map
         .getByRole('combobox', { name: 'Group by' })
@@ -713,30 +788,8 @@ test.describe('main.ts', () => {
       const reductions = panel.getByRole('button', {
         name: /^Complexity reductions /,
       })
-      const threshold =
-        report.reporting?.functionComplexity ??
-        defaults.reporting.functionComplexity
-      const changes = report.commits
-        .filter((c) => c.parents.length === 1)
-        .flatMap((c) =>
-          c.files.flatMap((f) =>
-            (f.complexity?.functions ?? [])
-              .filter(
-                (fn) =>
-                  fn.before >= threshold &&
-                  fn.delta < 0 &&
-                  fn.after > 0 &&
-                  !/[()]| #/.test(fn.name),
-              )
-              .map((fn) => ({
-                ...fn,
-                file: f.path,
-                id: c.id,
-                net: f.complexity?.delta ?? 0,
-              })),
-          ),
-        )
-        .sort((a, b) => a.delta - b.delta)
+      const threshold = reviewThreshold()
+      const changes = reductionChanges(threshold)
       const remaining = changes.filter((fn) => fn.after >= threshold)
       await expect(reductions).toHaveText(
         'Complexity reductions ' + String(changes.length),
@@ -744,61 +797,15 @@ test.describe('main.ts', () => {
       await expect(reductions).toBeEnabled({ enabled: changes.length > 0 })
       for (const first of changes.slice(0, 1)) {
         await reductions.click()
-        const guideColors = await panel
-          .locator('.review-guide span')
-          .evaluateAll((keys) =>
-            keys.map((key) => getComputedStyle(key).borderLeftColor),
-          )
-        expect(new Set(guideColors).size).toBe(2)
-        for (const [index, change] of changes.slice(0, 5).entries()) {
-          const signal = await rowIndicator(panel.locator('li').nth(index))
-          expect(signal.bar).toBe(
-            guideColors[Number(change.after < threshold && change.net <= 0)],
-          )
-          expect(signal.ink).toBe(indicator.ink)
-          expect(signal.fill).toBe(indicator.fill)
-        }
+        await verifyRowSignals(panel, changes, threshold, indicator)
         await expect(panel.locator('.review-filters button span')).toHaveText([
           String(remaining.length),
           String(changes.length - remaining.length),
         ])
         await verifyReviewFilters(panel, remaining.length, changes.length)
         const item = panel.locator('li').first()
-        await expect(item.locator('.review-bar b')).toHaveText([
-          String(first.before),
-          String(first.after),
-        ])
-        await expect(item.locator('.review-badge')).toHaveText(
-          reviewLabel(first.after >= threshold),
-        )
-        await expect(item.locator('.review-marker')).toHaveText(
-          'Review ≥ ' + String(threshold),
-        )
-        const geometry = await item
-          .locator('.review-track')
-          .last()
-          .evaluate((track) => ({
-            length: track.getBoundingClientRect().width,
-            bar: track.firstElementChild?.getBoundingClientRect().width ?? 0,
-            line: parseFloat(
-              getComputedStyle(track).getPropertyValue('--limit'),
-            ),
-          }))
-        const maximum = Math.max(threshold, first.before, first.after)
-        expect(geometry.length).toBeGreaterThan(0)
-        expect(geometry.bar / geometry.length).toBeCloseTo(
-          first.after / maximum,
-          2,
-        )
-        expect(geometry.line / 100).toBeCloseTo(threshold / maximum, 4)
-        await expect(item.locator('.review-file dd')).toHaveText(
-          [first.delta, first.net - first.delta, first.net].map(signedChange),
-        )
-        await expect(item).toContainText(first.file)
-        await expect(item).toContainText(first.name)
-        await expect(item).toContainText(
-          `Net file change ${signedChange(first.net)}`,
-        )
+        await verifyReductionChart(item, first, threshold)
+        await verifyReductionLedger(item, first)
         await item.getByRole('button').click()
         await expect(page.locator('#log > details[open]')).toContainText(
           first.id,
@@ -806,6 +813,142 @@ test.describe('main.ts', () => {
       }
     })
   })
+
+  /**
+   * Read the configured function review score, falling back to the product default.
+   * @returns Inclusive complexity review threshold.
+   */
+  function reviewThreshold() {
+    return (
+      report.reporting?.functionComplexity ??
+      defaults.reporting.functionComplexity
+    )
+  }
+
+  /**
+   * Recognise a surviving named function, excluding callbacks and repeated names.
+   * @param fn - Function measurement from one changed file.
+   * @returns Whether the function still exists under a plain name.
+   */
+  function surviving(fn: FunctionScore) {
+    return fn.after > 0 && !/[()]| #/.test(fn.name)
+  }
+
+  /**
+   * Recognise a reduction that started at or above the review threshold.
+   * @param fn - Function measurement from one changed file.
+   * @param threshold - Inclusive complexity review threshold.
+   * @returns Whether the dashboard should list the reduction.
+   */
+  function reduced(fn: FunctionScore, threshold: number) {
+    return fn.before >= threshold && fn.delta < 0 && surviving(fn)
+  }
+
+  /**
+   * Derive the expected reductions independently of the dashboard, largest first.
+   * @param threshold - Inclusive complexity review threshold.
+   * @returns Function reductions with their file, revision and net file change.
+   */
+  function reductionChanges(threshold: number): Reduction[] {
+    return report.commits
+      .filter((c) => c.parents.length === 1)
+      .flatMap((c) =>
+        c.files.flatMap((f) =>
+          (f.complexity?.functions ?? [])
+            .filter((fn) => reduced(fn, threshold))
+            .map((fn) => ({
+              ...fn,
+              file: f.path,
+              id: c.id,
+              net: f.complexity?.delta ?? 0,
+            })),
+        ),
+      )
+      .sort((a, b) => a.delta - b.delta)
+  }
+
+  /**
+   * Compare each visible row's left bar with the guide and its badge with the findings view.
+   * @param panel - Active reduction list.
+   * @param changes - Expected reductions in display order.
+   * @param threshold - Inclusive complexity review threshold.
+   * @param indicator - Badge colors observed on a finding row.
+   * @returns Completion of the color comparisons.
+   */
+  async function verifyRowSignals(
+    panel: Locator,
+    changes: Reduction[],
+    threshold: number,
+    indicator: Indicator,
+  ) {
+    const guideColors = await panel
+      .locator('.review-guide span')
+      .evaluateAll((keys) =>
+        keys.map((key) => getComputedStyle(key).borderLeftColor),
+      )
+    expect(new Set(guideColors).size).toBe(2)
+    for (const [index, change] of changes.slice(0, 5).entries()) {
+      const signal = await rowIndicator(panel.locator('li').nth(index))
+      expect(signal.bar).toBe(
+        guideColors[Number(change.after < threshold && change.net <= 0)],
+      )
+      expect(signal.ink).toBe(indicator.ink)
+      expect(signal.fill).toBe(indicator.fill)
+    }
+  }
+
+  /**
+   * Compare the first reduction's scores, badge and bar geometry with the threshold.
+   * @param item - First visible reduction row.
+   * @param first - Expected largest reduction.
+   * @param threshold - Inclusive complexity review threshold.
+   * @returns Completion of the chart comparisons.
+   */
+  async function verifyReductionChart(
+    item: Locator,
+    first: Reduction,
+    threshold: number,
+  ) {
+    await expect(item.locator('.review-bar b')).toHaveText([
+      String(first.before),
+      String(first.after),
+    ])
+    await expect(item.locator('.review-badge')).toHaveText(
+      reviewLabel(first.after >= threshold),
+    )
+    await expect(item.locator('.review-marker')).toHaveText(
+      'Review ≥ ' + String(threshold),
+    )
+    const geometry = await item
+      .locator('.review-track')
+      .last()
+      .evaluate((track) => ({
+        length: track.getBoundingClientRect().width,
+        bar: track.firstElementChild?.getBoundingClientRect().width ?? 0,
+        line: parseFloat(getComputedStyle(track).getPropertyValue('--limit')),
+      }))
+    const maximum = Math.max(threshold, first.before, first.after)
+    expect(geometry.length).toBeGreaterThan(0)
+    expect(geometry.bar / geometry.length).toBeCloseTo(first.after / maximum, 2)
+    expect(geometry.line / 100).toBeCloseTo(threshold / maximum, 4)
+  }
+
+  /**
+   * Compare the first reduction's file ledger and source labels with the report.
+   * @param item - First visible reduction row.
+   * @param first - Expected largest reduction.
+   * @returns Completion of the ledger comparisons.
+   */
+  async function verifyReductionLedger(item: Locator, first: Reduction) {
+    await expect(item.locator('.review-file dd')).toHaveText(
+      [first.delta, first.net - first.delta, first.net].map(signedChange),
+    )
+    await expect(item).toContainText(first.file)
+    await expect(item).toContainText(first.name)
+    await expect(item).toContainText(
+      `Net file change ${signedChange(first.net)}`,
+    )
+  }
 
   test.describe('projectTree', () => {
     // Partition shared commits by project root before checking cards.
@@ -817,35 +960,22 @@ test.describe('main.ts', () => {
       const projects = (report.projects ?? []).slice(0, 12)
       const cards = page.locator('#projects article')
       await expect(cards).toHaveCount(projects.length)
-      const history = new Map<string, Commit[]>()
-      for (const commit of report.commits) {
-        for (const root of new Set(commit.files.map((f) => f.project ?? '.'))) {
-          const list = history.get(root) ?? []
-          const files = commit.files.filter((f) => (f.project ?? '.') === root)
-          list.push({
-            ...commit,
-            files,
-            findings: commit.findings.filter(
-              (f) =>
-                !f.location ||
-                files.some((file) => file.path === f.location?.path),
-            ),
-          })
-          history.set(root, list)
-        }
-      }
+      const history = projectHistory()
       const observed = await cards.evaluateAll((nodes) =>
-        nodes.map((card) => ({
-          name: card.querySelector('h2')?.textContent,
-          tools: card.querySelector('p')?.textContent,
-          manifests: card.querySelector('small')?.textContent,
-          action: card.querySelector('button')?.textContent,
-          disabled: card.querySelector('button')?.disabled,
-        })),
+        nodes.map((card) => {
+          const [name, tools, manifests, action] = [
+            'h2',
+            'p',
+            'small',
+            'button',
+          ].map((tag) => card.querySelector(tag)?.textContent)
+          const disabled = card.querySelector('button')?.disabled
+          return { name, tools, manifests, action, disabled }
+        }),
       )
       expect(observed).toEqual(
         projects.map((p) => {
-          const count = history.get(p.root)?.length ?? 0
+          const count = projectCommits(history, p.root).length
           return {
             name: p.root === '.' ? 'Repository root' : p.root,
             tools: [...p.ecosystems, ...p.managers, ...p.tools].join(' · '),
@@ -860,13 +990,69 @@ test.describe('main.ts', () => {
         .slice(0, 1)) {
         await cards.nth(index).getByRole('button').click()
         await expect(page.locator('#overview')).toBeVisible()
-        await totals(page, history.get(selected.root) ?? [])
+        await totals(page, projectCommits(history, selected.root))
         await expect(page.locator('#chips')).toContainText(
           'Project · ' + selected.root,
         )
       }
     })
   })
+
+  /**
+   * Name the project root that owns a changed file.
+   * @param file - Changed file from the report.
+   * @returns Recorded project root, or the repository root.
+   */
+  function projectRoot(file: ChangedFile) {
+    return file.project ?? '.'
+  }
+
+  /**
+   * Restrict one commit to the files and findings of a single project.
+   * @param commit - Revision touching one or more projects.
+   * @param root - Project root to keep.
+   * @returns The commit as the dashboard scopes it for that project.
+   */
+  function scopedCommit(commit: Commit, root: string): Commit {
+    const files = commit.files.filter((f) => projectRoot(f) === root)
+    return {
+      ...commit,
+      files,
+      findings: commit.findings.filter(
+        (f) =>
+          !f.location || files.some((file) => file.path === f.location?.path),
+      ),
+    }
+  }
+
+  /**
+   * Read the commits recorded for a project.
+   * @param history - Scoped commits keyed by project root.
+   * @param root - Project root.
+   * @returns Scoped commits in report order, empty for an untouched project.
+   */
+  function projectCommits(history: Map<string, Commit[]>, root: string) {
+    return history.get(root) ?? []
+  }
+
+  /**
+   * Partition shared commits by project root independently of the dashboard.
+   * @returns Scoped commits keyed by project root, in report order.
+   */
+  function projectHistory() {
+    const history = new Map<string, Commit[]>()
+    const scoped = report.commits.flatMap((commit) =>
+      [...new Set(commit.files.map(projectRoot))].map(
+        (root) => [root, scopedCommit(commit, root)] as const,
+      ),
+    )
+    for (const [root, commit] of scoped) {
+      const list = projectCommits(history, root)
+      list.push(commit)
+      history.set(root, list)
+    }
+    return history
+  }
 
   /**
    * Convert a package snapshot to the visible column order.
@@ -877,13 +1063,31 @@ test.describe('main.ts', () => {
     return [
       p.name,
       p.ecosystem,
-      p.version ?? 'Unknown',
-      p.license ?? 'Unknown',
+      known(p.version),
+      known(p.license),
       p.direct ? 'Yes' : 'Unconfirmed',
       String(p.requiredBy),
       String(p.requires),
     ]
   }
+
+  /**
+   * Show a placeholder for package metadata that the scan could not determine.
+   * @param value - Recorded version or license, when present.
+   * @returns The recorded text, or the unknown placeholder.
+   */
+  function known(value: string | undefined) {
+    return value ?? 'Unknown'
+  }
+
+  /**
+   * Read the package inventory from the embedded report.
+   * @returns Recorded packages, empty when no inventory was scanned.
+   */
+  function sbomPackages() {
+    return report.sbom?.packages ?? []
+  }
+
   /**
    * Inspect visible package columns and the first page of each filtered inventory.
    * @param page - Current health view.
@@ -891,32 +1095,51 @@ test.describe('main.ts', () => {
    * @returns Completion of the inventory checks.
    */
   async function verifyPackages(page: Page, packages: Locator) {
-    const inventory = report.sbom?.packages ?? []
-    if (inventory.length) {
-      await expect(packages.getByRole('columnheader')).toHaveText([
-        'Package',
-        'Ecosystem',
-        'Version',
-        'License',
-        'Direct link',
-        'Required by',
-        'Requires',
-      ])
-      for (const [choice, items] of [
-        ['All packages', inventory],
-        ['Missing license', inventory.filter((p) => !p.license)],
-        ['Direct link', inventory.filter((p) => p.direct)],
-      ] as const) {
-        await page
-          .getByRole('combobox', { name: 'Filter packages' })
-          .selectOption({ label: choice })
-        expect(await tableRows(packages)).toEqual(
-          items.slice(0, 20).map(packageRow),
-        )
-        await expect(packages).toBeVisible({ visible: items.length > 0 })
-      }
-    } else await expect(packages).toBeHidden()
+    const inventory = sbomPackages()
+    if (!inventory.length) {
+      await expect(packages).toBeHidden()
+      return
+    }
+    await expect(packages.getByRole('columnheader')).toHaveText([
+      'Package',
+      'Ecosystem',
+      'Version',
+      'License',
+      'Direct link',
+      'Required by',
+      'Requires',
+    ])
+    for (const [choice, items] of [
+      ['All packages', inventory],
+      ['Missing license', inventory.filter((p) => !p.license)],
+      ['Direct link', inventory.filter((p) => p.direct)],
+    ] as const) {
+      await page
+        .getByRole('combobox', { name: 'Filter packages' })
+        .selectOption({ label: choice })
+      expect(await tableRows(packages)).toEqual(
+        items.slice(0, 20).map(packageRow),
+      )
+      await expect(packages).toBeVisible({ visible: items.length > 0 })
+    }
   }
+
+  /**
+   * Read the secret comparison attached to the automation scan.
+   * @returns Key comparison, when the scan recorded one.
+   */
+  function keyComparison() {
+    return report.automation?.comparison
+  }
+
+  /**
+   * Read the compared secret metadata from the embedded report.
+   * @returns Recorded keys, empty when no comparison was scanned.
+   */
+  function comparedKeys() {
+    return keyComparison()?.keys ?? []
+  }
+
   /**
    * Exercise the secret age filter without logging sensitive key names.
    * @param page - Current health view.
@@ -924,30 +1147,32 @@ test.describe('main.ts', () => {
    * @returns Completion of the key comparison checks.
    */
   async function verifyKeys(page: Page, keys: Locator) {
-    const tokens = report.automation?.comparison?.keys ?? []
-    if (tokens.length) {
-      await expect(keys.getByRole('columnheader')).toHaveText([
-        'Key name',
-        'Actions updated',
-        'Dependabot updated',
-        'Comparison',
-      ])
-      for (const label of ['All keys', 'Dependabot older']) {
-        await page
-          .getByRole('combobox', { name: 'Filter keys' })
-          .selectOption({ label })
-        const matches = tokens.filter(
-          (k) => label === 'All keys' || k.state === label,
-        )
-        const expected = matches
-          .slice(0, 20)
-          .map((k) => [k.name, k.actions ?? '—', k.dependabot ?? '—', k.state])
-        expect(
-          isDeepStrictEqual(await tableRows(keys), expected),
-          'Key metadata rows should match the selected comparison',
-        ).toBe(true)
-      }
-    } else await expect(keys).toBeHidden()
+    const tokens = comparedKeys()
+    if (!tokens.length) {
+      await expect(keys).toBeHidden()
+      return
+    }
+    await expect(keys.getByRole('columnheader')).toHaveText([
+      'Key name',
+      'Actions updated',
+      'Dependabot updated',
+      'Comparison',
+    ])
+    for (const label of ['All keys', 'Dependabot older']) {
+      await page
+        .getByRole('combobox', { name: 'Filter keys' })
+        .selectOption({ label })
+      const matches = tokens.filter(
+        (k) => label === 'All keys' || k.state === label,
+      )
+      const expected = matches
+        .slice(0, 20)
+        .map((k) => [k.name, k.actions ?? '—', k.dependabot ?? '—', k.state])
+      expect(
+        isDeepStrictEqual(await tableRows(keys), expected),
+        'Key metadata rows should match the selected comparison',
+      ).toBe(true)
+    }
   }
 
   test.describe('evidenceBrowser', () => {

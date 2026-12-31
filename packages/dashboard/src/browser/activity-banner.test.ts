@@ -45,9 +45,10 @@ describe('activity-banner.ts', () => {
         )
         showActivity(el, { ...report, activity })
         expect(el.textContent).toContain(text)
-        expect(el.querySelector('time')?.dateTime).toBe(activity.latestAt)
-        expect(el.querySelector('time')?.textContent).toBe(date + ' UTC')
-        expect(el.lastElementChild?.hasAttribute('hidden')).toBe(false)
+        const times = [...el.querySelectorAll('time')]
+        expect(times.map((time) => time.dateTime)).toEqual([activity.latestAt])
+        expect(times.map((time) => time.textContent)).toEqual([date + ' UTC'])
+        expect(el.querySelectorAll(':scope > [hidden]')).toHaveLength(0)
         expect(el.textContent).toContain('Limited scan')
         expect(el.textContent).toContain('1 date excluded')
       }
@@ -56,7 +57,9 @@ describe('activity-banner.ts', () => {
         activity: summarizeActivity([{ date: '2025-04-01' }], report.generated),
       })
       expect(el.textContent).toContain('1 commit in the last 30 days')
-      expect(el.lastElementChild?.hasAttribute('hidden')).toBe(true)
+      expect(
+        el.querySelectorAll(':scope > span:last-child[hidden]'),
+      ).toHaveLength(1)
       const c = analyze({
         id: 'x',
         name: 'Dev',

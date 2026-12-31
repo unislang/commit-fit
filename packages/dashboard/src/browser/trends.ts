@@ -10,11 +10,19 @@ import {
 import { init, use } from 'echarts/core'
 import { CandlestickChart, LineChart, ScatterChart } from 'echarts/charts'
 import { CanvasRenderer } from 'echarts/renderers'
-import { el } from './element.js'
 import { timeView } from './time-view.js'
 import { inspectPeriod, number, type OpenCommits } from './time-inspector.js'
 import { qualityOptions } from './quality-chart.js'
 import { describeMovement, readout, periodTable } from './time-summary.js'
+import {
+  highlightRow,
+  legend,
+  peakReversal,
+  savedIndex,
+  viewHeading,
+  viewNote,
+  windowCaption,
+} from './trend-view.js'
 
 use([CandlestickChart, LineChart, ScatterChart, CanvasRenderer])
 const scales = [4, 7, 10] as const
@@ -82,24 +90,26 @@ class Timeline {
     )
     const limit = this.series.length - laterPages * this.windowSize
     const beginning = Math.max(0, limit - this.windowSize)
-    if (beginning !== this.start) {
-      this.plotted = -1
-      this.start = beginning
-      this.visible = this.series.slice(this.start, limit)
-      this.ui.period.replaceChildren()
-      for (const entry of this.visible)
-        this.ui.period.add(new Option(entry.date))
-      if (!this.ui.tableArea.hidden) this.tabulate()
-      this.ui.windowLabel.hidden = this.series.length <= this.windowSize
-      this.ui.windowLabel.textContent =
-        'Periods ' +
-        number(this.start + 1) +
-        '–' +
-        number(limit) +
-        ' of ' +
-        number(this.series.length) +
-        ' · Move through history to change the visible range.'
-    }
+    if (beginning !== this.start) this.turnPage(beginning, limit)
+  }
+  /**
+   * Replace the visible window with another page of the series.
+   * @param beginning - Index of the first period on the page.
+   * @param limit - Exclusive index after the last period on the page.
+   */
+  private turnPage(beginning: number, limit: number) {
+    this.plotted = -1
+    this.start = beginning
+    this.visible = this.series.slice(this.start, limit)
+    this.ui.period.replaceChildren()
+    for (const entry of this.visible) this.ui.period.add(new Option(entry.date))
+    if (!this.ui.tableArea.hidden) this.tabulate()
+    this.ui.windowLabel.hidden = this.series.length <= this.windowSize
+    this.ui.windowLabel.textContent = windowCaption(
+      this.start,
+      limit,
+      this.series.length,
+    )
   }
   /**
    * Update just the active visualization.
@@ -109,31 +119,24 @@ class Timeline {
    */
   private displayPeriod(point: Period, localIndex: number, cc: boolean) {
     if (!this.ui.map.root.hidden) this.ui.map.update(point.rows)
-    else if (!this.ui.chartArea.hidden) {
-      const options = qualityOptions(
-        this.visible,
-        cc,
-        Number(this.ui.rolling.value),
-        { index: localIndex, previous: this.plotted },
-        this.ui.scale.value.toLowerCase(),
-      )
-      this.chart?.setOption(options, { notMerge: !options.animation })
-      this.plotted = localIndex
-    } else this.highlightPeriod(localIndex)
+    else if (!this.ui.chartArea.hidden) this.plot(localIndex, cc)
+    else highlightRow(this.ui.tableArea, localIndex)
   }
   /**
-   * Move the selected table row into view and synchronize native button state.
-   * @param localIndex - Position inside the bounded table window.
+   * Redraw the quality chart around the selected period.
+   * @param localIndex - Offset within the visible time window.
+   * @param cc - Whether the measurement tracks complexity.
    */
-  private highlightPeriod(localIndex: number) {
-    this.ui.tableArea
-      .querySelector('[aria-pressed="true"]')
-      ?.setAttribute('aria-pressed', 'false')
-    const selected = this.ui.tableArea.querySelector('tbody')?.rows[localIndex]
-    selected?.querySelector('button')?.setAttribute('aria-pressed', 'true')
-    if (selected)
-      this.ui.tableArea.scrollTop =
-        selected.offsetTop - this.ui.tableArea.clientHeight / 2
+  private plot(localIndex: number, cc: boolean) {
+    const options = qualityOptions(
+      this.visible,
+      cc,
+      Number(this.ui.rolling.value),
+      { index: localIndex, previous: this.plotted },
+      this.ui.scale.value.toLowerCase(),
+    )
+    this.chart?.setOption(options, { notMerge: !options.animation })
+    this.plotted = localIndex
   }
   /**
    * Move all time-dependent views to the selected period.
@@ -198,28 +201,11 @@ class Timeline {
     this.ui.chartArea.hidden = this.active !== this.ui.trend
     this.ui.tableArea.hidden = this.active !== this.ui.data
     this.ui.map.root.hidden = this.active !== this.ui.files
-    this.ui.note.textContent =
-      this.active === this.ui.files
-        ? 'Select a folder to explore it or a file to open its commits. Tile area shows lines added plus deleted on this page, with a minimum weight of one.'
-        : cc
-          ? 'Cumulative measured changes from zero across the filtered history. Each candle spans the low and high. Its body connects open and close.'
-          : this.metric() === 'DIFF defect signals'
-            ? 'Suspected behavior errors identified by model DIFF reviews, including partial reviews. These require verification.'
-            : this.metric() === 'Review findings'
-              ? 'Share of commits with at least one rule or model finding. Each commit counts once.'
-              : 'Share of commits classified as fix, regression, defect or revert.'
-    this.ui.legend.replaceChildren()
-    if (cc) {
-      el(this.ui.legend, 'span', 'Increase', 'key-up')
-      el(this.ui.legend, 'span', 'Decrease', 'key-down')
-    }
-    el(this.ui.legend, 'span', cc ? 'Close' : 'Rate', 'key-line')
-    el(
-      this.ui.legend,
-      'span',
-      this.ui.rolling.value + '-period mean',
-      'key-mean',
+    this.ui.note.textContent = viewNote(
+      this.active === this.ui.files,
+      this.metric(),
     )
+    legend(this.ui.legend, cc, this.ui.rolling.value)
     this.ui.tip.textContent = ''
     this.linkReversal(cc)
   }
@@ -228,10 +214,7 @@ class Timeline {
    * @param cc - Whether reversal measurements apply.
    */
   private linkReversal(cc: boolean) {
-    const peak = this.series.reduce<Period | undefined>(
-      (best, p) => (p.reversal > (best?.reversal ?? 0) ? p : best),
-      undefined,
-    )
+    const peak = peakReversal(this.series)
     this.ui.offset.hidden = !cc || !peak
     if (peak) {
       this.ui.offset.textContent =
@@ -247,16 +230,9 @@ class Timeline {
    * @param date - Optional date to keep in view.
    * @param reuse - Keep the existing measurements when only the display mode changes.
    */
-  private draw(date?: string, reuse = false) {
+  private draw(date?: string, reuse?: boolean) {
     this.pause()
-    if (!reuse)
-      this.series = qualitySeries(
-        this.rows,
-        this.metric(),
-        Number(this.ui.rolling.value),
-        scales[this.ui.scale.selectedIndex],
-        this.scope,
-      )
+    if (!reuse) this.measure()
     this.start = -1
     this.visible = []
     this.ui.windowLabel.hidden = true
@@ -267,14 +243,25 @@ class Timeline {
     const cc = this.complexity()
     this.ui.modes.hidden = !this.series.length
     this.ui.heading.classList.toggle('empty-state', !this.series.length)
-    this.ui.heading.textContent = this.series.length
-      ? this.metric() + ' · ' + (this.scope || 'All dates')
-      : 'No dated non-merge commits in this selection. Broaden the period or clear history filters.'
-    this.describeView(cc)
-    const saved = this.series.findLastIndex(
-      (p) => date?.startsWith(p.date) || (date && p.date.startsWith(date)),
+    this.ui.heading.textContent = viewHeading(
+      this.series.length,
+      this.metric(),
+      this.scope,
     )
-    this.show(saved < 0 ? this.series.length - 1 : saved)
+    this.describeView(cc)
+    this.show(savedIndex(this.series, date))
+  }
+  /**
+   * Recompute the quality series for the active measurement and scale.
+   */
+  private measure() {
+    this.series = qualitySeries(
+      this.rows,
+      this.metric(),
+      Number(this.ui.rolling.value),
+      scales[this.ui.scale.selectedIndex],
+      this.scope,
+    )
   }
   /**
    * Restore the initial calendar scope and playback position.
@@ -316,16 +303,26 @@ class Timeline {
     }
     for (const button of [this.ui.trend, this.ui.files, this.ui.data])
       button.onclick = () => {
-        this.active = button
-        this.draw(this.ui.period.value, true)
-        if (this.active === this.ui.trend) this.chart?.resize()
-        // Keep the chosen mode and its chart together below the sticky header.
-        if (this.ui.row.getBoundingClientRect().top > window.innerHeight / 2)
-          this.ui.row.scrollIntoView({ block: 'start' })
+        this.choose(button)
       }
     this.ui.measure.onchange = this.ui.rolling.onchange = () => {
       this.draw(this.ui.period.value)
     }
+  }
+  /**
+   * Switch the display mode and keep it visible.
+   * @param button - Mode control that was activated.
+   */
+  private choose(button: HTMLButtonElement) {
+    this.active = button
+    this.draw(this.ui.period.value, true)
+    if (this.active === this.ui.trend) this.chart?.resize()
+    this.keepInView()
+  }
+  /** Keep the chosen mode and its chart together below the sticky header. */
+  private keepInView() {
+    if (this.ui.row.getBoundingClientRect().top > window.innerHeight / 2)
+      this.ui.row.scrollIntoView({ block: 'start' })
   }
   /** Wire the scrubber, time selector and playback buttons. */
   private transport() {
@@ -358,22 +355,28 @@ class Timeline {
       }, 1500)
     }
   }
+  /** Create the chart once and link its points and size to the timeline. */
+  private mount() {
+    if (this.chart) return
+    const chart = init(this.ui.plot, undefined, { renderer: 'canvas' })
+    this.chart = chart
+    chart.on('click', (p) => {
+      const at = this.visible.findIndex((item) => item.date === p.name)
+      if (at >= 0) {
+        this.pause()
+        this.show(this.start + at)
+      }
+    })
+    new ResizeObserver(() => {
+      chart.resize()
+    }).observe(this.ui.plot)
+  }
   /**
    * Replace the active history after a dashboard filter change.
    * @param items - Filtered commits.
    */
   update(items: Commit[]) {
-    if (!this.chart) {
-      this.chart = init(this.ui.plot, undefined, { renderer: 'canvas' })
-      this.chart.on('click', (p) => {
-        const at = this.visible.findIndex((item) => item.date === p.name)
-        if (at >= 0) {
-          this.pause()
-          this.show(this.start + at)
-        }
-      })
-      new ResizeObserver(() => this.chart?.resize()).observe(this.ui.plot)
-    }
+    this.mount()
     const changed =
       items.length !== this.rows.length ||
       items.some((item, i) => item !== this.rows[i])

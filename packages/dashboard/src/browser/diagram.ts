@@ -1,7 +1,7 @@
 /** @file Render bounded Mermaid diagrams with a text alternative and paging. */
 
 import type * as Mermaid from 'mermaid'
-import { patterns, type Commit } from '@commit-fit/domain'
+import { patterns, type ChangedFile, type Commit } from '@commit-fit/domain'
 // Treat every label as untrusted data. No directives, markup, interpolation or links.
 /**
  * Normalize untrusted display text for a Mermaid node.
@@ -43,94 +43,77 @@ export function diagram(c: Commit, start: number) {
     'flowchart LR',
     'C["' + label(c.summary || c.title) + '"]:::commit',
   ]
-  const files = c.files.slice(start, start + 4)
-  for (const [i, f] of files.entries()) {
-    const id = 'F' + n(i)
-    const path = f.path.length > 48 ? '…' + f.path.slice(-47) : f.path
-    lines.push(
-      'C --> ' +
-        id +
-        '["' +
-        label(path) +
-        ' · ' +
-        (f.binary ? 'binary' : '+' + n(f.added) + ' −' + n(f.deleted)) +
-        '"]:::file',
-    )
-    for (const [j, r] of f.ranges.slice(0, 2).entries())
-      lines.push(
-        id +
-          ' --> ' +
-          id +
-          'R' +
-          n(j) +
-          '["Old ' +
-          span(r.oldStart, r.deleted) +
-          ' → New ' +
-          span(r.newStart, r.added) +
-          '"]',
-      )
-    if (f.ranges.length > 2)
-      lines.push(
-        id +
-          ' --> ' +
-          id +
-          'More["+' +
-          n(f.ranges.length - 2) +
-          ' other ranges"]',
-      )
-    const score = f.complexity
-    if (score) {
-      lines.push(
-        id +
-          ' --> ' +
-          id +
-          'CC["Cyclomatic ' +
-          n(score.before) +
-          ' → ' +
-          n(score.after) +
-          '"]',
-      )
-      for (const [j, o] of (score.observations ?? []).slice(0, 2).entries()) {
-        const { hint } = patterns[o.kind].remediation
-        lines.push(
-          id +
-            ' --> ' +
-            id +
-            'S' +
-            n(j) +
-            '["' +
-            label(o.name) +
-            ' L' +
-            n(o.line) +
-            ' · ' +
-            o.kind +
-            ' ' +
-            n(o.before) +
-            ' → ' +
-            n(o.after) +
-            '"]:::flag --> ' +
-            id +
-            'H' +
-            n(j) +
-            '["' +
-            hint +
-            '"]:::file',
-        )
-      }
-    }
-  }
-  for (const [i, rule] of [...new Set(c.findings.map((f) => f.rule))]
-    .slice(0, 3)
-    .entries())
-    lines.push('C -.-> A' + n(i) + '["Review · ' + label(rule) + '"]:::flag')
+  const files = c.files.slice(start, start + 4).flatMap(fileNodes)
+  const rules = [...new Set(c.findings.map((f) => f.rule))].slice(0, 3)
+  const reviews = rules.map(
+    (rule, i) => 'C -.-> A' + n(i) + '["Review · ' + label(rule) + '"]:::flag',
+  )
   return lines
     .concat(
+      files,
+      reviews,
       'classDef commit fill:#081d38,color:#fff,stroke:#081d38',
       'classDef file fill:#e1edff,color:#081d38,stroke:#144ec9',
       'classDef flag fill:#fff0db,color:#7c3606,stroke:#b65416',
     )
     .join('\n')
 }
+/**
+ * Describe one changed file with its ranges and complexity.
+ * @param f - Changed file on the current page.
+ * @param i - Position of the file on the page.
+ * @returns Graph lines for the file and its details.
+ */
+function fileNodes(f: ChangedFile, i: number) {
+  const id = 'F' + n(i)
+  const path = f.path.length > 48 ? '…' + f.path.slice(-47) : f.path
+  const size = f.binary ? 'binary' : '+' + n(f.added) + ' −' + n(f.deleted)
+  return [
+    'C --> ' + id + '["' + label(path) + ' · ' + size + '"]:::file',
+    ...rangeNodes(id, f),
+    ...scoreNodes(id, f),
+  ]
+}
+/**
+ * Describe the first two changed ranges of a file and count the rest.
+ * @param id - Graph identifier of the file.
+ * @param f - Changed file.
+ * @returns Graph lines for the ranges.
+ */
+function rangeNodes(id: string, f: ChangedFile) {
+  const link = id + ' --> ' + id
+  const shown = f.ranges
+    .slice(0, 2)
+    .map(
+      (r, j) =>
+        `${link}R${n(j)}["Old ${span(r.oldStart, r.deleted)} → New ${span(r.newStart, r.added)}"]`,
+    )
+  if (f.ranges.length > 2)
+    shown.push(link + 'More["+' + n(f.ranges.length - 2) + ' other ranges"]')
+  return shown
+}
+/**
+ * Describe the complexity change of a file with up to two structural hints.
+ * @param id - Graph identifier of the file.
+ * @param f - Changed file.
+ * @returns Graph lines for the score, or none for an unmeasured file.
+ */
+function scoreNodes(id: string, f: ChangedFile) {
+  const score = f.complexity
+  if (!score) return []
+  const link = id + ' --> ' + id
+  const observations = score.observations ?? []
+  return [
+    `${link}CC["Cyclomatic ${n(score.before)} → ${n(score.after)}"]`,
+    ...observations.slice(0, 2).map((o, j) => {
+      const { hint } = patterns[o.kind].remediation
+      const change = `${o.kind} ${n(o.before)} → ${n(o.after)}`
+      return `${link}S${n(j)}["${label(o.name)} L${n(o.line)} · ${change}"]:::flag --> ${id}H${n(j)}["${hint}"]:::file`
+    }),
+  ]
+}
+
+type Page = { total: number; size: number; unit: string }
 
 let api: Promise<typeof Mermaid> | undefined
 let serial = 0
@@ -192,6 +175,53 @@ export function showCoupling(
   )
 }
 /**
+ * Load Mermaid once and apply the strict, static rendering settings.
+ * @returns The configured Mermaid API.
+ * @throws If the Mermaid module cannot be loaded.
+ */
+async function loadMermaid() {
+  api ??= import('mermaid')
+  const { default: mermaid } = await api
+  mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: 'strict',
+    htmlLabels: false,
+    theme: 'neutral',
+    flowchart: {
+      useMaxWidth: false,
+      curve: 'linear',
+      nodeSpacing: 14,
+      rankSpacing: 38,
+    },
+    suppressErrorRendering: true,
+  })
+  return mermaid
+}
+/**
+ * Describe which items the current diagram page shows.
+ * @param page - Total item count, items per page and unit label.
+ * @param start - First item index on the page.
+ * @param note - Interpretation guidance.
+ * @returns Status text, or an empty-state label without items.
+ */
+function pageStatus(page: Page, start: number, note: string) {
+  const { total, size, unit } = page
+  if (!total) return 'No changed paths'
+  const kind = unit === 'files' ? 'Files ' : 'Hub '
+  const range = n(start + 1) + lastItem(total, start + size, size)
+  return kind + range + ' of ' + n(total) + ' · ' + note
+}
+/**
+ * Close the item range of a page holding several items.
+ * @param total - Total item count.
+ * @param end - Index after the last item a full page would hold.
+ * @param size - Items per page.
+ * @returns The last item number with a dash, or nothing for single-item pages.
+ */
+function lastItem(total: number, end: number, size: number) {
+  return size > 1 ? '–' + n(Math.min(total, end)) : ''
+}
+/**
  * Coordinate asynchronous diagram rendering, alternatives and navigation.
  * @param parent - Diagram destination.
  * @param page - Total item count, items per page and unit label.
@@ -201,7 +231,7 @@ export function showCoupling(
  */
 function mapPages(
   parent: HTMLElement,
-  page: { total: number; size: number; unit: string },
+  page: Page,
   alt: string,
   build: (start: number) => string,
   note: string,
@@ -277,34 +307,12 @@ function mapPages(
     zoom.hidden = image.hidden = true
     status.textContent = 'Drawing change map…'
     try {
-      api ??= import('mermaid')
-      const { default: mermaid } = await api
-      mermaid.initialize({
-        startOnLoad: false,
-        securityLevel: 'strict',
-        htmlLabels: false,
-        theme: 'neutral',
-        flowchart: {
-          useMaxWidth: false,
-          curve: 'linear',
-          nodeSpacing: 14,
-          rankSpacing: 38,
-        },
-        suppressErrorRendering: true,
-      })
+      const mermaid = await loadMermaid()
       const { svg } = await mermaid.render('changeMap' + String(id), source)
       if (id !== current) return
       image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
       zoom.hidden = image.hidden = false
-      status.textContent = total
-        ? (unit === 'files' ? 'Files ' : 'Hub ') +
-          n(start + 1) +
-          (size > 1 ? '–' + n(Math.min(total, start + size)) : '') +
-          ' of ' +
-          n(total) +
-          ' · ' +
-          note
-        : 'No changed paths'
+      status.textContent = pageStatus(page, start, note)
     } catch {
       status.textContent =
         'Diagram unavailable. See the Mermaid source and changes below.'

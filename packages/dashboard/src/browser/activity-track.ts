@@ -4,6 +4,51 @@ import type { Period } from '@commit-fit/reporting'
 import { el } from './element.js'
 import { number } from './time-inspector.js'
 
+/**
+ * Read the date bounding a time range, tolerating an empty range.
+ * @param period - First or last period when one exists.
+ * @returns The period date or an empty label.
+ */
+function dateOf(period: Period | undefined) {
+  return period ? period.date : ''
+}
+
+/**
+ * Total the commits falling into each histogram bar.
+ * @param series - Ordered periods.
+ * @param bins - Number of bars to fill.
+ * @returns Commit count per bar.
+ */
+function binCounts(series: readonly Period[], bins: number) {
+  const counts = Array.from({ length: bins }, () => 0)
+  series.forEach((period, index) => {
+    const i = Math.floor((index * bins) / series.length)
+    counts[i] = Number(counts[i]) + period.rows.length
+  })
+  return counts
+}
+
+/**
+ * Describe the number of commits in a period.
+ * @param point - Period supplying the volume.
+ * @returns Formatted count with a singular or plural noun.
+ */
+function commitCount(point: Period) {
+  const noun = point.rows.length === 1 ? ' commit' : ' commits'
+  return number(point.rows.length) + noun
+}
+
+/**
+ * Mark only the bar holding the selected period.
+ * @param histogram - Parent of the histogram bars.
+ * @param position - Zero-based position of the active bar.
+ */
+function markCurrent(histogram: HTMLElement, position: number) {
+  Array.from(histogram.children).forEach((bar, index) =>
+    bar.classList.toggle('current', index === position),
+  )
+}
+
 // The native range keeps a stop for every active period even in a dense display.
 /**
  * Create a timeline slider retaining a stop for each active period.
@@ -27,12 +72,6 @@ export function activityTrack(controls: HTMLElement) {
   let periods: Period[] = []
   let bins = 0
   /**
-   * Locate the histogram bar representing a period.
-   * @param index - Zero-based period position.
-   * @returns Zero-based bar position.
-   */
-  const bucket = (index: number) => Math.floor((index * bins) / periods.length)
-  /**
    * Rebuild histogram bars and slider bounds for a new time range.
    * @param series - Ordered periods.
    */
@@ -41,13 +80,9 @@ export function activityTrack(controls: HTMLElement) {
     bins = Math.min(96, series.length)
     slider.max = String(Math.max(0, series.length - 1))
     histogram.replaceChildren()
-    first.textContent = series[0]?.date ?? ''
-    last.textContent = series.at(-1)?.date ?? ''
-    const counts = Array.from({ length: bins }, () => 0)
-    for (const [index, p] of series.entries()) {
-      const i = bucket(index)
-      counts[i] = Number(counts[i]) + p.rows.length
-    }
+    first.textContent = dateOf(series[0])
+    last.textContent = dateOf(series.at(-1))
+    const counts = binCounts(series, bins)
     const max = Math.max(...counts)
     for (const count of counts)
       el(histogram, 'i').style.height = String((100 * count) / max) + '%'
@@ -59,14 +94,11 @@ export function activityTrack(controls: HTMLElement) {
    */
   function show(index: number, point: Period) {
     slider.value = String(index)
-    const count =
-      number(point.rows.length) +
-      (point.rows.length === 1 ? ' commit' : ' commits')
+    const count = commitCount(point)
+    const grouped = bins < periods.length ? ' · bars group periods' : ''
     slider.setAttribute('aria-valuetext', point.date + ' · ' + count)
-    volume.textContent =
-      count + (bins < periods.length ? ' · bars group periods' : '')
-    histogram.querySelector('.current')?.classList.remove('current')
-    histogram.children[bucket(index)]?.classList.add('current')
+    volume.textContent = count + grouped
+    markCurrent(histogram, Math.floor((index * bins) / periods.length))
   }
   return { slider, draw, show }
 }

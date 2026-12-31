@@ -94,8 +94,48 @@ const placement = {
  */
 export function locateCapture(query: NodeQuery, name: string) {
   if (query.capture === name) return { node: query, at: 'root' as const }
-  const child = query.children?.find((c) => c.capture === name)
+  const child = capturedChild(query, name)
   return child ? { node: child, at: 'child' as const } : undefined
+}
+
+/**
+ * Find the direct child that carries a capture name.
+ * @param query - Root node query.
+ * @param name - Capture name from a measure.
+ * @returns The capturing child, or undefined when no child has the name.
+ */
+function capturedChild(query: NodeQuery, name: string) {
+  const children = query.children ?? []
+  return children.find((c) => c.capture === name)
+}
+
+/**
+ * Report a measure of absent elements whose capture is always present.
+ * @param measure - Measure taken at the capture.
+ * @param node - Captured node.
+ * @returns Whether a missing measure reads a capture that is not optional.
+ */
+function needsOptional(measure: Measure, node: NodeQuery) {
+  return measure.kind === 'missing' && node.quantifier !== '?'
+}
+
+/**
+ * Check that a capture sits where its measure reads it and is optional when
+ * the measure counts what is absent.
+ * @param measure - Measure taken at the capture.
+ * @param found - Captured node and its position in the query.
+ * @returns A description of the mismatch, or undefined for a valid capture.
+ */
+function captureProblem(
+  measure: Measure,
+  found: NonNullable<ReturnType<typeof locateCapture>>,
+) {
+  const expected = placement[measure.kind]
+  if (found.at !== expected)
+    return 'A ' + measure.kind + ' measure needs a ' + expected + ' capture'
+  return needsOptional(measure, found.node)
+    ? 'A missing measure needs an optional (?) capture'
+    : undefined
 }
 
 /**
@@ -110,15 +150,8 @@ export function resolveCapture(signature: {
   const { query, measure } = signature
   const found = locateCapture(query, measure.capture)
   if (!found) return { problem: 'Unknown capture @' + measure.capture }
-  const expected = placement[measure.kind]
-  if (found.at !== expected)
-    return {
-      problem:
-        'A ' + measure.kind + ' measure needs a ' + expected + ' capture',
-    }
-  if (measure.kind === 'missing' && found.node.quantifier !== '?')
-    return { problem: 'A missing measure needs an optional (?) capture' }
-  return { node: found.node }
+  const problem = captureProblem(measure, found)
+  return problem === undefined ? { node: found.node } : { problem }
 }
 
 /** A query plus the measure taken at each match. */

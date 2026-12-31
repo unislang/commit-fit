@@ -2,6 +2,7 @@
 /** @file Test the codebase map's controls, ranked list and detail panel. */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ok as assertFixture } from 'node:assert/strict'
 import { render } from 'lit-html'
 import type { CodebaseNode } from '@commit-fit/reporting'
 import {
@@ -12,6 +13,7 @@ import {
   type MapActions,
   type MapModel,
 } from './codebase-view.js'
+import { requiredWithin as found } from './element.js'
 
 describe('codebase-view.ts', () => {
   /**
@@ -101,6 +103,18 @@ describe('codebase-view.ts', () => {
   const press = (host: HTMLElement, selector: string) => {
     host.querySelector<HTMLElement>(selector)?.click()
   }
+  /**
+   * Require the element at a position of a rendered list.
+   * @param items - Rendered elements in document order.
+   * @param index - Zero-based position.
+   * @returns The element at that position.
+   * @throws If the list is shorter.
+   */
+  const at = (items: readonly HTMLElement[], index: number) => {
+    const item = items[index]
+    assertFixture(item, 'Missing item ' + String(index))
+    return item
+  }
 
   beforeEach(vi.clearAllMocks)
   afterEach(vi.restoreAllMocks)
@@ -154,23 +168,20 @@ describe('codebase-view.ts', () => {
     it('should move through time from the transport', () => {
       const actions = spies()
       const host = mount(model(), actions)
-      const range = host.querySelector<HTMLInputElement>('input[type=range]')
+      const range = found(host, 'input[type=range]')
 
       press(host, '.cb-play')
       press(host, '[aria-label="Previous period"]')
       press(host, '[aria-label="Next period"]')
-      range?.dispatchEvent(new Event('input'))
+      range.dispatchEvent(new Event('input'))
 
-      expect(host.querySelector('.cb-play')?.textContent).toContain('Play')
-      expect(host.querySelector('.cb-when')?.textContent).toMatch(
-        /2025-02\s+2 of\s+2/,
-      )
-      expect(range?.getAttribute('aria-valuetext')).toBe('2025-02')
+      expect(found(host, '.cb-play').textContent).toContain('Play')
+      expect(found(host, '.cb-when').textContent).toMatch(/2025-02\s+2 of\s+2/)
+      expect(range.getAttribute('aria-valuetext')).toBe('2025-02')
       expect(actions.play).toHaveBeenCalledTimes(1)
       expect(actions.seek.mock.calls).toEqual([[0], [1]])
       expect(
-        host.querySelector<HTMLButtonElement>('[aria-label="Next period"]')
-          ?.disabled,
+        found(host, '[aria-label="Next period"]').hasAttribute('disabled'),
       ).toBe(true)
     })
 
@@ -178,12 +189,13 @@ describe('codebase-view.ts', () => {
       const actions = spies()
       const host = mount(model({ color: 'change' }), actions)
       const select = host.querySelector<HTMLSelectElement>('.cb-color')
+      assertFixture(select)
       const trail = [...host.querySelectorAll<HTMLElement>('.cb-crumbs button')]
 
-      trail[0]?.click()
+      at(trail, 0).click()
       for (const value of ['level', 'change']) {
-        Object.assign(select ?? {}, { value })
-        select?.dispatchEvent(new Event('change'))
+        select.value = value
+        select.dispatchEvent(new Event('change'))
       }
       press(host, '[data-mode=list]')
 
@@ -191,14 +203,14 @@ describe('codebase-view.ts', () => {
         'Repository',
         'src',
       ])
-      expect(trail[1]?.getAttribute('aria-current')).toBe('location')
-      expect(trail[0]?.hasAttribute('aria-current')).toBe(false)
+      expect(at(trail, 1).getAttribute('aria-current')).toBe('location')
+      expect(at(trail, 0).hasAttribute('aria-current')).toBe(false)
       expect(actions.go).toHaveBeenCalledExactlyOnceWith('')
       expect(actions.setColor.mock.calls).toEqual([['level'], ['change']])
       expect(actions.setMode).toHaveBeenCalledExactlyOnceWith('list')
-      expect(
-        host.querySelector('[data-mode=map]')?.getAttribute('aria-pressed'),
-      ).toBe('true')
+      expect(found(host, '[data-mode=map]').getAttribute('aria-pressed')).toBe(
+        'true',
+      )
       expect(host.querySelectorAll('.cb-key span')).toHaveLength(6)
     })
 
@@ -207,8 +219,8 @@ describe('codebase-view.ts', () => {
       const host = mount(model({ hiddenNodes: 5 }), actions)
       const tiles = [...host.querySelectorAll<HTMLElement>('.cb-browse button')]
 
-      tiles[0]?.click()
-      tiles[1]?.click()
+      at(tiles, 0).click()
+      at(tiles, 1).click()
       press(host, '.cb-open')
       press(host, '.cb-all')
 
@@ -218,15 +230,15 @@ describe('codebase-view.ts', () => {
         ['src/a.ts · 2025-02', ['c2']],
         ['src/a.ts', ['c1', 'c2']],
       ])
-      expect(host.querySelector('.cb-detail')?.textContent).toContain(
+      expect(found(host, '.cb-detail').textContent).toContain(
         '+6 −1 lines · complexity +3',
       )
-      expect(host.querySelector('.cb-trail')?.textContent).toMatch(
+      expect(found(host, '.cb-trail').textContent).toMatch(
         /Complexity 7 →\s+10\s+over 2 changed periods/,
       )
       expect(host.querySelector('.cb-locate')).toBeNull()
-      expect(host.querySelector<HTMLElement>('.cb-plot')?.hidden).toBe(false)
-      expect(host.querySelector('.cb-main > small')?.textContent).toMatch(
+      expect(found(host, '.cb-plot').hidden).toBe(false)
+      expect(found(host, '.cb-main > small').textContent).toMatch(
         /Showing the 2 largest of\s+7 entries/,
       )
     })
@@ -236,15 +248,15 @@ describe('codebase-view.ts', () => {
       const host = mount(model({ mode: 'list', playing: true }), actions)
       const rows = [...host.querySelectorAll<HTMLElement>('.cb-rank li button')]
 
-      rows[1]?.click()
+      at(rows, 1).click()
       press(host, '.cb-locate')
 
-      expect(host.querySelector('.cb-play')?.textContent).toContain('Pause')
-      expect(rows[0]?.getAttribute('aria-pressed')).toBe('true')
-      expect(rows[0]?.textContent).toContain('a.ts')
-      expect(rows[0]?.querySelector('.cb-move')?.textContent).toBe('↑ +3')
-      expect(rows[0]?.querySelector('i')?.style.width).toBe('100%')
-      expect(host.querySelector('.cb-rank [role=status]')?.textContent).toBe(
+      expect(found(host, '.cb-play').textContent).toContain('Pause')
+      expect(at(rows, 0).getAttribute('aria-pressed')).toBe('true')
+      expect(at(rows, 0).textContent).toContain('a.ts')
+      expect(found(at(rows, 0), '.cb-move').textContent).toBe('↑ +3')
+      expect(found(at(rows, 0), 'i').style.width).toBe('100%')
+      expect(found(host, '.cb-rank [role=status]').textContent).toBe(
         'Top 2 of 5 files by complexity',
       )
       expect(actions.select).toHaveBeenCalledExactlyOnceWith('src/lib/b.ts')
@@ -252,8 +264,8 @@ describe('codebase-view.ts', () => {
       expect(actions.more).toHaveBeenCalledTimes(1)
       expect(actions.locate).toHaveBeenCalledTimes(1)
       expect(actions.go).toHaveBeenCalledTimes(0)
-      expect(host.querySelector<HTMLElement>('.cb-plot')?.hidden).toBe(true)
-      expect(host.querySelector<HTMLElement>('.cb-browse')?.hidden).toBe(true)
+      expect(found(host, '.cb-plot').hidden).toBe(true)
+      expect(found(host, '.cb-browse').hidden).toBe(true)
     })
 
     it('should word the ranking, legend and color choices for the followed concern', () => {
@@ -268,18 +280,13 @@ describe('codebase-view.ts', () => {
       const rows = [...host.querySelectorAll<HTMLElement>('.cb-rank li button')]
       const options = [...host.querySelectorAll('.cb-color option')]
 
-      expect(host.querySelector('.cb-rank [role=status]')?.textContent).toBe(
+      expect(found(host, '.cb-rank [role=status]').textContent).toBe(
         'Top 2 of 2 files by findings',
       )
-      expect(rows.map((row) => row.querySelector('b')?.textContent)).toEqual([
-        '8',
-        '2',
-      ])
-      expect(rows[1]?.querySelector('i')?.style.width).toBe('25%')
-      expect(rows[0]?.querySelector('.cb-move')?.textContent).toBe('↑ +2')
-      expect(host.querySelector('.cb-key')?.textContent).toContain(
-        'Color: findings',
-      )
+      expect(rows.map((row) => found(row, 'b').textContent)).toEqual(['8', '2'])
+      expect(found(at(rows, 1), 'i').style.width).toBe('25%')
+      expect(found(at(rows, 0), '.cb-move').textContent).toBe('↑ +2')
+      expect(found(host, '.cb-key').textContent).toContain('Color: findings')
       expect(options.map((option) => option.textContent.trim())).toEqual([
         'Findings so far',
         'Findings in this period',
@@ -300,22 +307,18 @@ describe('codebase-view.ts', () => {
       })
       const host = mount(empty, spies())
 
-      expect(host.querySelector('.cb-when')?.textContent).toMatch(
+      expect(found(host, '.cb-when').textContent).toMatch(
         /No dated commits\s+0 of\s+0/,
       )
-      expect(host.querySelector<HTMLButtonElement>('.cb-play')?.disabled).toBe(
-        true,
-      )
-      expect(host.querySelector<HTMLElement>('.empty-state')?.hidden).toBe(
-        false,
-      )
-      expect(host.querySelector('.cb-detail b')?.textContent).toBe('Repository')
-      expect(host.querySelector('.cb-detail')?.textContent).toContain(
+      expect(found(host, '.cb-play').hasAttribute('disabled')).toBe(true)
+      expect(found(host, '.empty-state').hidden).toBe(false)
+      expect(found(host, '.cb-detail b').textContent).toBe('Repository')
+      expect(found(host, '.cb-detail').textContent).toContain(
         'Unchanged in this period',
       )
       expect(host.querySelector('.cb-detail button')).toBeNull()
       expect(host.querySelector('.cb-trail')).toBeNull()
-      expect(host.querySelector('.cb-rank [role=status]')?.textContent).toBe(
+      expect(found(host, '.cb-rank [role=status]').textContent).toBe(
         'No files here at this period',
       )
     })

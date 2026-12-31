@@ -18,6 +18,40 @@ function read(file: string): unknown {
 }
 
 /**
+ * Load external evidence whose every item names a scanned commit.
+ * @param file - Optional evidence path.
+ * @param ids - Commits in the scan.
+ * @returns Validated evidence, empty without a file.
+ * @throws If the file is invalid or references a commit outside the scan.
+ */
+function loadEvidence(file: string | undefined, ids: ReadonlySet<string>) {
+  const evidence = file ? evidenceSchema.parse(read(file)) : []
+  const stray = evidence.find((item) => !ids.has(item.commit))
+  if (stray)
+    throw Error(
+      'Evidence references a commit outside the scan: ' + stray.commit,
+    )
+  return evidence
+}
+
+/**
+ * Load replay reports whose every task shares a commit with the scan.
+ * @param files - Replay report paths.
+ * @param ids - Commits in the scan.
+ * @returns Validated experiments.
+ * @throws If a file is invalid or a task does not overlap the scan.
+ */
+function loadExperiments(files: readonly string[], ids: ReadonlySet<string>) {
+  const experiments = files.map((file) => experimentSchema.parse(read(file)))
+  const orphan = experiments
+    .flatMap((experiment) => experiment.results)
+    .find((task) => !task.commits.some((id) => ids.has(id)))
+  if (orphan)
+    throw Error('Replay task does not overlap this scan: ' + orphan.id)
+  return experiments
+}
+
+/**
  * Join evidence and replay tasks without modifying the input report.
  * @param report - Completed history analysis.
  * @param options - Evidence and replay report paths.
@@ -29,20 +63,7 @@ export function attachEvidence(
   options: { evidence?: string; replayReport?: string[] },
 ) {
   const ids = new Set(report.commits.map((c) => c.id))
-  const evidence = options.evidence
-    ? evidenceSchema.parse(read(options.evidence))
-    : []
-  const experiments = (options.replayReport ?? []).map((file) =>
-    experimentSchema.parse(read(file)),
-  )
-  for (const item of evidence)
-    if (!ids.has(item.commit))
-      throw Error(
-        'Evidence references a commit outside the scan: ' + item.commit,
-      )
-  for (const experiment of experiments)
-    for (const task of experiment.results)
-      if (!task.commits.some((id) => ids.has(id)))
-        throw Error('Replay task does not overlap this scan: ' + task.id)
+  const evidence = loadEvidence(options.evidence, ids)
+  const experiments = loadExperiments(options.replayReport ?? [], ids)
   return { ...report, evidence, experiments }
 }

@@ -24,19 +24,26 @@ export interface HistoryStore {
  * @returns Previous snapshot or undefined when unavailable or incompatible.
  */
 export function previousSnapshot(store: HistoryStore) {
-  const file = join(store.directory, `${store.identity}.json`)
-  if (!existsSync(file)) return
+  const prior = readSnapshot(join(store.directory, `${store.identity}.json`))
+  return prior?.identity === store.identity ? prior : undefined
+}
+/**
+ * Parse a stored checkpoint, warning instead of failing when it is unusable.
+ * @param file - Checkpoint path.
+ * @returns The snapshot, or undefined when the file is missing or invalid.
+ */
+function readSnapshot(file: string) {
+  if (!existsSync(file)) return undefined
   try {
-    const prior = snapshotSchema.parse(JSON.parse(readFileSync(file, 'utf8')))
-    if (prior.identity === store.identity) return prior
+    return snapshotSchema.parse(JSON.parse(readFileSync(file, 'utf8')))
   } catch {
     logger.log(
       LogLevel.Warn,
       'Previous health snapshot cannot be read. Skipping comparison.',
       { component: 'health-snapshot' },
     )
+    return undefined
   }
-  return undefined
 }
 /**
  * Stage an identity-bound comparison without changing the stored baseline.
@@ -84,10 +91,10 @@ export function prepareSnapshot(
  */
 function compare(prior: Snapshot, current: Snapshot): HealthChange {
   const status = new Map(prior.checks.map((check) => [check.id, check.status]))
-  const changes: StatusChange[] = []
-  for (const { id, title, status: to } of current.checks) {
+  const changes = current.checks.flatMap((check): StatusChange[] => {
+    const { id, title, status: to } = check
     const from = status.get(id)
-    if (from && from !== to) changes.push({ id, title, from, to })
-  }
+    return from && from !== to ? [{ id, title, from, to }] : []
+  })
   return { previousScan: prior.generated, previousHead: prior.head, changes }
 }

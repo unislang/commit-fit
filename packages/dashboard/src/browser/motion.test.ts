@@ -41,6 +41,17 @@ describe('motion.ts', async () => {
    * @returns Rounded text with a unit.
    */
   const format = (value: number) => String(Math.round(value)) + ' items'
+  /**
+   * Require the first animation that was started.
+   * @returns Animated state and its options.
+   * @throws When nothing was animated.
+   */
+  const started = () => {
+    const call = animate.mock.calls[0]
+    if (!call) throw Error('No animation started')
+    const [state, options] = call
+    return { state: state ?? {}, options }
+  }
 
   afterAll(() => {
     vi.doUnmock('animejs')
@@ -125,13 +136,13 @@ describe('motion.ts', async () => {
       countTo(node, 10, format)
 
       expect(animate).toHaveBeenCalledTimes(1)
-      const [state, options] = animate.mock.calls[0] ?? []
+      const { state, options } = started()
       expect(state).toEqual({ value: 4 })
       expect(options).toMatchObject({ value: 10, duration: 350 })
-      Object.assign(state ?? {}, { value: 7.4 })
-      options?.onUpdate?.()
+      Object.assign(state, { value: 7.4 })
+      options.onUpdate?.()
       expect(node.textContent).toBe('7 items')
-      options?.onComplete?.()
+      options.onComplete?.()
       expect(node.textContent).toBe('10 items')
     })
 

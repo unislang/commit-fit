@@ -120,6 +120,21 @@ describe('portfolio.ts', async () => {
     return cli.parseAsync(args, { from: 'user' })
   }
 
+  /**
+   * Read one argument of a recorded call.
+   * @param mock - Mock whose calls were recorded.
+   * @param call - Call position, negative to count from the latest call.
+   * @param index - Argument position.
+   * @returns The argument, or undefined when the call was not made.
+   */
+  function argument(
+    mock: { mock: { calls: unknown[][] } },
+    call: number,
+    index: number,
+  ): unknown {
+    return mock.mock.calls.at(call)?.[index]
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -162,12 +177,10 @@ describe('portfolio.ts', async () => {
         activity: { latestAt: 'now', limited: true },
       })
       await run('github', 'scan', 'a/widget', 'b/widget', '--limit', '10')
-      expect(mocks.scan.mock.calls[0]?.[1]).not.toEqual(
-        mocks.scan.mock.calls[1]?.[1],
-      )
+      expect(argument(mocks.scan, 0, 1)).not.toEqual(argument(mocks.scan, 1, 1))
       const bundle = z
         .object({ 'portfolio.json': z.string() })
-        .parse(mocks.save.mock.calls[0]?.[1])
+        .parse(argument(mocks.save, 0, 1))
       expect(bundle['portfolio.json']).toContain('"lines": 5')
       expect(bundle['portfolio.json']).toContain('"letter": "Unrated"')
       expect(JSON.stringify(bundle)).not.toContain('PRIVATE_TEST_KEY')
@@ -181,7 +194,7 @@ describe('portfolio.ts', async () => {
       )
       mocks.scan.mockResolvedValue({ commits: [], profiles: [], head: 'tip' })
       await run('portfolio', 'list/repos.json')
-      expect(mocks.scan.mock.lastCall?.[0]).toBe(resolve('sample'))
+      expect(argument(mocks.scan, -1, 0)).toBe(resolve('sample'))
       const oldCode = process.exitCode
       const inventory = {
         schemaVersion: 1,
@@ -229,7 +242,7 @@ describe('portfolio.ts', async () => {
         run('github', '--hostname', 'example.org', 'status'),
       ).rejects.toThrow('github.hostname')
       await run('github', 'scan', '--sbom', '--compare-secrets')
-      expect(mocks.scan.mock.lastCall?.[0]).toBe('a/widget')
+      expect(argument(mocks.scan, -1, 0)).toBe('a/widget')
     })
   })
 })

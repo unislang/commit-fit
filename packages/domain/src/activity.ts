@@ -15,6 +15,71 @@ export const activitySchema = z.strictObject({
   limited: z.boolean(),
 })
 
+type Reading = Readonly<{ stamp: number; age: number }>
+const day = 86_400_000
+
+/**
+ * Measure a revision's age in days from its committer time when recorded.
+ * @param c - Scanned revision.
+ * @param end - Report time in epoch milliseconds.
+ * @returns Parsed timestamp and elapsed days, NaN for unreadable dates.
+ */
+function read(c: RevisionTime, end: number): Reading {
+  const stamp = Date.parse(c.committedAt ?? c.date)
+  return { stamp, age: (end - stamp) / day }
+}
+/**
+ * Accept readings with a valid timestamp that is not after the report.
+ * @param reading - Timestamp and age of one revision.
+ * @returns Whether the revision can be placed in a window.
+ */
+function isDated(reading: Reading) {
+  return Number.isFinite(reading.age) && reading.age >= 0
+}
+/**
+ * Count readings inside a half-open age interval.
+ * @param dated - Readings with valid ages.
+ * @param from - Inclusive minimum age in days.
+ * @param to - Exclusive maximum age in days.
+ * @returns Number of revisions in the interval.
+ */
+function countWithin(dated: readonly Reading[], from: number, to: number) {
+  return dated.filter((r) => r.age >= from && r.age < to).length
+}
+/**
+ * Report the newest valid revision without assuming traversal order.
+ * @param dated - Readings with valid ages.
+ * @param end - Report time in epoch milliseconds.
+ * @returns Latest timestamp and whole days since it, or nulls without one.
+ */
+function recency(dated: readonly Reading[], end: number) {
+  const latest = dated.reduce((max, r) => Math.max(max, r.stamp), -Infinity)
+  if (!Number.isFinite(latest)) return { latestAt: null, daysSince: null }
+  return {
+    latestAt: new Date(latest).toISOString(),
+    daysSince: Math.floor((end - latest) / day),
+  }
+}
+/**
+ * Count adjacent windows and excluded timestamps, then add recency.
+ * @param commits - Scanned revisions.
+ * @param end - Report time in epoch milliseconds.
+ * @param windowDays - Window length in days.
+ * @returns Window counts, excluded total and recency.
+ */
+function measure(
+  commits: readonly RevisionTime[],
+  end: number,
+  windowDays: number,
+) {
+  const dated = commits.map((c) => read(c, end)).filter(isDated)
+  return {
+    recent: countWithin(dated, 0, windowDays),
+    previous: countWithin(dated, windowDays, 2 * windowDays),
+    excluded: commits.length - dated.length,
+    ...recency(dated, end),
+  }
+}
 // Use elapsed time, not local calendar dates, and never assume traversal order.
 /**
  * Compare adjacent activity windows using valid Git timestamps.
@@ -30,31 +95,9 @@ export function summarizeActivity(
   windowDays = defaults.analysis.activityDays,
   limited = false,
 ): z.infer<typeof activitySchema> {
-  const end = Date.parse(generated)
-  const day = 86_400_000
-  let recent = 0,
-    previous = 0,
-    excluded = 0,
-    latest = -Infinity
-  for (const c of commits) {
-    const stamp = Date.parse(c.committedAt ?? c.date)
-    const age = (end - stamp) / day
-    if (!Number.isFinite(age) || age < 0) {
-      excluded++
-      continue
-    }
-    latest = Math.max(latest, stamp)
-    if (age < windowDays) recent++
-    else if (age < 2 * windowDays) previous++
-  }
-  const known = Number.isFinite(latest)
   return {
     windowDays,
     limited,
-    recent,
-    previous,
-    excluded,
-    latestAt: known ? new Date(latest).toISOString() : null,
-    daysSince: known ? Math.floor((end - latest) / day) : null,
+    ...measure(commits, Date.parse(generated), windowDays),
   }
 }

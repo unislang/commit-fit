@@ -1,6 +1,46 @@
 /** @file Provide a keyboard-operable table equivalent for a chart. */
 
 /**
+ * Append one selectable row, skipping records without an identifier.
+ * @param body - Table body receiving the row.
+ * @param record - Identifier followed by its display values.
+ * @param onSelect - Activate an individual row.
+ */
+function dataRow(
+  body: HTMLTableSectionElement,
+  record: string[],
+  onSelect: (id: string) => void,
+) {
+  const [id, ...values] = record
+  if (!id) return
+  const row = body.insertRow()
+  const button = document.createElement('button')
+  button.className = 'link'
+  button.textContent = id
+  button.setAttribute('aria-label', 'Filter by ' + id)
+  button.onclick = () => {
+    onSelect(id)
+  }
+  row.insertCell().append(button)
+  for (const value of values) row.insertCell().textContent = value
+}
+
+/**
+ * Add the column headings of the table.
+ * @param table - Table receiving a header row.
+ * @param headings - Column labels.
+ */
+function headerRow(table: HTMLTableElement, headings: string[]) {
+  const header = table.createTHead().insertRow()
+  for (const text of headings) {
+    const heading = document.createElement('th')
+    heading.scope = 'col'
+    heading.textContent = text
+    header.append(heading)
+  }
+}
+
+/**
  * Refresh a table from the same labels and ordered data as the plot.
  * @param tableArea - Table host.
  * @param title - Accessible table title.
@@ -17,27 +57,9 @@ function renderTable(
 ) {
   const table = document.createElement('table')
   table.setAttribute('aria-label', title)
-  const header = table.createTHead().insertRow()
-  for (const text of headings) {
-    const heading = document.createElement('th')
-    heading.scope = 'col'
-    heading.textContent = text
-    header.append(heading)
-  }
+  headerRow(table, headings)
   const body = table.createTBody()
-  for (const [id, ...values] of data) {
-    if (!id) continue
-    const row = body.insertRow()
-    const button = document.createElement('button')
-    button.className = 'link'
-    button.textContent = id
-    button.setAttribute('aria-label', 'Filter by ' + id)
-    button.onclick = () => {
-      onSelect(id)
-    }
-    row.insertCell().append(button)
-    for (const value of values) row.insertCell().textContent = value
-  }
+  for (const values of data) dataRow(body, values, onSelect)
   tableArea.replaceChildren(table)
   if (!data.length) tableArea.textContent = 'No matching commits'
 }

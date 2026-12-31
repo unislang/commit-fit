@@ -41,7 +41,7 @@ describe('diff-timeline.ts', () => {
       const { delta, table } = diffTimeline(
         chronologicalOrder([c, { ...c, id: 'b', committedAt: '2024-12-01' }]),
       )
-      expect(table[0]?.[0]).toBe('b')
+      expect(table.map((row) => row[0])).toEqual(['b', 'a'])
       expect(delta.series).toMatchObject([{ data: [5, 5] }, { data: [-2, -2] }])
       const tip = delta.tooltip
       assertFixture(

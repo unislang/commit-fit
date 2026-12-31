@@ -6,6 +6,7 @@ import { analyze } from '@commit-fit/analysis'
 import { explorer } from './explorer.js'
 import type { Report } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
+import { requiredWithin as found } from './element.js'
 
 describe('explorer.ts', () => {
   beforeEach(vi.clearAllMocks)
@@ -92,18 +93,25 @@ describe('explorer.ts', () => {
           new KeyboardEvent('keydown', { key, bubbles: true }),
         )
       }
+      /**
+       * Step a paging control repeatedly, looking it up again after each redraw.
+       * @param text - Button label.
+       */
+      function clickFourTimes(text: string) {
+        for (let i = 0; i < 4; i++) button(text).click()
+      }
       const settings = button('Commits by folder')
       settings.click()
       expect(settings.getAttribute('aria-expanded')).toBe('true')
-      expect(
-        root.querySelector('#map-controls')?.classList.contains('expanded'),
-      ).toBe(true)
+      expect(found(root, '#map-controls').classList.contains('expanded')).toBe(
+        true,
+      )
       settings.click()
       expect(settings.getAttribute('aria-expanded')).toBe('false')
       const start = root.querySelector('tbody button')
       assertFixture(start instanceof HTMLButtonElement)
       start.focus()
-      for (const key of [
+      const keys = [
         'ArrowUp',
         'ArrowDown',
         'ArrowUp',
@@ -112,27 +120,24 @@ describe('explorer.ts', () => {
         'Home',
         'End',
         'Enter',
-      ])
-        press(key)
+      ]
+      keys.forEach(press)
       expect(root.contains(document.activeElement)).toBe(true)
       const coloring = root.querySelectorAll('select')[2]
       assertFixture(coloring)
-      const firstCell = root.querySelector('td button')
-      expect(firstCell?.getAttribute('aria-label')).toContain('Limited history')
+      expect(found(root, 'td button').getAttribute('aria-label')).toContain(
+        'Limited history',
+      )
       coloring.selectedIndex = 1
       coloring.dispatchEvent(new Event('change'))
-      expect(root.querySelector('td button')?.hasAttribute('data-mark')).toBe(
-        false,
-      )
+      expect(found(root, 'td button').hasAttribute('data-mark')).toBe(false)
       button('Pin to compare').click()
-      root.querySelector<HTMLButtonElement>('td button')?.click()
-      expect(root.querySelector('.inspector')?.textContent).toContain(
-        'Change from',
-      )
+      found(root, 'td button').click()
+      expect(found(root, '.inspector').textContent).toContain('Change from')
       button('Clear comparison').click()
       button('Pin to compare').click()
       start.click()
-      expect(root.querySelector('.inspector')?.textContent).toContain('+1')
+      expect(found(root, '.inspector').textContent).toContain('+1')
       button('Clear comparison').click()
       button('Break down').click()
       button('Open commits').click()
@@ -145,14 +150,17 @@ describe('explorer.ts', () => {
       button('Next groups').click()
       button('Previous groups').click()
       button('Previous groups').click()
-      for (let i = 0; i < 4; i++) button('Earlier').click()
-      for (let i = 0; i < 4; i++) button('Later').click()
+      clickFourTimes('Earlier')
+      clickFourTimes('Later')
       const tools = root.querySelectorAll('select')
       const group = tools[0],
         metric = tools[1]
       const search = root.querySelector('input')
       const surface = root.querySelector('.map-surface')
-      assertFixture(!(!group || !metric || !search || !surface))
+      assertFixture(group)
+      assertFixture(metric)
+      assertFixture(search)
+      assertFixture(surface)
       for (const width of [600, 950, 950]) {
         Object.defineProperty(surface, 'clientWidth', {
           value: width,
@@ -175,13 +183,13 @@ describe('explorer.ts', () => {
       expect(button('Open commits').disabled).toBe(true)
       search.value = 'dir8'
       search.dispatchEvent(new Event('input'))
-      expect(root.querySelector('.inspector')?.textContent).toContain('dir8')
+      expect(found(root, '.inspector').textContent).toContain('dir8')
       render(
         root,
         rows.map((c) => ({ ...c, name: 'X'.repeat(480) })),
         { title: 'Long names', group: 'Author', metric: 'Commits' },
       )
-      expect(root.querySelector('.map-full code')?.textContent).toContain(
+      expect(found(root, '.map-full code').textContent).toContain(
         'X'.repeat(480),
       )
       const unlocated = rows.map((c) => ({

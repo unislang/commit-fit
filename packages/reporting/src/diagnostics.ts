@@ -2,10 +2,13 @@
 import type { Outcome } from './outcome-metrics.js'
 import type {
   Commit,
+  Complexity,
   Evidence,
   Reporting,
   TaskResult,
+  TrialRecord,
   QualityMeasurements,
+  Writes,
 } from '@commit-fit/domain'
 import type { replayOutcomes } from './replay-outcomes.js'
 
@@ -108,45 +111,65 @@ function ruleChecks(c: Commit) {
   return results
 }
 /**
+ * Detect a file whose function got simpler while its total complexity did not fall.
+ * @param score - Measured complexity of one changed file, if any.
+ * @param threshold - Inclusive function complexity review threshold.
+ * @returns Whether a reviewed function shrank with no net reduction.
+ */
+function displaced(score: Complexity | undefined, threshold: number) {
+  return (
+    score !== undefined &&
+    score.delta >= 0 &&
+    score.functions.some(
+      (fn) => fn.before >= threshold && fn.after > 0 && fn.delta < 0,
+    )
+  )
+}
+
+/**
+ * Report source files that moved complexity instead of removing it.
+ * @param c - One single-parent change.
+ * @param excluded - Generated paths left out of review.
+ * @param threshold - Inclusive function complexity review threshold.
+ * @returns At most one review signal naming the first affected paths.
+ */
+function displacementChecks(
+  c: Commit,
+  excluded: ReadonlySet<string>,
+  threshold: number,
+) {
+  const shifted = c.files.filter(
+    (file) => !excluded.has(file.path) && displaced(file.complexity, threshold),
+  )
+  if (!shifted.length) return []
+  const paths = shifted
+    .slice(0, 3)
+    .map((f) => f.path)
+    .join(', ')
+  return [
+    item(
+      'Complexity displacement',
+      [c.id],
+      `${paths} · ${String(shifted.length)} files with a simpler function and no net complexity reduction`,
+      'Review signal',
+    ),
+  ]
+}
+
+/**
  * Keep behavior gaps and complexity changes tied to direct source evidence.
  * @param commits - Selected non-merge revisions.
  * @param policy - Analysis thresholds and generated path exclusions.
  * @returns Review questions from static evidence.
  */
 function sourceChecks(commits: Commit[], policy: Reporting) {
-  const results: Diagnostic[] = []
   const excluded = new Set(policy.outcomes?.artifactPaths)
-  for (const c of commits) {
-    if (c.parents.length !== 1) continue
-    results.push(...ruleChecks(c))
-    const shifted = c.files.filter(
-      (file) =>
-        !excluded.has(file.path) &&
-        file.complexity &&
-        file.complexity.delta >= 0 &&
-        file.complexity.functions.some(
-          (fn) =>
-            fn.before >= policy.functionComplexity &&
-            fn.after > 0 &&
-            fn.delta < 0,
-        ),
-    )
-    if (shifted.length)
-      results.push(
-        item(
-          'Complexity displacement',
-          [c.id],
-          `${shifted
-            .slice(0, 3)
-            .map((f) => f.path)
-            .join(
-              ', ',
-            )} · ${String(shifted.length)} files with a simpler function and no net complexity reduction`,
-          'Review signal',
-        ),
-      )
-  }
-  return results
+  return commits
+    .filter((c) => c.parents.length === 1)
+    .flatMap((c): Diagnostic[] => [
+      ...ruleChecks(c),
+      ...displacementChecks(c, excluded, policy.functionComplexity),
+    ])
 }
 
 type Counts = { before: number; after: number }
@@ -161,6 +184,18 @@ function transition(name: string, values: Counts) {
 }
 
 /**
+ * Describe a reading only when it fell.
+ * @param name - Label including measurement unit.
+ * @param values - Prior and current readings, if both exist.
+ * @returns The transition for a decline, or nothing.
+ */
+function decline(name: string, values: Counts | undefined) {
+  return values && values.after < values.before
+    ? [transition(name, values)]
+    : []
+}
+
+/**
  * Flag growth in coverage accompanied by weaker checks.
  * @param m - Two comparable CI snapshots.
  * @param prefix - Original source label.
@@ -171,25 +206,14 @@ function testChecks(m: QualityMeasurements, prefix: string, ids: string[]) {
   const { coverage, mutationScore, assertions } = m
   if (!coverage || coverage.after <= coverage.before) return []
   const lead = `${prefix}${transition('coverage %', coverage)} · `
-  if (mutationScore && mutationScore.after < mutationScore.before)
-    return [
-      item(
-        'Test dilution',
-        ids,
-        `${lead}${transition('mutation %', mutationScore)}`,
-        'Measured',
-      ),
-    ]
-  if (assertions && assertions.after < assertions.before)
-    return [
-      item(
-        'Test dilution',
-        ids,
-        `${lead}${transition('assertions', assertions)}`,
-        'Review signal',
-      ),
-    ]
-  return []
+  return [
+    ...decline('mutation %', mutationScore).map((text) =>
+      item('Test dilution', ids, `${lead}${text}`, 'Measured'),
+    ),
+    ...decline('assertions', assertions).map((text) =>
+      item('Test dilution', ids, `${lead}${text}`, 'Review signal'),
+    ),
+  ].slice(0, 1)
 }
 const counters = [
   [
@@ -208,6 +232,18 @@ const counters = [
   ['verifiedBehaviors', 'verified behaviors', 'Verification debt', 'Measured'],
 ] as const
 /**
+ * Decide whether a counter moved in its unfavorable direction.
+ * @param key - Counter name, where only verified behaviors should rise.
+ * @param value - Prior and current readings.
+ * @returns Whether the change merits investigation.
+ */
+function worsened(key: string, value: Counts) {
+  return key === 'verifiedBehaviors'
+    ? value.after < value.before
+    : value.after > value.before
+}
+
+/**
  * Inspect architectural counters and verification coverage from a single provider.
  * @param m - Comparable before and after counters.
  * @param prefix - Original evidence label.
@@ -219,20 +255,13 @@ function structureChecks(
   prefix: string,
   ids: string[],
 ) {
-  const results: Diagnostic[] = []
-  for (const [key, label, family, confidence] of counters) {
+  return counters.flatMap(([key, label, family, confidence]) => {
     const value = m[key]
-    if (!value) continue
-    const declined =
-      key === 'verifiedBehaviors'
-        ? value.after < value.before
-        : value.after > value.before
-    if (declined)
-      results.push(
-        item(family, ids, `${prefix}${transition(label, value)}`, confidence),
-      )
-  }
-  return results
+    if (!value || !worsened(key, value)) return []
+    return [
+      item(family, ids, `${prefix}${transition(label, value)}`, confidence),
+    ]
+  })
 }
 export const acceptedQualityStatuses = [
   'verified',
@@ -242,6 +271,19 @@ export const acceptedQualityStatuses = [
   'success',
   'succeeded',
 ] as const
+/**
+ * Interpret the measurements one quality event supplies.
+ * @param event - Accepted quality record.
+ * @returns Test and structure diagnostics, or nothing without measurements.
+ */
+function measuredChecks(event: Evidence) {
+  const m = event.measurements
+  if (!m) return []
+  const prefix = event.source + ' · ' + event.label + ' · '
+  const ids = [event.commit]
+  return [...testChecks(m, prefix, ids), ...structureChecks(m, prefix, ids)]
+}
+
 /**
  * Interpret independent CI and review measurements only when both readings exist.
  * @param events - Linked measurements from the selected scope.
@@ -253,21 +295,37 @@ function externalChecks(
   statuses: readonly string[] = acceptedQualityStatuses,
 ) {
   const accepted = new Set(statuses.map((s) => s.toLowerCase()))
-  const results: Diagnostic[] = []
-  for (const event of events) {
-    const m = event.measurements
-    if (
-      !m ||
-      event.kind !== 'quality' ||
-      !accepted.has(event.status.toLowerCase())
+  return events
+    .filter(
+      (event) =>
+        event.kind === 'quality' && accepted.has(event.status.toLowerCase()),
     )
-      continue
-    const prefix = event.source + ' · ' + event.label + ' · '
-    const ids = [event.commit]
-    results.push(...testChecks(m, prefix, ids))
-    results.push(...structureChecks(m, prefix, ids))
-  }
-  return results
+    .flatMap(measuredChecks)
+}
+
+/**
+ * Decide whether a failed trial was rejected by the task's acceptance rule.
+ * @param task - Task naming the oracle that scores its trials.
+ * @param trial - One unaccepted attempt.
+ * @returns Whether the check failed or the exact reference was missed.
+ */
+function rejected(task: TaskResult, trial: TrialRecord) {
+  return (
+    trial.passed === false ||
+    (task.oracle === 'exact-reference' && trial.referenceMatch < 1)
+  )
+}
+
+/**
+ * Name each distinct failure of one attempt within its guidance variant.
+ * @param task - Task naming the oracle that scores its trials.
+ * @param trial - One unaccepted attempt.
+ * @returns Keys combining the variant with each recorded or implied failure.
+ */
+function failureKeys(task: TaskResult, trial: TrialRecord) {
+  const causes = new Set(trial.failures)
+  if (rejected(task, trial)) causes.add('Acceptance check failed')
+  return [...causes].map((failure) => trial.variant + '\0' + failure)
 }
 
 /**
@@ -277,23 +335,69 @@ function externalChecks(
  */
 function repeated(run: TrialResult) {
   const counts = new Map<string, number>()
-  let peak = 0
-  for (const trial of run.task.trials) {
-    if (trial.acceptance) continue
-    const causes = new Set(trial.failures)
-    if (
-      trial.passed === false ||
-      (run.task.oracle === 'exact-reference' && trial.referenceMatch < 1)
-    )
-      causes.add('Acceptance check failed')
-    for (const failure of causes) {
-      const key = trial.variant + '\0' + failure
-      const count = (counts.get(key) ?? 0) + 1
-      counts.set(key, count)
-      peak = Math.max(peak, count)
-    }
-  }
-  return peak
+  const keys = run.task.trials
+    .filter((trial) => !trial.acceptance)
+    .flatMap((trial) => failureKeys(run.task, trial))
+  for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1)
+  return Math.max(0, ...counts.values())
+}
+
+/**
+ * Find the first file slot written often enough to suggest a correction loop.
+ * @param writes - Ordered write trace of one attempt.
+ * @param minimum - Write count required to flag a repeated correction.
+ * @returns The slot that first reached the count, if any.
+ */
+function repeatedSlot(writes: Writes, minimum: number) {
+  const counts = new Map<number, number>()
+  return writes.find((write) => {
+    const total = (counts.get(write.slot) ?? 0) + 1
+    counts.set(write.slot, total)
+    return total >= minimum
+  })?.slot
+}
+
+/**
+ * Read the write trace of an unsuccessful attempt.
+ * @param trial - One attempt with an optional trace.
+ * @returns Recorded writes, empty for accepted or untraced attempts.
+ */
+function failedWrites(trial: TrialRecord) {
+  return trial.acceptance ? [] : (trial.writes ?? [])
+}
+
+/**
+ * Report repeated edits to one slot in a single unsuccessful attempt.
+ * @param run - Trial set for one task.
+ * @param trial - One attempt with an optional trace.
+ * @param index - Position of the attempt within the task.
+ * @param minimum - Write count required to flag a repeated correction.
+ * @returns At most one trace observation.
+ */
+function correction(
+  run: TrialResult,
+  trial: TrialRecord,
+  index: number,
+  minimum: number,
+) {
+  const trace = failedWrites(trial)
+  const slot = repeatedSlot(trace, minimum)
+  if (slot === undefined) return []
+  const writes = trace.filter((w) => w.slot === slot)
+  const unchanged = writes.filter((w) => !w.changed).length
+  const label = [
+    run.pr,
+    run.task.id,
+    trial.variant + ' attempt ' + String(index + 1),
+  ].join(' · ')
+  return [
+    item(
+      'Repeated failed attempts',
+      run.task.commits,
+      `${label} · ${String(writes.length)} writes to one file, ${String(unchanged)} unchanged. Acceptance failed.`,
+      'Review signal',
+    ),
+  ]
 }
 
 /**
@@ -304,65 +408,83 @@ function repeated(run: TrialResult) {
  * @returns A bounded list of trace observations, one per failed run at most.
  */
 function corrections(run: TrialResult, minimum: number) {
-  const findings: Diagnostic[] = []
-  for (const [index, trial] of run.task.trials.entries()) {
-    if (trial.acceptance || !trial.writes) continue
-    const counts = new Map<number, number>()
-    for (const write of trial.writes) {
-      const total = (counts.get(write.slot) ?? 0) + 1
-      counts.set(write.slot, total)
-      if (total < minimum) continue
-      const writes = trial.writes.filter((w) => w.slot === write.slot)
-      const unchanged = writes.filter((w) => !w.changed).length
-      const label = [
-        run.pr,
-        run.task.id,
-        trial.variant + ' attempt ' + String(index + 1),
-      ].join(' · ')
-      findings.push(
-        item(
-          'Repeated failed attempts',
-          run.task.commits,
-          label +
-            ' · ' +
-            String(writes.length) +
-            ' writes to one file, ' +
-            String(unchanged) +
-            ' unchanged. Acceptance failed.',
-          'Review signal',
-        ),
-      )
-      break
-    }
-  }
-  return findings
+  return run.task.trials.flatMap((trial, index) =>
+    correction(run, trial, index, minimum),
+  )
+}
+
+/**
+ * Keep a value only when its condition holds.
+ * @param condition - Whether the value applies.
+ * @param value - Deferred value.
+ * @returns The value alone, or nothing.
+ */
+function when<T>(condition: boolean, value: () => T): T[] {
+  return condition ? [value()] : []
 }
 
 /**
  * Explain a trade-off only when one measured cost per accepted result fell.
  * @param rows - Classified trial measures with sample guards applied.
  * @param guard - Whether acceptance dropped.
- * @returns The resources moving in opposing directions, or null.
+ * @returns The resources moving in opposing directions, or nothing.
  */
 function costShift(rows: Outcome[], guard: boolean) {
   const costs = rows.filter((r) => r.unit !== '%' && !r.paired)
-  const improved = costs.filter(
-    (r) => r.status === 'Above norm' || r.status === 'Trade-off',
+  const improved = costs
+    .filter((r) => r.status === 'Above norm' || r.status === 'Trade-off')
+    .map((r) => r.name + ' fell')
+  const opposing = costs
+    .filter((r) => r.status === 'Below norm')
+    .map((r) => r.name + ' rose')
+    .concat(when(guard, () => 'acceptance fell'))
+  return when(improved.length > 0 && opposing.length > 0, () =>
+    improved.concat(opposing).join(' · '),
   )
-  const worse = costs.filter((r) => r.status === 'Below norm')
-  if (improved.length && (worse.length || guard)) {
-    const dropped = guard ? ['acceptance fell'] : []
-
-    return improved
-      .map((r) => r.name + ' fell')
-      .concat(
-        worse.map((r) => r.name + ' rose'),
-        dropped,
-      )
-      .join(' · ')
-  }
-  return null
 }
+
+/**
+ * Read the trial minimum that makes repeated failures reportable.
+ * @param rows - Classified trial measures carrying the configured minimum.
+ * @returns The minimum, or infinity when none is configured.
+ */
+function failureMinimum(rows: Outcome[]) {
+  return rows[0]?.minimum || Infinity
+}
+
+/**
+ * Report imported metrics, repeated failures and cost trade-offs for one task.
+ * @param run - One experiment and one task.
+ * @returns Evidence of inconsistent claims, repeated failures or mixed cost results.
+ */
+function outcomeChecks(run: TrialResult) {
+  const { rows, discrepancies, guard } = run.outcomes
+  const ids = run.task.commits
+  const label = run.pr + ' / ' + run.task.id + ' · '
+  const failed = repeated(run)
+  return [
+    ...when(discrepancies.length > 0, () =>
+      item(
+        'Metric integrity',
+        ids,
+        label + 'unverified imported metrics · ' + discrepancies.join(', '),
+        'Measured',
+      ),
+    ),
+    ...when(failed >= failureMinimum(rows), () =>
+      item(
+        'Repeated failed attempts',
+        ids,
+        `${label}${String(failed)} failed runs share a failure or a rejected check within one variant`,
+        'Review signal',
+      ),
+    ),
+    ...costShift(rows, guard).map((tradeoff) =>
+      item('Efficiency displacement', ids, label + tradeoff, 'Measured'),
+    ),
+  ]
+}
+
 /**
  * Compare costs only at the configured trial minimum. Repeated failure messages
  * suggest a possible correction loop without attributing it to a specific tool.
@@ -371,39 +493,10 @@ function costShift(rows: Outcome[], guard: boolean) {
  * @returns Evidence of inconsistent claims, repeated failures or mixed cost results.
  */
 function agentChecks(runs: TrialResult[], minimumWrites: number) {
-  const results: Diagnostic[] = []
-  for (const run of runs) {
-    const { rows, discrepancies, guard } = run.outcomes
-    results.push(...corrections(run, minimumWrites))
-    const ids = run.task.commits
-    const label = run.pr + ' / ' + run.task.id + ' · '
-    if (discrepancies.length)
-      results.push(
-        item(
-          'Metric integrity',
-          ids,
-          label + 'unverified imported metrics · ' + discrepancies.join(', '),
-          'Measured',
-        ),
-      )
-    const failed = repeated(run)
-    const minimum = rows[0]?.minimum
-    if (minimum && failed >= minimum)
-      results.push(
-        item(
-          'Repeated failed attempts',
-          ids,
-          `${label}${String(failed)} failed runs share a failure or a rejected check within one variant`,
-          'Review signal',
-        ),
-      )
-    const tradeoff = costShift(rows, guard)
-    if (tradeoff)
-      results.push(
-        item('Efficiency displacement', ids, label + tradeoff, 'Measured'),
-      )
-  }
-  return results
+  return runs.flatMap((run): Diagnostic[] => [
+    ...corrections(run, minimumWrites),
+    ...outcomeChecks(run),
+  ])
 }
 
 /**

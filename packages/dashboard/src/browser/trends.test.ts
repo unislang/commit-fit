@@ -14,6 +14,19 @@ import { analyze } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('trends.ts', async () => {
+  /**
+   * Read the text of a required element.
+   * @param root - Element searched.
+   * @param selector - CSS selector of the element.
+   * @returns Its text content.
+   * @throws If no element matches.
+   */
+  function text(root: Element, selector: string) {
+    const node = root.querySelector(selector)
+    assertFixture(node, 'Missing ' + selector)
+    return node.textContent
+  }
+
   const chart = {
     resize: vi.fn(),
     setOption: vi.fn(),
@@ -87,7 +100,11 @@ describe('trends.ts', async () => {
       const selects = root.querySelectorAll('select')
       const [measure, scale, mean, period] = selects
       const range = root.querySelector('input')
-      assertFixture(!(!measure || !scale || !mean || !period || !range))
+      assertFixture(measure)
+      assertFixture(scale)
+      assertFixture(mean)
+      assertFixture(period)
+      assertFixture(range)
       /**
        * Select an option and notify listeners.
        * @param select - Native selector.
@@ -108,6 +125,16 @@ describe('trends.ts', async () => {
         )
         assertFixture(item, label)
         item.click()
+      }
+      /**
+       * Select a plotted period as the chart would on a pointer click.
+       * @param name - Category label of the clicked point.
+       * @throws If the chart click listener was never registered.
+       */
+      function pick(name: string) {
+        const listener = chart.on.mock.calls.at(0)
+        assertFixture(listener, 'Missing chart click listener')
+        listener[1]({ name })
       }
       for (const row of rows.slice(1))
         row.complexity = { before: 2, after: 4, delta: 2, measured: 1 }
@@ -139,9 +166,7 @@ describe('trends.ts', async () => {
       range.value = '0'
       range.dispatchEvent(new Event('input'))
       change(period, 2)
-      expect(root.querySelector('.time-snapshot')?.textContent).toContain(
-        '2025-02',
-      )
+      expect(text(root, '.time-snapshot')).toContain('2025-02')
       change(measure, 3)
       const heading = root.querySelector<HTMLElement>('.time-heading')
       assertFixture(heading, 'Missing timeline heading')
@@ -160,7 +185,10 @@ describe('trends.ts', async () => {
       click('Largest offset')
       click('File map')
       click('Trend')
-      for (const i of [1, 2, 3, 0]) change(measure, i)
+      change(measure, 1)
+      change(measure, 2)
+      change(measure, 3)
+      change(measure, 0)
       change(mean, 1)
       change(scale, 0)
       click('Explore months')
@@ -171,8 +199,8 @@ describe('trends.ts', async () => {
       click('Trend')
       click('All dates')
       change(measure, 3)
-      chart.on.mock.calls[0]?.[1]({ name: '2025-02-06' })
-      chart.on.mock.calls[0]?.[1]({ name: 'absent' })
+      pick('2025-02-06')
+      pick('absent')
       click('Open matching')
       expect(open).toHaveBeenCalledExactlyOnceWith(expect.any(String), [
         '2025-02-06',
@@ -184,6 +212,7 @@ describe('trends.ts', async () => {
           .slice(0, 10)
         return { ...correction, id: date, date }
       })
+      const days = dates.map((item) => item.date)
       view.update(dates)
       click('Data table')
       expect(period.options).toHaveLength(120)
@@ -194,15 +223,15 @@ describe('trends.ts', async () => {
       range.value = '10'
       range.dispatchEvent(new Event('input'))
       expect(period.options).toHaveLength(11)
-      expect(period.value).toBe(dates[10]?.date)
+      expect(period.value).toBe(days[10])
       click('→')
       expect(period.selectedIndex).toBe(0)
       change(period, 5)
       expect(range.value).toBe('16')
-      click(String(dates[12]?.date))
+      click(String(days[12]))
       expect(range.value).toBe('12')
       click('Trend')
-      chart.on.mock.calls[0]?.[1]({ name: String(dates[29]?.date) })
+      pick(String(days[29]))
       expect(range.value).toBe('29')
       view.update([])
       expect(root.textContent).toContain('No dated')

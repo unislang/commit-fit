@@ -26,7 +26,9 @@ describe('pagination.ts', () => {
       expect(render).toHaveBeenLastCalledWith([4, 5], 3)
       const [prev, next] = host.querySelectorAll('button')
       const jump = host.querySelector('input')
-      assertFixture(!(!prev || !next || !jump), 'Missing page controls')
+      assertFixture(prev, 'Missing previous page control')
+      assertFixture(next, 'Missing next page control')
+      assertFixture(jump, 'Missing page number control')
       prev.click()
       expect(render).toHaveBeenLastCalledWith([2, 3], 1)
       prev.click()
@@ -70,9 +72,13 @@ describe('pagination.ts', () => {
           node.append(String(n))
         },
       )
-      expect(root.lastElementChild?.childNodes).toHaveLength(20)
-      root.querySelectorAll('button')[1]?.click()
-      expect(root.lastElementChild?.textContent).toBe('20')
+      const list = root.lastElementChild
+      const next = root.querySelectorAll('button')[1]
+      assertFixture(list, 'Missing paged list')
+      assertFixture(next, 'Missing next page control')
+      expect(list.childNodes).toHaveLength(20)
+      next.click()
+      expect(list.textContent).toBe('20')
     })
   })
 })

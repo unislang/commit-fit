@@ -34,8 +34,13 @@ describe('contributor-profiles.ts', () => {
   describe('compile', () => {
     it('should keep root execution alerts and exclude structural inventory from contributor flags', () => {
       const original = commit('root', [])
-      for (const rule of ['Large patch', 'Test gap', 'Dynamic execution'])
-        original.findings.push({ rule, severity: 'medium', detail: 'fixture' })
+      original.findings.push(
+        ...['Large patch', 'Test gap', 'Dynamic execution'].map((rule) => ({
+          rule,
+          severity: 'medium' as const,
+          detail: 'fixture',
+        })),
+      )
       original.findings.push({
         rule: 'Complexity increase',
         severity: 'medium',
@@ -127,6 +132,13 @@ describe('contributor-profiles.ts', () => {
         compile([a, b, outside, merge, last]).profiles[0]?.patterns.Test,
         2,
       )
+    })
+    it('should skip a correction listed before the author of its ancestor', () => {
+      const root = { ...commit('a0000000', []), author: 'other@example.com' }
+      const next = commit('b0000000', [root.id], 'Fixes: a0000000')
+      const result = compile([next, root])
+      expect(result.profiles.map((p) => p.signals)).toEqual([[], []])
+      expect(result.commits.map((c) => c.findings)).toEqual([[], []])
     })
     it('should not attribute a shallow boundary or link a correction to an unavailable diff', () => {
       const boundary = {

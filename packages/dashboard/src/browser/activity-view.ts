@@ -219,23 +219,37 @@ export function inspection(
   baseline?: Selection,
   parent?: string,
 ) {
-  const long = selected.label.length > 90
   render(
     html`<small
         >${parent ? text('within', { parent }) : text('selection')}</small
       >
-      <h3>${long ? compact(selected.label) : selected.label}</h3>
-      ${
-        long
-          ? html`<details class="map-full">
-              <summary>${text('fullName')}</summary>
-              <code>${selected.label}</code>
-            </details>`
-          : nothing
-      }
+      ${title(selected.label)}
       ${selected.context ? html`<p class="map-context">${selected.context}</p>` : nothing}
-      ${baseline ? html`<p>${text('from', { label: baseline.label })}</p>` : nothing}
-      ${figures(selected, baseline)}`,
+      ${origin(baseline)} ${figures(selected, baseline)}`,
     root,
   )
+}
+
+/**
+ * Head the inspector with the label, shortening long names behind a disclosure.
+ * @param label - Exact name of the focused selection.
+ * @returns A heading, followed by the full name when it was shortened.
+ */
+function title(label: string) {
+  if (label.length <= 90) return html`<h3>${label}</h3>`
+  return html`<h3>${compact(label)}</h3>
+    <details class="map-full">
+      <summary>${text('fullName')}</summary>
+      <code>${label}</code>
+    </details>`
+}
+
+/**
+ * Name the pinned comparison when one is active.
+ * @param baseline - Pinned comparison, if any.
+ * @returns A sentence naming the baseline, or nothing.
+ */
+function origin(baseline: Selection | undefined) {
+  if (!baseline) return nothing
+  return html`<p>${text('from', { label: baseline.label })}</p>`
 }

@@ -111,15 +111,49 @@ function collect<T>(
   annual: boolean,
 ) {
   const counts = new Map<string, number>()
-  const selected: T[] = []
-  for (const { record, matched, year, month } of entries) {
-    if (state.filter && matched !== (state.filter === 1)) continue
-    if (state.year && state.year !== year) continue
-    const bucket = annual ? year : month
+  const scoped = entries.filter(
+    (entry) =>
+      inOutcome(state.filter, entry.matched) &&
+      inPeriod(state.year, entry.year),
+  )
+  const buckets = scoped.map((entry) => (annual ? entry.year : entry.month))
+  for (const bucket of buckets)
     counts.set(bucket, (counts.get(bucket) ?? 0) + 1)
-    if (!state.month || state.month === month) selected.push(record)
-  }
+  const selected = scoped
+    .filter((entry) => inPeriod(state.month, entry.month))
+    .map((entry) => entry.record)
   return { counts, selected }
+}
+
+/**
+ * Check an outcome against the outcome filter.
+ * @param filter - Zero for all, one for the positive and two for the negative outcome.
+ * @param matched - Whether the record has the positive outcome.
+ * @returns Whether the record belongs to the chosen outcome.
+ */
+function inOutcome(filter: number, matched: boolean) {
+  return !filter || matched === (filter === 1)
+}
+
+/**
+ * Check a calendar period against an optional choice.
+ * @param chosen - Selected year or month, empty for any.
+ * @param actual - Period of the record.
+ * @returns Whether the record falls within the choice.
+ */
+function inPeriod(chosen: string, actual: string) {
+  return !chosen || chosen === actual
+}
+
+/**
+ * Require one control of the evidence template.
+ * @param node - Element looked up in the mounted browser.
+ * @returns The element.
+ * @throws For an incomplete evidence template.
+ */
+function need<T>(node: T | null | undefined) {
+  if (!node) throw Error('Incomplete evidence controls')
+  return node
 }
 
 /**
@@ -181,15 +215,66 @@ function bars(
  */
 function bindings(box: HTMLElement) {
   const [filter, year] = box.querySelectorAll('select')
-  const toggle = box.querySelector('button')
-  const caption = box.querySelector('small')
-  const plot = box.querySelector<HTMLElement>('.evidence-periods')
-  const list = box.querySelector<HTMLElement>('.evidence-list')
-  if (!filter || !year || !toggle || !caption || !plot || !list)
-    throw Error('Incomplete evidence controls')
-  return { filter, year, toggle, caption, plot, list }
+  return {
+    filter: need(filter),
+    year: need(year),
+    toggle: need(box.querySelector('button')),
+    caption: need(box.querySelector('small')),
+    plot: need(box.querySelector<HTMLElement>('.evidence-periods')),
+    list: need(box.querySelector<HTMLElement>('.evidence-list')),
+  }
 }
 type UI = ReturnType<typeof bindings>
+
+type Update = (changes: Partial<Selection>) => void
+
+/**
+ * Synchronize the record list and its toggle with the disclosure state.
+ * @param ui - Evidence region and toggle.
+ * @param open - Whether a nonempty list is expanded.
+ * @param count - Number of matching records.
+ */
+function disclose(ui: UI, open: boolean, count: number) {
+  const { toggle, list } = ui
+  list.hidden = !open
+  toggle.disabled = !count
+  toggle.setAttribute('aria-expanded', String(open))
+  toggle.textContent = open
+    ? text('hideChanges')
+    : text('viewChanges', { count })
+}
+
+/**
+ * Name the narrowest selected period.
+ * @param state - Current date filters.
+ * @returns The month, else the year, else a label for all years.
+ */
+function scopeName(state: Selection) {
+  return state.month || state.year || text('allYears')
+}
+
+/**
+ * Narrow the calendar to a chosen year and return focus to the year selector.
+ * @param ui - Current browser.
+ * @param update - State transition function.
+ * @param key - Chosen year.
+ */
+function openYear(ui: UI, update: Update, key: string) {
+  ui.year.value = key
+  update({ year: ui.year.value, month: '', expanded: false })
+  ui.year.focus()
+}
+
+/**
+ * Expand the records of a month, or clear the month when it is chosen again.
+ * @param ui - Current browser.
+ * @param update - State transition function.
+ * @param month - Month to show, empty to clear the choice.
+ */
+function openMonth(ui: UI, update: Update, month: string) {
+  update({ year: ui.year.value, month, expanded: true })
+  ui.toggle.focus()
+}
 
 /**
  * Render individual records only while a nonempty disclosure is open.
@@ -206,27 +291,27 @@ function details<T>(
   unit: Unit,
   draw: Draw<T>,
 ) {
-  const { toggle, list } = ui
+  const { list } = ui
   const count = selected.length
   list.replaceChildren()
-  list.hidden = !state.expanded || !count
-  toggle.disabled = !count
-  toggle.setAttribute('aria-expanded', String(!list.hidden))
-  toggle.textContent = list.hidden
-    ? text('viewChanges', { count })
-    : text('hideChanges')
+  disclose(ui, state.expanded && count > 0, count)
   if (list.hidden) return
   const pager = el(list, 'div')
-  el(
-    list,
-    'small',
-    labelFor(state.month || state.year || text('allYears'), count, unit),
-  )
+  el(list, 'small', labelFor(scopeName(state), count, unit))
   const body = el(list, 'div')
   paginate(pager, selected.reverse(), text(unit), { size: 6 }, (page) => {
     body.replaceChildren()
     draw(body, page)
   })
+}
+
+/**
+ * Ask for the kind of period the bars currently offer.
+ * @param annual - Whether the bars show years.
+ * @returns Instruction to select a year or a month.
+ */
+function periodPrompt(annual: boolean) {
+  return text(annual ? 'selectYear' : 'selectMonth')
 }
 
 /**
@@ -237,7 +322,7 @@ function details<T>(
  */
 function caption(annual: boolean, count: number) {
   if (!count) return text('noChanges')
-  const prompt = text(annual ? 'selectYear' : 'selectMonth')
+  const prompt = periodPrompt(annual)
   return count > 12 ? text('latest', { prompt }) : prompt
 }
 /**
@@ -266,14 +351,8 @@ function controller<T extends { date: string }>(
     ui.caption.textContent = caption(annual, counts.size)
     render(
       bars(counts, state.month, unit, (key) => {
-        if (annual) ui.year.value = key
-        update({
-          year: ui.year.value,
-          month: annual || state.month === key ? '' : key,
-          expanded: !annual,
-        })
-        if (annual) ui.year.focus()
-        else ui.toggle.focus()
+        if (annual) openYear(ui, update, key)
+        else openMonth(ui, update, state.month === key ? '' : key)
       }),
       ui.plot,
     )
