@@ -2,7 +2,6 @@
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import fc from 'fast-check'
-import { matchedRounds } from './matched-rounds.js'
 import { compare, verifyPairs } from './paired.js'
 
 describe('paired.ts', () => {
@@ -48,46 +47,6 @@ describe('paired.ts', () => {
 
   afterEach(vi.restoreAllMocks)
 
-  describe('matchedRounds', () => {
-    it('should rebuild alternating pairs and reject conflicting summaries', () => {
-      const result = verifyPairs(task)
-      expect(result.discrepancies).toEqual(['complexity'])
-      expect(result.summary.at(-1)).toMatchObject({
-        medianSaved: -8,
-        medianPercent: -200,
-        losses: 2,
-        pairs: 2,
-      })
-      expect(
-        verifyPairs({ ...task, summary: result.summary }).discrepancies,
-      ).toEqual([])
-      expect(
-        verifyPairs({
-          ...task,
-          summary: [
-            {
-              ...{
-                medianSaved: null,
-                medianPercent: null,
-                pairs: 0,
-                wins: 0,
-                losses: 0,
-              },
-              metric: 'garbage',
-            },
-          ],
-        }).discrepancies,
-      ).toEqual(['garbage'])
-      expect(matchedRounds([trial])).toBe(false)
-      expect(matchedRounds([trial, trial])).toBe(false)
-      expect(
-        verifyPairs({ ...task, trials: [trial] }).summary.every(
-          (m) => m.pairs === 0,
-        ),
-      ).toBe(true)
-    })
-  })
-
   describe('compare', () => {
     it('should compare only nonempty identical measured sets and skip failed or partial costs', () => {
       for (const measuredPaths of [
@@ -131,6 +90,42 @@ describe('paired.ts', () => {
   })
 
   describe('verifyPairs', () => {
+    it('should rebuild alternating pairs and reject conflicting summaries', () => {
+      const result = verifyPairs(task)
+      expect(result.discrepancies).toEqual(['complexity'])
+      expect(result.summary.at(-1)).toMatchObject({
+        medianSaved: -8,
+        medianPercent: -200,
+        losses: 2,
+        pairs: 2,
+      })
+      expect(
+        verifyPairs({ ...task, summary: result.summary }).discrepancies,
+      ).toEqual([])
+      expect(
+        verifyPairs({
+          ...task,
+          summary: [
+            {
+              ...{
+                medianSaved: null,
+                medianPercent: null,
+                pairs: 0,
+                wins: 0,
+                losses: 0,
+              },
+              metric: 'garbage',
+            },
+          ],
+        }).discrepancies,
+      ).toEqual(['garbage'])
+      expect(
+        verifyPairs({ ...task, trials: [trial] }).summary.every(
+          (m) => m.pairs === 0,
+        ),
+      ).toBe(true)
+    })
+
     it('should omit incomplete cost observations', () => {
       const a = { ...trial, inputTokens: 50, outputTokens: 50 }
       for (const key of ['inputTokens', 'outputTokens'] as const) {

@@ -112,7 +112,7 @@ pnpm build
 node apps/cli/dist/index.js scan --provider offline --limit 100
 ```
 
-`pnpm check` runs the build, formatting, type, lint and per-file coverage checks. See also [browser checks](docs/development.md#playwright-dashboard-checks), [CI](.github/workflows/README.md) and [packaging](docs/distribution.md).
+`pnpm check` runs the build, formatting, type, lint, dead-code, duplication and per-file coverage checks. See also [browser checks](docs/development.md#playwright-dashboard-checks), [CI](.github/workflows/README.md) and [packaging](docs/distribution.md).
 
 ## Community
 

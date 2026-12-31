@@ -40,7 +40,7 @@ Each trial initializes a dedicated [AgentController](https://mastra.ai/docs/harn
 
 See [quality gates](quality-gates.md) for dependency rules, complexity ceilings, randomized tests, mutation testing and role-query performance budgets. Run `pnpm test:performance` and `pnpm test:mutation` after the workspace build.
 
-Run `pnpm check` for a dependency-ordered build, formatting, strict TypeScript, type-aware ESLint, Vitest and coverage. The CI matrix checks Windows and Linux with Node 22 and 24. Run `pnpm test` for the build and coverage suite, or `pnpm coverage` after a build. View `coverage/index.html` for details.
+Run `pnpm check` for a dependency-ordered build, formatting, strict TypeScript, type-aware ESLint, dead-code and duplication checks, Vitest and coverage. The CI matrix checks Windows and Linux with Node 22 and 24. Run `pnpm test` for the build and coverage suite, or `pnpm coverage` after a build. View `coverage/index.html` for details.
 
 Every implementation file has a sibling test, for example `packages/git/src/rewrite.ts` and `packages/git/src/rewrite.test.ts`. Vitest measures source TypeScript directly. The V8 gate requires **95% each for lines, branches, statements and functions in every file** across app and package source and build/demo scripts. Unimported source counts. Test files, type declarations, generated files and tool configuration are outside the gate. The CLI subprocess tests exercise a temporary repository and the provider tests use loopback mock responses.
 

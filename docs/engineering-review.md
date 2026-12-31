@@ -44,12 +44,12 @@ The [scan service](../apps/cli/src/repository-scan.ts) is shared by Commander an
 
 Run these from the workspace root after installing the pinned dependencies.
 
-| Command                | What it checks                                                                                                                                                                             |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm test:docs`       | File descriptions, named function and method documentation, parameter order and descriptions, value returns, direct throws and domain guide headings                                       |
-| `pnpm check`           | Workspace build, formatting, strict TypeScript, type-aware ESLint, sibling tests and Vitest coverage of at least 95% per implementation file for lines, statements, functions and branches |
-| `pnpm test:playwright` | Regenerated dashboard, rendered interactions, accessibility checks and numeric bindings                                                                                                    |
-| `pnpm test:replay`     | Separate Docker-backed replay fixture with a cached image and a loopback model service                                                                                                     |
+| Command                | What it checks                                                                                                                                                                                                                          |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test:docs`       | File descriptions, named function and method documentation, parameter order and descriptions, value returns, direct throws and domain guide headings                                                                                    |
+| `pnpm check`           | Workspace build, formatting, strict TypeScript, type-aware ESLint, Knip dead-code and jscpd duplication checks, sibling tests and Vitest coverage of at least 95% per implementation file for lines, statements, functions and branches |
+| `pnpm test:playwright` | Regenerated dashboard, rendered interactions, accessibility checks and numeric bindings                                                                                                                                                 |
+| `pnpm test:replay`     | Separate Docker-backed replay fixture with a cached image and a loopback model service                                                                                                                                                  |
 
 Use `@file` on maintained TypeScript modules. Document named implementations and local helpers with a purpose, one `@param` per argument, `@returns` for results and `@throws` for expected failure paths. Describe propagated rejections where the caller must handle them. Inline event handlers and anonymous callbacks belong to the surrounding operation. The syntax check cannot establish that prose is accurate or detect every propagated exception. Review those manually alongside code and tests.
 

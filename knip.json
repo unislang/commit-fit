@@ -3,7 +3,6 @@
   "ignoreExportsUsedInFile": true,
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.ts"],
       "project": ["scripts/**/*.ts", "*.ts"]
     },
     "apps/cli": {
