@@ -10,20 +10,14 @@ import {
   vi,
 } from 'vitest'
 import { Command } from 'commander'
-import { analyze } from '@commit-fit/analysis'
 import { defaults } from '@commit-fit/domain'
+import { featureCommit } from '../commit.fixtures.js'
 
 describe('verify.ts', async () => {
   const record = '\x1e'
   const field = '\x1f'
   const execFileSync = vi.fn()
-  const commit = analyze({
-    ...{ id: 'c1', parents: [], name: 'A', email: 'a@example.com' },
-    ...{ date: '2026-01-02T00:00:00+00:00', subject: 'feat: add' },
-    message: '',
-    diff: '',
-    files: [{ path: 'src/a.ts', added: 3, deleted: 1, binary: false }],
-  })
+  const commit = featureCommit('a@example.com')
   const report: {
     head: string
     commits: (typeof commit)[]

@@ -10,8 +10,15 @@ import {
   vi,
   expect,
 } from 'vitest'
-import { analyze } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
+import { analyze } from '@commit-fit/analysis'
+import {
+  chartModule,
+  resizeObserver,
+  unmockCharts,
+  type ChartClick,
+} from './chart.fixtures.js'
+import { requiredWithin as found } from './element.js'
 
 describe('trends.ts', async () => {
   /**
@@ -22,32 +29,20 @@ describe('trends.ts', async () => {
    * @throws If no element matches.
    */
   function text(root: Element, selector: string) {
-    const node = root.querySelector(selector)
-    assertFixture(node, 'Missing ' + selector)
-    return node.textContent
+    return found(root, selector).textContent
   }
 
   const chart = {
+    on: vi.fn<(event: string, select: ChartClick) => void>(),
     resize: vi.fn(),
     setOption: vi.fn(),
-    on: vi.fn<(event: string, select: (p: { name: string }) => void) => void>(),
   }
 
-  vi.doMock('echarts/core', () => ({
-    /**
-     * Return a chart recorder for trend assertions.
-     * @returns Test chart.
-     */
-    init: () => chart,
-    use: vi.fn(),
-  }))
+  vi.doMock('echarts/core', () => chartModule(chart))
 
   const { timeExplorer } = await import('./trends.js')
 
-  afterAll(() => {
-    vi.doUnmock('echarts/core')
-    vi.resetModules()
-  })
+  afterAll(unmockCharts)
 
   beforeEach(vi.clearAllMocks)
 
@@ -62,21 +57,9 @@ describe('trends.ts', async () => {
       })
       vi.stubGlobal(
         'ResizeObserver',
-        class {
-          /** Capture a resize listener without relying on a browser layout engine.
-           * @param cb - Callback used to simulate a size change.
-           */
-          constructor(cb: () => void) {
-            cb()
-          }
-          /**
-           * Stub resize observation.
-           * @returns No observation handle.
-           */
-          observe() {
-            return undefined
-          }
-        },
+        resizeObserver((resize) => {
+          resize()
+        }),
       )
       const motion = { matches: true }
       vi.stubGlobal('matchMedia', vi.fn().mockReturnValue(motion))

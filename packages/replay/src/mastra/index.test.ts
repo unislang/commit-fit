@@ -2,22 +2,14 @@
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { createStep, createWorkflow } from '@mastra/core/workflows'
-import { defaults } from '@commit-fit/domain'
 import * as workflows from './workflows/pr-replay/workflow.js'
 import { implementTaskInputsSchema } from './workflows/pr-replay/steps/implement-task/index.js'
 import { resultSchema } from './workflows/pr-replay/trial.schema.js'
+import { replayContext } from './context.fixtures.js'
 import { createReplayRuntime } from './index.js'
 
 describe('index.ts', () => {
-  const context: workflows.ReplayContext = {
-    task: { id: 'task', files: ['app'], context: [], prompt: 'fix' },
-    initial: new Map(),
-    reference: new Map(),
-    guidance: { baseline: 'A', candidate: 'B' },
-    settings: defaults,
-    options: { provider: 'local' },
-    maxSteps: 2,
-  }
+  const context = replayContext()
 
   beforeEach(vi.clearAllMocks)
 

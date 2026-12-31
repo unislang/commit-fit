@@ -2,10 +2,19 @@
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { reviewer } from '@commit-fit/ai'
 
 describe('patch-reviewer.ts', () => {
+  const answer = {
+    type: 'fix',
+    description: 'guard null',
+    feature: 'Parsing',
+    summary: 'Checks input.',
+    findings: [],
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -13,13 +22,6 @@ describe('patch-reviewer.ts', () => {
   describe('reviewer', () => {
     it('should review through both compatible transports', async (t) => {
       const requests: [string | undefined, string][] = []
-      const answer = {
-        type: 'fix',
-        description: 'guard null',
-        feature: 'Parsing',
-        summary: 'Checks input.',
-        findings: [],
-      }
       let responseContent = JSON.stringify(answer)
       const server = createServer((req, res) => {
         let body = ''
@@ -52,7 +54,8 @@ describe('patch-reviewer.ts', () => {
           )
         })
       })
-      await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+      server.listen(0, '127.0.0.1')
+      await once(server, 'listening')
       t.onTestFinished(() => {
         server.close()
       })

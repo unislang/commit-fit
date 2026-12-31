@@ -15,7 +15,7 @@ import { grammarReader, type GrammarLanguage } from './tree-sitter-adapter.js'
 import { tsxLanguage, typescriptLanguage } from './tree-sitter-binding.js'
 import { pythonLanguage } from './tree-sitter-python.js'
 import { goLanguage } from './tree-sitter-go.js'
-import { functionNames } from './function-names.js'
+import { addPath, functionNames } from './function-names.js'
 
 type Visitor = { enter(node: Node): void; exit(node: Node): void }
 
@@ -54,16 +54,6 @@ export function walk(node: Node, visitor: Visitor) {
   visitor.enter(node)
   for (const child of node.namedChildren) walk(child, visitor)
   visitor.exit(node)
-}
-
-/**
- * Add one path to a function's score, starting from one for a scope that
- * has no score yet.
- * @param scores - Cyclomatic scores by function.
- * @param scope - Name of the function that holds the decision.
- */
-function addPath(scores: Map<string, number>, scope: string) {
-  scores.set(scope, (scores.get(scope) ?? 1) + 1)
 }
 
 /**

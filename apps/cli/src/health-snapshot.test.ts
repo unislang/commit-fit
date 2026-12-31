@@ -1,13 +1,13 @@
 /** @file Test health checkpoint compatibility and publication. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defaults, type Report } from '@commit-fit/domain'
 import { fingerprint } from './fingerprint.js'
 import { previousSnapshot, prepareSnapshot } from './health-snapshot.js'
 import { ok as assertFixture } from 'node:assert/strict'
+import { scratch } from './workspace.fixtures.js'
 
 describe('health-snapshot.ts', () => {
   beforeEach(vi.clearAllMocks)
@@ -16,10 +16,7 @@ describe('health-snapshot.ts', () => {
 
   describe('prepareSnapshot', () => {
     it('should compare only committed checkpoints of the right repository and policy and strip observations', (t) => {
-      const directory = mkdtempSync(join(tmpdir(), 'fit-state-'))
-      t.onTestFinished(() => {
-        rmSync(directory, { recursive: true, force: true })
-      })
+      const directory = scratch(t, 'fit-state-')
       const store = { directory, identity: fingerprint('a') }
       const policy = fingerprint('v1')
       const report: Report = {

@@ -3,15 +3,16 @@
 
 import {
   afterAll,
-  describe,
-  beforeEach,
   afterEach,
+  beforeEach,
+  describe,
+  expect,
   it,
   vi,
-  expect,
 } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
+import { numbered } from './commit.fixtures.js'
 import { requiredWithin as found } from './element.js'
 
 describe('change-log.ts', async () => {
@@ -26,15 +27,24 @@ describe('change-log.ts', async () => {
     vi.resetModules()
   })
 
+  /**
+   * Put an empty log and its paging button on the page.
+   * @returns Log container and the button that loads more rows.
+   */
+  const mount = () => {
+    const log = document.createElement('div')
+    const more = document.createElement('button')
+    document.body.replaceChildren(log, more)
+    return { log, more }
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
 
   describe('changeLog', () => {
     it('should keep open rows and focus the first new summary without mixing evidence across commits', () => {
-      const log = document.createElement('div')
-      const more = document.createElement('button')
-      document.body.replaceChildren(log, more)
+      const { log, more } = mount()
       const rows = Object.freeze(
         Array.from({ length: 52 }, (_, i) =>
           analyze({
@@ -109,9 +119,7 @@ describe('change-log.ts', async () => {
       expect(more.hidden).toBe(true)
     })
     it('should move in both directions through 10,003 commits with two live pages at most', () => {
-      const log = document.createElement('div')
-      const more = document.createElement('button')
-      document.body.replaceChildren(log, more)
+      const { log, more } = mount()
       const draw = changeLog(log, more, [], String)
       const base = analyze({
         id: '0',
@@ -124,9 +132,7 @@ describe('change-log.ts', async () => {
         diff: '',
         files: [],
       })
-      const rows = Object.freeze(
-        Array.from({ length: 10003 }, (_, i) => ({ ...base, id: String(i) })),
-      )
+      const rows = numbered(base, 10003)
       draw(rows, false)
       const nav = log.previousElementSibling
       assertFixture(nav, 'Missing controls')

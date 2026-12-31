@@ -3,6 +3,7 @@
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
+import { numbered } from './commit.fixtures.js'
 import { filterHistory } from './history-filter.js'
 
 describe('history-filter.ts', () => {
@@ -27,9 +28,7 @@ describe('history-filter.ts', () => {
         diff: '',
         files: [],
       })
-      const rows = Object.freeze(
-        Array.from({ length: 4101 }, (_, i) => ({ ...base, id: String(i) })),
-      )
+      const rows = numbered(base, 4101)
       const publish = vi.fn()
       const match = vi.fn(() => true)
       const cancel = filterHistory(rows, match, publish)

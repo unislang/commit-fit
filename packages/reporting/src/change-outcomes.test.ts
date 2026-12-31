@@ -50,6 +50,16 @@ describe('change-outcomes.ts', () => {
     reviewed: 'rules',
   }
 
+  /**
+   * Follow the first revision with a child that differs in the given fields.
+   * @param extra - Fields that distinguish the second revision.
+   * @returns Two-revision history, oldest first.
+   */
+  const followed = (extra: Partial<Commit>): Commit[] => [
+    revision,
+    { ...revision, id: '2', parents: ['1'], ...extra },
+  ]
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -203,15 +213,7 @@ describe('change-outcomes.ts', () => {
       ).toMatchObject({ rates: { edits: null } })
     })
     it('should withhold repeat and overlap rates after a generated-only change', () => {
-      const series = [
-        revision,
-        {
-          ...revision,
-          id: '2',
-          parents: ['1'],
-          files: [{ ...file, path: 'b.ts' }],
-        },
-      ]
+      const series = followed({ files: [{ ...file, path: 'b.ts' }] })
       const policy = reportingSchema.parse({
         outcomes: { artifactPaths: ['a.ts'] },
       })
@@ -227,27 +229,18 @@ describe('change-outcomes.ts', () => {
         { ...file, path: 'demo.html' },
         { ...file, binary: true },
       ]) {
-        const series = [
-          revision,
-          { ...revision, id: '2', parents: ['1'], files: [next] },
-        ]
+        const series = followed({ files: [next] })
         expect(changeOutcomes(series, series, policy).samples[0]).toMatchObject(
           { rates: { edits: null } },
         )
       }
     })
     it('should retain units, traceable review guidance and measured denominators', () => {
-      const series = [
-        revision,
-        {
-          ...revision,
-          id: '2',
-          parents: ['1'],
-          files: [{ ...file, added: 2, deleted: 6, path: 'demo.html' }],
-          added: 2,
-          deleted: 6,
-        },
-      ]
+      const series = followed({
+        files: [{ ...file, added: 2, deleted: 6, path: 'demo.html' }],
+        added: 2,
+        deleted: 6,
+      })
       const policy = reportingSchema.parse({
         outcomes: { artifactPaths: ['demo.html'] },
       })

@@ -1,7 +1,7 @@
 /** @file Test Git log parsing, figure totals and difference reports for report reconciliation. */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { analyze } from '@commit-fit/analysis'
+import { featureCommit } from './commit.fixtures.js'
 import {
   differences,
   figuresOf,
@@ -16,9 +16,16 @@ describe('reconcile.ts', () => {
   const record = '\x1e'
   const field = '\x1f'
   const none: Figures = {
-    ...{ commits: 0, authors: 0, files: 0, added: 0, deleted: 0 },
-    ...{ months: {}, folders: {}, authorCommits: {} },
-    ...{ monthLines: {}, folderLines: {} },
+    commits: 0,
+    authors: 0,
+    files: 0,
+    added: 0,
+    deleted: 0,
+    months: {},
+    folders: {},
+    authorCommits: {},
+    monthLines: {},
+    folderLines: {},
   }
 
   beforeEach(vi.clearAllMocks)
@@ -121,13 +128,7 @@ describe('reconcile.ts', () => {
 
   describe('reportFigures', () => {
     it('should total a report through the dashboard summary', () => {
-      const commit = analyze({
-        ...{ id: 'c1', parents: [], name: 'A', email: 'A@example.com' },
-        ...{ date: '2026-01-02T00:00:00+00:00', subject: 'feat: add' },
-        message: '',
-        diff: '',
-        files: [{ path: 'src/a.ts', added: 3, deleted: 1, binary: false }],
-      })
+      const commit = featureCommit('A@example.com')
       expect(reportFigures({ commits: [commit] })).toEqual({
         ...{ commits: 1, authors: 1, files: 1, added: 3, deleted: 1 },
         months: { '2026-01': 1 },

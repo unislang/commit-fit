@@ -19,14 +19,14 @@ describe('index.ts', () => {
     existsSync: vi.fn(() => false),
   }))
 
+  beforeEach(vi.clearAllMocks)
+
+  afterEach(vi.restoreAllMocks)
+
   afterAll(() => {
     vi.doUnmock('node:fs')
     vi.resetModules()
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('parseAsync', () => {
     it('should sanitize failures on stderr', async (t) => {

@@ -11,6 +11,7 @@ import {
 } from 'vitest'
 import { cacheSchema, defaults, snapshotSchema } from '@commit-fit/domain'
 import { analyze } from '@commit-fit/analysis'
+import { fixedDashboard, silentStore } from './publication.fixtures.js'
 
 describe('repository-scan.ts', async () => {
   vi.doMock('./scan-history.js', () => ({
@@ -25,15 +26,9 @@ describe('repository-scan.ts', async () => {
     }),
   }))
 
-  vi.doMock('./report-store.js', async (load) => ({
-    ...(await load<Record<string, unknown>>()),
-    save: vi.fn(),
-    saveBundle: vi.fn(),
-  }))
+  vi.doMock('./report-store.js', silentStore)
 
-  vi.doMock('@commit-fit/dashboard', () => ({
-    dashboard: vi.fn(() => '<html>fixture</html>'),
-  }))
+  vi.doMock('@commit-fit/dashboard', fixedDashboard)
 
   const { scanHistory } = await import('./scan-history.js')
 

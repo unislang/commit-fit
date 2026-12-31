@@ -3,8 +3,9 @@
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import type { ReviewItem, Reduction } from '@commit-fit/reporting'
+import { requiredWithin as required } from './element.js'
 import { reviewEvidence } from './review-evidence.js'
-import { ok as assertFixture } from 'node:assert/strict'
+import { finding, measured } from './review.fixtures.js'
 
 describe('review-evidence.ts', () => {
   const reduction: Reduction = {
@@ -17,23 +18,6 @@ describe('review-evidence.ts', () => {
     fileDelta: 14,
   }
 
-  const finding: ReviewItem = {
-    id: 'abc',
-    rule: 'Complexity increase',
-    detail: 'Check the hardest path.',
-    reason: 'Complexity grew.',
-    priority: 'Elevated',
-    severity: 'medium',
-    occurrences: 1,
-  }
-
-  const measured = {
-    basis: 'measurement' as const,
-    path: 'src/app.ts',
-    before: 5,
-    after: 16,
-  }
-
   /**
    * Create a single isolated review row using a nondefault threshold.
    * @param entry - Historical review evidence.
@@ -44,19 +28,6 @@ describe('review-evidence.ts', () => {
     const open = vi.fn()
     reviewEvidence(list, entry, undefined, 12, open)
     return { list, open }
-  }
-
-  /**
-   * Locate an element that the scenario depends on.
-   * @param root - Rendered review list.
-   * @param selector - CSS selector for the expected element.
-   * @returns The matching element.
-   * @throws If the element was not rendered.
-   */
-  function required(root: HTMLElement, selector: string) {
-    const node = root.querySelector<HTMLElement>(selector)
-    assertFixture(node, 'missing ' + selector)
-    return node
   }
 
   beforeEach(vi.clearAllMocks)

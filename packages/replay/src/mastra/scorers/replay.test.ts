@@ -9,44 +9,24 @@ describe('replay.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('acceptanceScorer.run', () => {
-    it('should score both acceptance and partial reference agreement', async () => {
-      expect(
-        (
-          await acceptanceScorer.run({
-            input: 'task',
-            output: { completed: true, changed: true, passed: false },
-          })
-        ).score,
-      ).toBe(0)
-      expect(
-        (await referenceScorer.run({ input: 'task', output: [true, false] }))
-          .score,
-      ).toBe(0.5)
+    it.each([
+      [{ completed: true, changed: true, passed: false }, 0],
+      [{ completed: false, changed: true, passed: true }, 0],
+      [{ completed: true, changed: false, passed: true }, 0],
+      [{ completed: true, changed: true, passed: true }, 1],
+    ])('should score %o as %i', async (output, score) => {
+      const result = await acceptanceScorer.run({ input: 'task', output })
+      expect(result.score).toBe(score)
+    })
+  })
 
-      expect(
-        (
-          await acceptanceScorer.run({
-            input: 'task',
-            output: { completed: false, changed: true, passed: true },
-          })
-        ).score,
-      ).toBe(0)
-      expect(
-        (
-          await acceptanceScorer.run({
-            input: 'task',
-            output: { completed: true, changed: false, passed: true },
-          })
-        ).score,
-      ).toBe(0)
-      expect(
-        (
-          await acceptanceScorer.run({
-            input: 'task',
-            output: { completed: true, changed: true, passed: true },
-          })
-        ).score,
-      ).toBe(1)
+  describe('referenceScorer.run', () => {
+    it('should score partial reference agreement', async () => {
+      const result = await referenceScorer.run({
+        input: 'task',
+        output: [true, false],
+      })
+      expect(result.score).toBe(0.5)
     })
   })
 })

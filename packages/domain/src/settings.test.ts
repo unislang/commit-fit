@@ -24,12 +24,17 @@ describe('settings.ts', () => {
     })
 
     it('should measure JavaScript, TypeScript, Python and Go by default', () => {
-      expect(defaults.analysis.complexity.languages).toEqual([
-        { match: '**/*.{js,mjs,cjs,jsx}', syntax: 'jsx' },
-        { match: '**/*.{ts,mts,cts}', syntax: 'ts' },
-        { match: '**/*.tsx', syntax: 'tsx' },
-        { match: '**/*.py', syntax: 'python' },
-        { match: '**/*.go', syntax: 'go' },
+      const rules = defaults.analysis.complexity.languages.map((rule) => [
+        rule.syntax,
+        rule.match,
+        Object.keys(rule).length,
+      ])
+      expect(rules).toEqual([
+        ['jsx', '**/*.{js,mjs,cjs,jsx}', 2],
+        ['ts', '**/*.{ts,mts,cts}', 2],
+        ['tsx', '**/*.tsx', 2],
+        ['python', '**/*.py', 2],
+        ['go', '**/*.go', 2],
       ])
     })
 

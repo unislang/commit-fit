@@ -34,3 +34,13 @@ export function functionNames() {
     current: () => stack.at(-1) ?? '(module)',
   }
 }
+
+/**
+ * Add one path to a function's cyclomatic score, starting from one for a
+ * scope that has no score yet.
+ * @param scores - Cyclomatic scores by scoped function name.
+ * @param scope - Name of the function that holds the decision.
+ */
+export function addPath(scores: Map<string, number>, scope: string) {
+  scores.set(scope, (scores.get(scope) ?? 1) + 1)
+}

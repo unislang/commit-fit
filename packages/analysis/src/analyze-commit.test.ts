@@ -55,18 +55,19 @@ describe('analyze-commit.ts', () => {
   })
 
   describe('analyze', () => {
+    const base = {
+      id: 'a',
+      email: '',
+      name: 'User',
+      parents: [],
+      date: 'today',
+      message: '',
+      subject: '',
+      diff: '',
+      files: [],
+    }
+
     it('should select types and scopes across subjects, folders and file kinds', () => {
-      const base = {
-        id: 'a',
-        email: '',
-        name: 'User',
-        parents: [],
-        date: 'today',
-        message: '',
-        subject: '',
-        diff: '',
-        files: [],
-      }
       const fileA = { path: 'a', added: 1, deleted: 0, binary: false }
       const scanned = patchReader([fileA], 0).result()
       assert.throws(
@@ -304,16 +305,6 @@ describe('analyze-commit.ts', () => {
       assert.equal(analyze({ ...patch, files: [] }).scope, 'repo')
     })
     it('should keep a meaningful title ending and never splits a surrogate in a long token', () => {
-      const base = {
-        id: 'a',
-        email: '',
-        name: 'User',
-        parents: [],
-        date: 'today',
-        message: '',
-        diff: '',
-        files: [],
-      }
       const subject =
         'refactor(analysis): simplify top findings and retain elevated residual risk'
       const title = analyze({ ...base, subject }).title

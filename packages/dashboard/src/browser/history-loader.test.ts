@@ -76,23 +76,15 @@ describe('history-loader.ts', () => {
       expect(concealed()).toBe(false)
       expect(document.querySelector('script')).toBeNull()
       expect(document.querySelector('[role="status"]')).toBeNull()
-      expect(ready).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({
-          commits: [
-            { ...row, id: '0' },
-            { ...row, id: '1' },
-          ],
-        }),
-      )
+      const loaded: unknown = expect.objectContaining({
+        commits: [
+          { ...row, id: '0' },
+          { ...row, id: '1' },
+        ],
+      })
+      expect(ready).toHaveBeenCalledExactlyOnceWith(loaded)
       await loadHistory(header, ready)
-      expect(ready).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({
-          commits: [
-            { ...row, id: '0' },
-            { ...row, id: '1' },
-          ],
-        }),
-      )
+      expect(ready).toHaveBeenCalledExactlyOnceWith(loaded)
       expect(alert()).toContain('Regenerate')
     })
   })

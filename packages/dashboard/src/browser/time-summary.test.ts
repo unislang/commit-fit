@@ -2,22 +2,8 @@
 /** @file Check missing measurements, real zeroes and selected row bindings. */
 import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
 import { describeMovement, readout, periodTable } from './time-summary.js'
-import type { Period } from '@commit-fit/reporting'
+import { emptyPeriod as point } from './period.fixtures.js'
 describe('time-summary.ts', () => {
-  const point: Period = {
-    date: '2025-01',
-    rows: [],
-    selected: [],
-    eligible: 0,
-    open: 0,
-    low: 0,
-    high: 0,
-    close: null,
-    average: null,
-    increases: 0,
-    decreases: 0,
-    reversal: 0,
-  }
   beforeEach(vi.clearAllMocks)
   afterEach(vi.restoreAllMocks)
   describe('periodTable', () => {

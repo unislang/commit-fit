@@ -10,44 +10,17 @@ import {
   it,
   vi,
 } from 'vitest'
-import { createRequire } from 'node:module'
-import { Language, Parser, type Node, type Tree } from 'web-tree-sitter'
 import {
   bindingName,
   parentOf,
   treeSitterContract,
 } from './tree-sitter-contract.js'
 import { parametersOf } from './tree-sitter-binding.js'
+import { first, grammarSession } from './tree-sitter.fixtures.js'
 
 describe('tree-sitter-contract.ts', () => {
-  const trees: Tree[] = []
-  let parser: Parser
-
-  /**
-   * Parse TypeScript and keep the tree for cleanup.
-   * @param source - Source text.
-   * @returns Program node.
-   * @throws When the grammar cannot produce a tree.
-   */
-  function parse(source: string) {
-    const tree = parser.parse(source)
-    if (!tree) throw Error('No tree')
-    trees.push(tree)
-    return tree.rootNode
-  }
-
-  /**
-   * Find the first named node of a type in document order.
-   * @param root - Subtree to search.
-   * @param type - Node type.
-   * @returns The node.
-   * @throws When no node has the type.
-   */
-  function first(root: Node, type: string) {
-    const [node] = root.descendantsOfType(type)
-    if (!node) throw Error('No ' + type)
-    return node
-  }
+  const typescript = grammarSession('typescript')
+  const { parse } = typescript
 
   /**
    * Read the missing documentation of the first function of a type after
@@ -72,18 +45,8 @@ describe('tree-sitter-contract.ts', () => {
     return [...contract.missing('documentation')].sort()
   }
 
-  beforeAll(async () => {
-    await Parser.init()
-    const path = createRequire(import.meta.url).resolve(
-      'tree-sitter-typescript/tree-sitter-typescript.wasm',
-    )
-    parser = new Parser()
-    parser.setLanguage(await Language.load(path))
-  })
-  afterAll(() => {
-    for (const tree of trees) tree.delete()
-    parser.delete()
-  })
+  beforeAll(typescript.open)
+  afterAll(typescript.close)
   beforeEach(vi.clearAllMocks)
   afterEach(vi.restoreAllMocks)
 

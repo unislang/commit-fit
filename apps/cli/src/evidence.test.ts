@@ -1,12 +1,12 @@
 /** @file Test external evidence validation and scope. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Report } from '@commit-fit/domain'
 import { analyze } from '@commit-fit/analysis'
 import { attachEvidence } from './evidence.js'
+import { scratch } from './workspace.fixtures.js'
 
 describe('evidence.ts', () => {
   beforeEach(vi.clearAllMocks)
@@ -15,10 +15,7 @@ describe('evidence.ts', () => {
 
   describe('attachEvidence', () => {
     it('should check provenance and exclude generated code from imported experiments', (t) => {
-      const directory = mkdtempSync(join(tmpdir(), 'cf-import-'))
-      t.onTestFinished(() => {
-        rmSync(directory, { recursive: true, force: true })
-      })
+      const directory = scratch(t, 'cf-import-')
       const evidence = join(directory, 'events.json'),
         replay = join(directory, 'replay.json')
       const report: Report = {

@@ -3,23 +3,11 @@
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
+import { requiredWithin as required } from './element.js'
 import { reviewQueue } from './review-queue.js'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('review-queue.ts', () => {
-  /**
-   * Locate an element that the scenario depends on.
-   * @param root - Rendered review panel.
-   * @param selector - CSS selector for the expected element.
-   * @returns The matching element.
-   * @throws If the element was not rendered.
-   */
-  function required(root: HTMLElement, selector: string) {
-    const node = root.querySelector<HTMLElement>(selector)
-    assertFixture(node, 'missing ' + selector)
-    return node
-  }
-
   /**
    * Locate the first two buttons of a paired control.
    * @param root - Rendered review panel.

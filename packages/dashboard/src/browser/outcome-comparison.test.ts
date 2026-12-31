@@ -3,8 +3,8 @@
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import type { Outcome } from '@commit-fit/reporting'
+import { requiredWithin as find } from './element.js'
 import { comparisons } from './outcome-comparison.js'
-import { ok as assertFixture } from 'node:assert/strict'
 
 describe('outcome-comparison.ts', () => {
   const base: Outcome = {
@@ -18,19 +18,6 @@ describe('outcome-comparison.ts', () => {
     action: 'Inspect changes',
     samples: 10,
     minimum: 3,
-  }
-
-  /**
-   * Find a rendered element that the scenario requires.
-   * @param host - Rendered comparison region.
-   * @param selector - CSS selector for the element.
-   * @returns The first matching element.
-   * @throws When nothing matches.
-   */
-  function find(host: HTMLElement, selector: string) {
-    const node = host.querySelector<HTMLElement>(selector)
-    assertFixture(node, 'Missing ' + selector)
-    return node
   }
 
   beforeEach(vi.clearAllMocks)

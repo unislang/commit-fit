@@ -1,12 +1,12 @@
 /** @file Validate shared budget admission, isolation and real CLI process coordination. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { cacheSchema } from '@commit-fit/domain'
 import { quota } from './quota.js'
+import { scratch } from '../workspace.fixtures.js'
 
 describe('quota.ts', () => {
   beforeEach(vi.clearAllMocks)
@@ -15,10 +15,7 @@ describe('quota.ts', () => {
 
   describe('quota', () => {
     it('should recheck the deadline after sleeping and isolate hosts, groups and transports', async (t) => {
-      const directory = mkdtempSync(join(tmpdir(), 'cf-wait-'))
-      t.onTestFinished(() => {
-        rmSync(directory, { recursive: true, force: true })
-      })
+      const directory = scratch(t, 'cf-wait-')
       const config = cacheSchema.parse({ directory })
       const a = quota(config, 'host', 'rest')
       const b = quota(config, 'host', 'rest')
@@ -44,10 +41,7 @@ describe('quota.ts', () => {
       expect(wait).toHaveBeenCalledTimes(2)
     })
     it('should honor cooldowns across CLI processes', async (t) => {
-      const directory = mkdtempSync(join(tmpdir(), 'cf-multi-'))
-      t.onTestFinished(() => {
-        rmSync(directory, { recursive: true, force: true })
-      })
+      const directory = scratch(t, 'cf-multi-')
       const cache = cacheSchema.parse({ directory })
       const hostname = 'github.invalid'
       await quota(cache, hostname, 'rest').defer(60000)

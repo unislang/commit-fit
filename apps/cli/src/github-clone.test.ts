@@ -10,30 +10,19 @@ import {
   expect,
 } from 'vitest'
 import { existsSync, mkdirSync } from 'node:fs'
-import { githubSchema } from '@commit-fit/domain'
+import {
+  enterprise as config,
+  mockedTransport,
+  restoreTransport,
+  throttled as limited,
+} from './github.fixtures.js'
 
 describe('github-clone.ts', async () => {
   const invoke = vi.fn()
 
-  vi.doMock('node:child_process', () => ({ spawnSync: invoke }))
+  const cloneTransport = await mockedTransport(invoke)
 
-  const { cloneTransport } = await import('./github-clone.js')
-
-  afterAll(() => {
-    vi.doUnmock('node:child_process')
-    vi.resetModules()
-  })
-
-  const config = githubSchema.parse({
-    auth: 'oauth',
-    executable: 'my-gh',
-    hostname: 'example.org',
-  })
-
-  const limited = {
-    status: 1,
-    stderr: 'fatal: private: The requested URL returned error: 429',
-  }
+  afterAll(restoreTransport)
 
   beforeEach(vi.clearAllMocks)
 

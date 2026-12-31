@@ -1,7 +1,7 @@
 /** @file Test scoped function naming shared by the Babel and tree-sitter walks. */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { functionNames } from './function-names.js'
+import { addPath, functionNames } from './function-names.js'
 
 describe('function-names.ts', () => {
   beforeEach(vi.clearAllMocks)
@@ -28,6 +28,28 @@ describe('function-names.ts', () => {
       names.leave()
       names.leave()
       expect(names.current()).toBe('(module)')
+    })
+  })
+
+  describe('addPath', () => {
+    it('should start an unscored scope at one before adding the path', () => {
+      const scores = new Map<string, number>()
+      addPath(scores, 'f')
+      expect(scores).toEqual(new Map([['f', 2]]))
+    })
+
+    it('should add one path to a scored scope and leave the others', () => {
+      const scores = new Map([
+        ['f', 3],
+        ['g', 1],
+      ])
+      addPath(scores, 'f')
+      expect(scores).toEqual(
+        new Map([
+          ['f', 4],
+          ['g', 1],
+        ]),
+      )
     })
   })
 })

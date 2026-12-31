@@ -10,63 +10,27 @@ import {
   it,
   vi,
 } from 'vitest'
-import { createRequire } from 'node:module'
-import { Language, Parser, type Node, type Tree } from 'web-tree-sitter'
 import { grammarReader, lines } from './tree-sitter-adapter.js'
 import { pythonLanguage } from './tree-sitter-python.js'
 import { typescriptLanguage } from './tree-sitter-binding.js'
+import { first, grammarSession } from './tree-sitter.fixtures.js'
 
 describe('tree-sitter-adapter.ts', () => {
-  const trees: Tree[] = []
+  const sources = {
+    python: grammarSession('python'),
+    typescript: grammarSession('typescript'),
+  }
   const python = grammarReader(pythonLanguage)
   const typescript = grammarReader(typescriptLanguage)
-  let parser: Parser
-  let grammars: { python: Language; typescript: Language }
-
-  /**
-   * Parse source with one grammar and keep the tree for cleanup.
-   * @param source - Source text.
-   * @param grammar - Grammar to use.
-   * @returns Program node.
-   * @throws When the grammar cannot produce a tree.
-   */
-  function parse(source: string, grammar: keyof typeof grammars = 'python') {
-    parser.setLanguage(grammars[grammar])
-    const tree = parser.parse(source)
-    if (!tree) throw Error('No tree')
-    trees.push(tree)
-    return tree.rootNode
-  }
-
-  /**
-   * Find the first named node of a type in document order.
-   * @param root - Subtree to search.
-   * @param type - Node type.
-   * @returns The node.
-   * @throws When no node has the type.
-   */
-  function first(root: Node, type: string) {
-    const [node] = root.descendantsOfType(type)
-    if (!node) throw Error('No ' + type)
-    return node
-  }
+  const { parse } = sources.python
 
   beforeAll(async () => {
-    const require = createRequire(import.meta.url)
-    await Parser.init()
-    parser = new Parser()
-    grammars = {
-      python: await Language.load(
-        require.resolve('tree-sitter-python/tree-sitter-python.wasm'),
-      ),
-      typescript: await Language.load(
-        require.resolve('tree-sitter-typescript/tree-sitter-typescript.wasm'),
-      ),
-    }
+    await sources.python.open()
+    await sources.typescript.open()
   })
   afterAll(() => {
-    for (const tree of trees) tree.delete()
-    parser.delete()
+    sources.python.close()
+    sources.typescript.close()
   })
   beforeEach(vi.clearAllMocks)
   afterEach(vi.restoreAllMocks)
@@ -138,7 +102,7 @@ describe('tree-sitter-adapter.ts', () => {
     ] as const)(
       'should follow a TypeScript else-if chain in %j',
       (source, count) => {
-        const head = first(parse(source, 'typescript'), 'if_statement')
+        const head = first(sources.typescript.parse(source), 'if_statement')
         expect(typescript.childrenOf(head, 'branch')).toBe(count)
       },
     )
@@ -152,18 +116,19 @@ describe('tree-sitter-adapter.ts', () => {
     })
 
     it('should read a contract only from functions of a grammar that has one', () => {
-      const root = parse(
+      const root = sources.typescript.parse(
         '/** Run. */\nfunction f(a) { for (;;) {} }',
-        'typescript',
       )
-      const adapter = typescript.adapter('named')
-      const contract = adapter.contract(
+      const reader = typescript.adapter('named')
+      const documented = reader.contract(
         first(root, 'function_declaration'),
         undefined,
       )
-      expect(contract?.missing('documentation')).toEqual(new Set(['@param a']))
+      expect(documented?.missing('documentation')).toEqual(
+        new Set(['@param a']),
+      )
       expect(
-        adapter.contract(first(root, 'for_statement'), undefined),
+        reader.contract(first(root, 'for_statement'), undefined),
       ).toBeUndefined()
     })
 

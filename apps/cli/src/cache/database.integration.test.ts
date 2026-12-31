@@ -1,11 +1,11 @@
 /** @file Exercise transaction cleanup, independent leases and local storage confinement. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdtempSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { cacheSchema } from '@commit-fit/domain'
 import { exclusive, withDatabase, cacheRoot } from './database.js'
+import { scratch } from '../workspace.fixtures.js'
 
 describe('database.ts', () => {
   beforeEach(vi.clearAllMocks)
@@ -14,10 +14,7 @@ describe('database.ts', () => {
 
   describe('withDatabase', () => {
     it('should roll back failed operations and release the writer lock for the next connection', async (t) => {
-      const directory = mkdtempSync(join(tmpdir(), 'cf-state-'))
-      t.onTestFinished(() => {
-        rmSync(directory, { recursive: true, force: true })
-      })
+      const directory = scratch(t, 'cf-state-')
       const config = cacheSchema.parse({ directory, lockTimeoutMs: 20 })
       await withDatabase(config, 'fixture', async (db) => {
         db.exec('CREATE TABLE data (value TEXT)')
@@ -52,10 +49,7 @@ describe('database.ts', () => {
 
   describe('cacheRoot', () => {
     it('should refuse linked version directories and database files', async (t) => {
-      const directory = mkdtempSync(join(tmpdir(), 'cf-link-'))
-      t.onTestFinished(() => {
-        rmSync(directory, { recursive: true, force: true })
-      })
+      const directory = scratch(t, 'cf-link-')
       const target = mkdtempSync(join(directory, 'target-'))
       const config = cacheSchema.parse({ directory })
       symlinkSync(target, join(directory, 'v1'), 'junction')

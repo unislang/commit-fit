@@ -7,6 +7,7 @@ import {
   type Report,
   type ChangedFile,
 } from '@commit-fit/domain'
+import { commitTimes } from './commit-time.js'
 import { acceptedQualityStatuses } from './diagnostics.js'
 
 export type Observation = {
@@ -277,9 +278,7 @@ export function lateFailures(
   )
   const failures = { security: new Set<string>(), safety: new Set<string>() }
   if (!events.length) return failures
-  const scanned = new Map(
-    report.commits.map((c) => [c.id, Date.parse(c.committedAt ?? c.date)]),
-  )
+  const scanned = commitTimes(report.commits)
   const current = events.filter(
     (event) =>
       Date.parse(event.date) > start && observable(event, scanned, end),

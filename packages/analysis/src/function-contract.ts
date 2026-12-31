@@ -1,6 +1,7 @@
 /** @file Read callable signatures and JSDoc from the existing syntax traversal. */
 import * as ast from '@babel/types'
 import type { DocumentationMode } from '@commit-fit/domain'
+import { declaredGaps } from './jsdoc-gaps.js'
 
 export type Parents = readonly { node: ast.Node }[]
 
@@ -171,44 +172,6 @@ function contractText(target: ast.Node | undefined, fn: ast.Function) {
 }
 
 /**
- * List the simply named parameters that the JSDoc does not describe.
- * @param text - Normalized JSDoc text.
- * @param params - Runtime parameters in declaration order.
- * @returns A missing `@param` element for each undocumented name.
- */
-function undocumentedParameters(
-  text: string,
-  params: readonly (ast.FunctionParameter | ast.TSParameterProperty)[],
-) {
-  const names = new Set(
-    Array.from(
-      text.matchAll(
-        /(?:^|\s)@param\s+(?:\{[^}]*\}\s*)?\[?(?:\.\.\.)?([\w$]+)/g,
-      ),
-      (m) => m[1],
-    ),
-  )
-  return params.flatMap((param) => {
-    const name = bindingName(param)
-    return name && !names.has(name) ? ['@param ' + name] : []
-  })
-}
-
-/**
- * List the contract elements that the signature alone shows to be missing.
- * @param text - Normalized JSDoc text.
- * @param params - Runtime parameters in declaration order.
- * @returns A missing description, then missing parameters in order.
- */
-function declaredGaps(
-  text: string,
-  params: readonly (ast.FunctionParameter | ast.TSParameterProperty)[],
-) {
-  const summary = !text || text.startsWith('@') ? ['description'] : []
-  return [...summary, ...undocumentedParameters(text, params)]
-}
-
-/**
  * Recognize a return statement that yields a value.
  * @param node - Node in the current lexical scope.
  * @returns Whether the node returns an argument.
@@ -269,7 +232,8 @@ export function functionContract(
   const params = runtimeParameters(fn)
   const target = owner(fn, parents, mode)
   const text = contractText(target, fn)
-  const missing = new Set(target ? declaredGaps(text, params) : [])
+  const gaps = target ? declaredGaps(text, params, bindingName) : []
+  const missing = new Set(gaps)
   const pending = target
     ? effects.filter((effect) => !effect.documented.test(text))
     : []

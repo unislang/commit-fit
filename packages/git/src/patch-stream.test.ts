@@ -21,6 +21,11 @@ describe('patch-stream.ts', async () => {
 
   const { diffArgs, streamDiff } = await import('./patch-stream.js')
 
+  afterAll(() => {
+    vi.doUnmock('node:child_process')
+    vi.resetModules()
+  })
+
   const base = [
     'diff-tree',
     '--no-commit-id',
@@ -54,11 +59,6 @@ describe('patch-stream.ts', async () => {
     spawn.mockReturnValue(child)
     return child
   }
-
-  afterAll(() => {
-    vi.doUnmock('node:child_process')
-    vi.resetModules()
-  })
 
   beforeEach(vi.clearAllMocks)
 

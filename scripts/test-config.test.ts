@@ -7,7 +7,7 @@ describe('test-config.ts', () => {
   beforeEach(vi.clearAllMocks)
   afterEach(vi.restoreAllMocks)
   describe('configuration', () => {
-    it('should retain the intended verification policy', () => {
+    it('should enforce per-file coverage thresholds across both projects', () => {
       const settings = { ...config.test }
       const coverage = { ...settings.coverage }
       expect(coverage.thresholds).toMatchObject({

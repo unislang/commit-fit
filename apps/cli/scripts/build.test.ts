@@ -64,15 +64,15 @@ describe('build.ts', async () => {
 
   const { copyFileSync, chmodSync, writeFileSync } = await import('node:fs')
 
+  beforeEach(vi.clearAllMocks)
+
+  afterEach(vi.restoreAllMocks)
+
   afterAll(() => {
     vi.doUnmock('esbuild')
     vi.doUnmock('node:fs')
     vi.resetModules()
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('build', () => {
     it('should bundle offline tools, leave AI optional and exclude developer files', async () => {

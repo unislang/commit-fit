@@ -9,13 +9,12 @@ import {
   vi,
   expect,
 } from 'vitest'
-import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { cacheSchema, defaults } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
+import { gitIn, scratch } from './workspace.fixtures.js'
 
 describe('scan-history.ts', async () => {
   const generate = vi.fn()
@@ -47,23 +46,13 @@ describe('scan-history.ts', async () => {
 
   describe('scanHistory', () => {
     it('should resume completed work and rebuild only reachable aggregate evidence', async (t) => {
-      const cwd = mkdtempSync(join(tmpdir(), 'cf-resume-'))
-      t.onTestFinished(() => {
-        rmSync(cwd, { recursive: true, force: true })
-      })
+      const cwd = scratch(t, 'cf-resume-')
       const cache = cacheSchema.parse({
         directory: join(cwd, 'cache'),
         reviews: true,
       })
       const settings = { ...defaults, cache }
-      /**
-       * Run Git in the test worktree.
-       * @param args - Git arguments.
-       * @returns Trimmed command output.
-       * @throws For fixture Git failures.
-       */
-      const git = (...args: string[]) =>
-        execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
+      const git = gitIn(cwd)
       git('init', '-q', '-b', 'main')
       git('config', 'user.email', 'a@example.com')
       git('config', 'user.name', 'A')
@@ -111,17 +100,14 @@ describe('scan-history.ts', async () => {
       expect(repeat.commits).toEqual(resumed.commits)
       expect(repeat.projects).toEqual(resumed.projects)
       expect(repeat.revisions).toMatchObject([{ name: 'release' }])
-      const updated = await scanHistory(
-        cwd,
-        {
-          ...options,
-          settings: {
-            ...settings,
-            analysis: { ...settings.analysis, largePatch: 1 },
-          },
+      const narrow = {
+        ...options,
+        settings: {
+          ...settings,
+          analysis: { ...settings.analysis, largePatch: 1 },
         },
-        vi.fn(),
-      )
+      }
+      const updated = await scanHistory(cwd, narrow, vi.fn())
       expect(updated.reuse).toEqual({
         commits: 0,
         reviews: 2,
@@ -217,13 +203,7 @@ describe('scan-history.ts', async () => {
       })
       const partial = await scanHistory(
         join(cwd, 'shallow.git'),
-        {
-          ...options,
-          settings: {
-            ...settings,
-            analysis: { ...settings.analysis, largePatch: 1 },
-          },
-        },
+        narrow,
         vi.fn(),
       )
       expect(partial.reuse).toMatchObject({ requests: 0 })

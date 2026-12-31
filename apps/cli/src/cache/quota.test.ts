@@ -8,6 +8,7 @@ import {
   expect,
   vi,
 } from 'vitest'
+import { ok as assertFixture } from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { cacheSchema } from '@commit-fit/domain'
 
@@ -34,6 +35,19 @@ describe('quota.ts', async () => {
 
   let db: DatabaseSync
 
+  /**
+   * Require a limit to refuse a wait budget one millisecond short of its deadline.
+   * @param limit - Limit deferred by fifty milliseconds.
+   * @throws If the limit admits the request or sleeps first.
+   */
+  async function expectRefusal(limit: ReturnType<typeof quota>) {
+    const wait = vi.fn()
+    await expect(limit.enter(0, 49, wait)).rejects.toThrow(
+      'exceeds the wait budget',
+    )
+    expect(wait).toHaveBeenCalledTimes(0)
+  }
+
   beforeEach(() => {
     db = new DatabaseSync(':memory:')
   })
@@ -55,13 +69,9 @@ describe('quota.ts', async () => {
     })
     it('should reject a delay beyond the caller budget before sleeping', async () => {
       vi.spyOn(Date, 'now').mockReturnValue(100)
-      const wait = vi.fn()
       const limit = quota(settings, 'example.org', 'git')
       await limit.defer(50)
-      await expect(limit.enter(0, 49, wait)).rejects.toThrow(
-        'exceeds the wait budget',
-      )
-      expect(wait).toHaveBeenCalledTimes(0)
+      await expectRefusal(limit)
     })
   })
 
@@ -74,17 +84,14 @@ describe('quota.ts', async () => {
     })
     it('should publish deadlines when coordination is enabled', async () => {
       vi.spyOn(Date, 'now').mockReturnValue(100)
-      const wait = vi.fn()
       const limit = sharedQuota(
         { ...settings, coordinate: true },
         'example.org',
         'git',
       )
-      await limit?.defer(50)
-      await expect(limit?.enter(0, 49, wait)).rejects.toThrow(
-        'exceeds the wait budget',
-      )
-      expect(wait).toHaveBeenCalledTimes(0)
+      assertFixture(limit, 'Expected a coordinated limit')
+      await limit.defer(50)
+      await expectRefusal(limit)
     })
   })
 })

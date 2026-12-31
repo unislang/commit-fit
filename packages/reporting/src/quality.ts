@@ -1,6 +1,7 @@
 /** @file Aggregate chronological quality observations into calendar periods and moving averages. */
 
 import type { Commit } from '@commit-fit/domain'
+import { sum } from './sum.js'
 
 export type QualityMeasure =
   | 'Cyclomatic complexity'
@@ -107,15 +108,6 @@ function ordinal(date: string) {
   if (date.length === 4) return Number(date)
   if (date.length === 10) return Date.parse(date) / 86400000
   return Number(date.slice(0, 4)) * 12 + Number(date.slice(5))
-}
-
-/**
- * Add a list of numbers.
- * @param values - Numbers to add.
- * @returns Their total, or zero for an empty list.
- */
-function sum(values: number[]) {
-  return values.reduce((total, value) => total + value, 0)
 }
 
 /**

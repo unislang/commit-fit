@@ -18,6 +18,11 @@ describe('connection.ts', async () => {
 
   const { connection } = await import('./connection.js')
 
+  afterAll(() => {
+    vi.doUnmock('node:child_process')
+    vi.resetModules()
+  })
+
   const options = { ...defaults.git, executable: 'git-test', maxBuffer: 64 }
 
   /**
@@ -34,11 +39,6 @@ describe('connection.ts', async () => {
       status,
     }
   }
-
-  afterAll(() => {
-    vi.doUnmock('node:child_process')
-    vi.resetModules()
-  })
 
   beforeEach(vi.clearAllMocks)
 

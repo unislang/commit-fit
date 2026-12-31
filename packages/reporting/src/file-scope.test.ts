@@ -2,9 +2,18 @@
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import type { Commit, Finding } from '@commit-fit/domain'
+import { revision } from './commit.fixtures.js'
 import { locatedPaths, scopeCommit } from './file-scope.js'
 
 describe('file-scope.ts', () => {
+  const base = revision('id', 'today', [], {
+    name: 'a',
+    email: '',
+    title: 'a',
+    subject: '',
+    feature: 'x',
+  })
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -34,20 +43,7 @@ describe('file-scope.ts', () => {
         })),
       ]
       const c: Commit = {
-        id: 'id',
-        name: 'a',
-        author: 'a',
-        email: '',
-        date: 'today',
-        parents: [],
-        title: 'a',
-        subject: '',
-        type: 'feat',
-        scope: '',
-        summary: '',
-        feature: 'x',
-        reviewed: 'rules',
-        links: [],
+        ...base,
         added: 6,
         deleted: 2,
         files: [
@@ -93,26 +89,6 @@ describe('file-scope.ts', () => {
 
   describe('locatedPaths', () => {
     const finding: Finding = { severity: 'medium', rule: 'audit', detail: 'x' }
-    const base: Commit = {
-      id: 'id',
-      name: 'a',
-      author: 'a',
-      email: '',
-      date: 'today',
-      parents: [],
-      title: 'a',
-      subject: '',
-      type: 'feat',
-      scope: '',
-      summary: '',
-      feature: 'x',
-      reviewed: 'rules',
-      links: [],
-      added: 0,
-      deleted: 0,
-      files: [],
-      findings: [],
-    }
 
     it('should list each located path once and skip whole-commit findings', () => {
       const located = {

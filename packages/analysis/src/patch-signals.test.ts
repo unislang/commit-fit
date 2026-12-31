@@ -3,7 +3,7 @@
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { defaults, type SourcePair } from '@commit-fit/domain'
 import { analyze } from './analyze-commit.js'
-import { patchSignals } from './patch-signals.js'
+import { dialectOf, dialectPlugins, patchSignals } from './patch-signals.js'
 
 describe('patch-signals.ts', () => {
   /**
@@ -63,6 +63,40 @@ describe('patch-signals.ts', () => {
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
+
+  describe('dialectPlugins', () => {
+    it.each([
+      ['js', []],
+      ['jsx', ['jsx']],
+      ['ts', ['typescript']],
+      ['tsx', ['typescript', 'jsx']],
+    ] as const)('should parse %s with %j', (syntax, expected) => {
+      expect(dialectPlugins[syntax]).toEqual(expected)
+    })
+  })
+
+  describe('dialectOf', () => {
+    const languages = [
+      { match: '**/*.py', syntax: 'python' },
+      { match: '**/*.tsx', syntax: 'tsx' },
+      { match: '**/*.ts*', syntax: 'ts' },
+    ] as const
+
+    it.each([
+      ['src/view.tsx', 'tsx'],
+      ['src/main.ts', 'ts'],
+      ['job.py', undefined],
+      ['README.md', undefined],
+    ] as const)('should read the dialect of %s as %s', (path, expected) => {
+      const matches = vi.fn((candidate: string, globs: string[]) =>
+        globs.some((glob) =>
+          candidate.endsWith(glob.replace('**/*', '').replace('*', '')),
+        ),
+      )
+      expect(dialectOf(path, languages, matches)).toBe(expected)
+      expect(matches).toHaveBeenCalledWith(path, ['**/*.py'])
+    })
+  })
 
   describe('patchSignals', () => {
     it('should reject non-progressing syntax batches', () => {

@@ -44,6 +44,18 @@ describe('vitals-panel.ts', () => {
     ...extra,
   })
 
+  /**
+   * Draw a window of signals into a detached host.
+   * @param window - Signals and the compared dates.
+   * @returns Host element and the drill-down spy.
+   */
+  const draw = (window: Vitals) => {
+    const root = document.createElement('div')
+    const open = vi.fn()
+    drawVitals(root, window, open)
+    return { root, open }
+  }
+
   beforeEach(vi.clearAllMocks)
   afterEach(vi.restoreAllMocks)
 
@@ -80,13 +92,8 @@ describe('vitals-panel.ts', () => {
 
   describe('drawVitals', () => {
     it('should show the value, comparison, trend and evidence for each signal', () => {
-      const root = document.createElement('div')
-      const open = vi.fn()
-
-      drawVitals(
-        root,
+      const { root, open } = draw(
         data([vital(), vital({ key: 'size', commits: ['a'], series: [] })]),
-        open,
       )
 
       const tiles = [...root.querySelectorAll('.vital')]
@@ -114,9 +121,7 @@ describe('vitals-panel.ts', () => {
     })
 
     it('should mark unmeasured signals and update in place', () => {
-      const root = document.createElement('div')
-      const open = vi.fn()
-      drawVitals(root, data([vital()], { days: 1 }), open)
+      const { root, open } = draw(data([vital()], { days: 1 }))
 
       drawVitals(
         root,

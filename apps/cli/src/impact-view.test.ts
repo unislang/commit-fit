@@ -1,7 +1,12 @@
 /** @file Check terminal and Mermaid output on large and untrusted paths. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
-import { changeImpact, CoverageStatus, importGraph } from '@commit-fit/analysis'
+import {
+  changeImpact,
+  CoverageStatus,
+  importGraph,
+  type ImpactModule,
+} from '@commit-fit/analysis'
 import { defaults } from '@commit-fit/domain'
 import { diagram, describeImpact } from './impact-view.js'
 
@@ -33,6 +38,18 @@ describe('impact-view.ts', () => {
       ['1.ts', new Map([[1, 1]])],
     ]),
   )
+
+  /**
+   * Narrow the impact to its first module and describe how a test reaches it.
+   * @param change - Fields that replace those of the first module.
+   * @returns Impact holding only the changed module.
+   */
+  function firstModule(change: Partial<ImpactModule>) {
+    return {
+      ...impact,
+      modules: impact.modules.slice(0, 1).map((row) => ({ ...row, ...change })),
+    }
+  }
 
   beforeEach(vi.clearAllMocks)
 
@@ -108,9 +125,7 @@ describe('impact-view.ts', () => {
   describe('diagram', () => {
     it('should include test candidates and missed additions in both renderers', () => {
       const r = {
-        ...impact,
-        modules: impact.modules.slice(0, 1).map((row) => ({
-          ...row,
+        ...firstModule({
           testVia: 'ui.test.ts',
           coverage: {
             status: CoverageStatus.Partial as const,
@@ -119,7 +134,7 @@ describe('impact-view.ts', () => {
             missedAdded: [7],
             added: 1,
           },
-        })),
+        }),
         tests: [{ path: 'ui.test.ts', distance: 1, via: root, changed: true }],
       }
       expect(diagram(r)).toContain('style n0 ')
@@ -133,12 +148,7 @@ describe('impact-view.ts', () => {
     })
     it('should retain both ends of long paths and distinguish unmeasured test links', () => {
       const long = `src/${'nested/'.repeat(14)}reader.ts`
-      const r = {
-        ...impact,
-        modules: impact.modules
-          .slice(0, 1)
-          .map((row) => ({ ...row, path: long, testVia: 'reader.test.ts' })),
-      }
+      const r = firstModule({ path: long, testVia: 'reader.test.ts' })
       expect(describeImpact(r)).toContain(
         'No line coverage matched this scope.',
       )

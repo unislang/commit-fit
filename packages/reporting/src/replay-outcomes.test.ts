@@ -155,10 +155,8 @@ describe('replay-outcomes.ts', () => {
         '%',
         'CC',
       ])
-      for (const row of result.rows) {
-        expect(row.name.length).toBeGreaterThan(3)
-        expect(row.action.length).toBeGreaterThan(12)
-      }
+      expect(result.rows.filter((row) => row.name.length <= 3)).toEqual([])
+      expect(result.rows.filter((row) => row.action.length <= 12)).toEqual([])
       expect(result.rows.map((r) => r.paired).at(-1)).toBe(true)
       const partial = replayOutcomes(
         {

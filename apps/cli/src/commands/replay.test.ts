@@ -10,6 +10,7 @@ import {
   expect,
 } from 'vitest'
 import { Command } from 'commander'
+import { keepExitCode } from '../publication.fixtures.js'
 
 describe('replay.ts', async () => {
   vi.doMock('../report-store.js', () => ({ save: vi.fn() }))
@@ -54,10 +55,7 @@ describe('replay.ts', async () => {
 
   describe('registerReplay', () => {
     it('should require a model and publish failed comparisons with a nonzero exit', async (t) => {
-      const before = process.exitCode
-      t.onTestFinished(() => {
-        process.exitCode = before
-      })
+      const before = keepExitCode(t)
       vi.spyOn(console, 'log').mockImplementation(() => {})
       vi.spyOn(console, 'table').mockImplementation(() => {})
       /**

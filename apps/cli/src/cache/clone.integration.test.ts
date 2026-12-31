@@ -16,6 +16,7 @@ import { cacheSchema, githubSchema } from '@commit-fit/domain'
 import { cloneTransport } from '../github-clone.js'
 import { managedClone, refreshArgs } from './clone.js'
 import { cacheRoot } from './database.js'
+import { scratch } from '../workspace.fixtures.js'
 
 describe('clone.ts', () => {
   beforeEach(vi.clearAllMocks)
@@ -117,10 +118,7 @@ describe('clone.ts', () => {
 
   describe('managedClone', () => {
     it('should reject invalid refspecs, unavailable Git and unexpected cache files', async (t) => {
-      const directory = mkdtempSync(join(tmpdir(), 'cf-managed-'))
-      t.onTestFinished(() => {
-        rmSync(directory, { recursive: true, force: true })
-      })
+      const directory = scratch(t, 'cf-managed-')
       const cache = cacheSchema.parse({ directory, clones: true })
       expect(() => refreshArgs('path', 'url', 'branch:other')).toThrow(
         'Invalid',

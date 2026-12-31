@@ -195,6 +195,16 @@ describe('tree-sitter.ts', () => {
     return nodes
   }
 
+  /**
+   * Build a spy that resolves a grammar file from its installed package.
+   * @returns Locator that records every requested file.
+   */
+  function locator() {
+    return vi.fn((file: { package: string; file: string }) =>
+      createRequire(import.meta.url).resolve(file.package + '/' + file.file),
+    )
+  }
+
   beforeAll(async () => {
     ts = await treeSitterStructure()
   })
@@ -379,9 +389,7 @@ describe('tree-sitter.ts', () => {
     )
 
     it('should load only the requested grammars, through the locator', async () => {
-      const locate = vi.fn((file: { package: string; file: string }) =>
-        createRequire(import.meta.url).resolve(file.package + '/' + file.file),
-      )
+      const locate = locator()
       const python = await treeSitterStructure({ syntaxes: ['python'], locate })
       expect(locate).toHaveBeenCalledTimes(1)
       expect(locate).toHaveBeenCalledWith(grammarLanguages.python.grammar)
@@ -395,9 +403,7 @@ describe('tree-sitter.ts', () => {
     })
 
     it('should share one grammar between dialects that use it', async () => {
-      const locate = vi.fn((file: { package: string; file: string }) =>
-        createRequire(import.meta.url).resolve(file.package + '/' + file.file),
-      )
+      const locate = locator()
       const scripts = await treeSitterStructure({
         syntaxes: ['js', 'jsx', 'tsx'],
         locate,
@@ -413,14 +419,17 @@ describe('tree-sitter.ts', () => {
       })
     })
 
-    it.each(
-      patternIds
+    it.each([
+      ...patternIds.flatMap((id) =>
+        (['ts', 'tsx'] as const).map((s) => [id, s] as const),
+      ),
+      ...patternIds
         .filter((id) => id !== 'Missing function documentation')
         .flatMap((id) => [[id, 'python'] as const, [id, 'go'] as const])
         .filter(
           ([id, syntax]) => id !== 'Switch Statements' || syntax !== 'go',
         ),
-    )('should compile the %s query for the %s grammar', (id, syntax) => {
+    ])('should compile the %s query for the %s grammar', (id, syntax) => {
       const { signature } = patterns[id]
       const query = ts.query(signature.query, syntax)
       expect(query.captureNames).toContain(signature.measure.capture)
@@ -451,17 +460,6 @@ describe('tree-sitter.ts', () => {
       expect(() => ts.measure('function (', 'ts', 'named')).toThrow(
         'tree-sitter could not parse the source',
       )
-    })
-
-    it.each(
-      patternIds.flatMap((id) =>
-        (['ts', 'tsx'] as const).map((s) => [id, s] as const),
-      ),
-    )('should compile the %s query for the %s grammar', (id, syntax) => {
-      const { signature } = patterns[id]
-      const query = ts.query(signature.query, syntax)
-      expect(query.captureNames).toContain(signature.measure.capture)
-      query.delete()
     })
 
     it.each(patternIds)(

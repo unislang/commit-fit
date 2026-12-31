@@ -3,31 +3,20 @@
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import fc from 'fast-check'
 import { ok as assertFixture } from 'node:assert/strict'
+import { revision } from './commit.fixtures.js'
 import { roleQuery, insights } from './query.js'
 import { views } from './views.js'
 import { defaults, type Report, type Commit } from '@commit-fit/domain'
 
 describe('query.ts', () => {
-  const commit: Commit = {
-    id: 'a',
+  const commit: Commit = revision('a', '2026-02', [], {
     name: 'Alex',
-    author: 'a',
     email: '',
-    date: '2026-02',
-    parents: [],
     title: 'a',
     subject: '',
-    type: 'feat',
-    scope: '',
-    summary: '',
     feature: 'x',
-    reviewed: 'rules',
-    links: [],
     added: 1,
-    deleted: 0,
-    files: [],
-    findings: [],
-  }
+  })
 
   const report: Report = {
     repo: 'r',

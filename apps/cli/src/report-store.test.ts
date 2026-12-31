@@ -10,8 +10,8 @@ import {
   expect,
 } from 'vitest'
 import { join } from 'node:path'
-import { tmpdir } from 'node:os'
 import { ok as assertFixture } from 'node:assert/strict'
+import { scratch } from './workspace.fixtures.js'
 
 describe('report-store.ts', async () => {
   vi.doMock('node:fs', async () => {
@@ -21,19 +21,13 @@ describe('report-store.ts', async () => {
 
   const { alerts, load, save, saveBundle } = await import('./report-store.js')
 
-  const {
-    mkdtempSync,
-    rmSync,
-    readdirSync,
-    renameSync,
-    readFileSync,
-    mkdirSync,
-  } = await import('node:fs')
-
   afterAll(() => {
     vi.doUnmock('node:fs')
     vi.resetModules()
   })
+
+  const { rmSync, readdirSync, renameSync, readFileSync, mkdirSync } =
+    await import('node:fs')
 
   beforeEach(vi.clearAllMocks)
 
@@ -41,10 +35,7 @@ describe('report-store.ts', async () => {
 
   describe('saveBundle', () => {
     it('should stage all artifacts and roll back both newly created and replaced files', (t) => {
-      const out = mkdtempSync(join(tmpdir(), 'cf-bundle-'))
-      t.onTestFinished(() => {
-        rmSync(out, { recursive: true, force: true })
-      })
+      const out = scratch(t, 'cf-bundle-')
       saveBundle(out, { 'index.html': 'previous' })
       const files = {
         'index.html': 'current',
@@ -76,10 +67,7 @@ describe('report-store.ts', async () => {
       expect(readFileSync(join(out, 'index.html'), 'utf8')).toBe('previous')
     })
     it('should retain the prior copy if the filesystem also prevents recovery', (t) => {
-      const out = mkdtempSync(join(tmpdir(), 'cf-recovery-'))
-      t.onTestFinished(() => {
-        rmSync(out, { recursive: true, force: true })
-      })
+      const out = scratch(t, 'cf-recovery-')
       saveBundle(out, { 'index.html': 'original' })
       const index = join(out, 'index.html')
       expect(() => {
@@ -110,10 +98,7 @@ describe('report-store.ts', async () => {
 
   describe('load', () => {
     it('should reject invalid data without retaining temporary files', (t) => {
-      const dir = mkdtempSync(join(tmpdir(), 'cf-'))
-      t.onTestFinished(() => {
-        rmSync(dir, { recursive: true, force: true })
-      })
+      const dir = scratch(t, 'cf-')
       save(dir, 'knowledge.json', '{}')
       expect(() => load(dir)).toThrow()
       expect(readdirSync(dir)).toEqual(['knowledge.json'])

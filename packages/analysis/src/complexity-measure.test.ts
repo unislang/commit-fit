@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaults, type Complexity, type SourcePair } from '@commit-fit/domain'
-import { analyze } from './analyze-commit.js'
+import { changedCommit as commit } from './complexity.fixtures.js'
 import { measureSelected, type Comparer } from './complexity-measure.js'
 
 describe('complexity-measure.ts', () => {
@@ -26,30 +26,6 @@ describe('complexity-measure.ts', () => {
         advice: 'Split it.',
       },
     ],
-  }
-
-  /**
-   * Build a commit with the given changed paths.
-   * @param paths - Changed file paths.
-   * @returns Analyzed fixture commit without findings.
-   */
-  function commit(...paths: string[]) {
-    return analyze({
-      name: 'Sam',
-      email: 's',
-      subject: 'refactor',
-      message: '',
-      date: 'now',
-      id: 'abc',
-      parents: [],
-      diff: '',
-      files: paths.map((path) => ({
-        path,
-        added: 1,
-        deleted: 1,
-        binary: false,
-      })),
-    })
   }
 
   /**

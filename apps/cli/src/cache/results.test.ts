@@ -31,16 +31,20 @@ describe('results.ts', () => {
 
   const config = cacheSchema.parse({ directory: 'unused', reviews: true })
 
-  beforeEach(vi.clearAllMocks)
+  let db: DatabaseSync
 
-  afterEach(vi.restoreAllMocks)
+  beforeEach(() => {
+    vi.clearAllMocks()
+    db = new DatabaseSync(':memory:')
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    db.close()
+  })
 
   describe('results', () => {
-    it('should validate every restore and drop invalid, expired and cross-policy records', async (t) => {
-      const db = new DatabaseSync(':memory:')
-      t.onTestFinished(() => {
-        db.close()
-      })
+    it('should validate every restore and drop invalid, expired and cross-policy records', async () => {
       const generate = vi.fn(() => Promise.resolve(generation))
       const cache = results(db, config, 'repo', profile, 'policy')
       const commit = analyze(patch)
@@ -93,11 +97,7 @@ describe('results.ts', () => {
       ).toBeUndefined()
       expect(db.prepare('SELECT * FROM results').all()).toHaveLength(0)
     })
-    it('should keep failed reviews and disabled storage out of the cache', async (t) => {
-      const db = new DatabaseSync(':memory:')
-      t.onTestFinished(() => {
-        db.close()
-      })
+    it('should keep failed reviews and disabled storage out of the cache', async () => {
       const generate = vi
         .fn()
         .mockRejectedValueOnce(Error('generation failed'))

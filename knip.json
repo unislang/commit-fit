@@ -6,7 +6,7 @@
       "project": ["scripts/**/*.ts", "*.ts"]
     },
     "apps/cli": {
-      "project": ["src/**/*.ts!", "scripts/**/*.ts"],
+      "project": ["src/**/*.ts!", "!src/**/*.fixtures.ts!", "scripts/**/*.ts"],
       "ignoreDependencies": [
         "@ai-sdk/openai-compatible",
         "@mastra/core",
@@ -15,7 +15,11 @@
       ]
     },
     "packages/analysis": {
-      "project": ["src/**/*.ts!", "!src/babel-structure.ts!"],
+      "project": [
+        "src/**/*.ts!",
+        "!src/**/*.fixtures.ts!",
+        "!src/babel-structure.ts!"
+      ],
       "ignoreDependencies": [
         "tree-sitter-go!",
         "tree-sitter-python!",
@@ -24,14 +28,14 @@
     },
     "packages/dashboard": {
       "entry": ["src/browser/main.ts!", "src/browser/role-entry.ts!"],
-      "project": ["src/**/*.ts!", "scripts/**/*.ts"]
+      "project": ["src/**/*.ts!", "!src/**/*.fixtures.ts!", "scripts/**/*.ts"]
     },
     "packages/replay": {
       "entry": ["src/mastra/workflows/pr-replay/steps/*/index.ts!"],
-      "project": ["src/**/*.ts!"]
+      "project": ["src/**/*.ts!", "!src/**/*.fixtures.ts!"]
     },
     "packages/*": {
-      "project": ["src/**/*.ts!"]
+      "project": ["src/**/*.ts!", "!src/**/*.fixtures.ts!"]
     }
   }
 }

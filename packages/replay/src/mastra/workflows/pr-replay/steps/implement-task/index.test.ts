@@ -11,7 +11,7 @@ describe('index.ts', () => {
 
   afterEach(vi.restoreAllMocks)
 
-  describe('exports', () => {
+  describe('implement-task exports', () => {
     it('should export the implement step and its contracts', () => {
       expect(api.createImplementTaskStep).toBe(createImplementTaskStep)
       expect(api.implementTaskInputsSchema).toBe(implementTaskInputsSchema)

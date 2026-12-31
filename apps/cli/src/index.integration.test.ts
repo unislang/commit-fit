@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { createServer } from 'node:http'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { gitIn, scratch } from './workspace.fixtures.js'
 
 describe('index.ts', () => {
   /**
@@ -182,10 +183,7 @@ describe('index.ts', () => {
       assert.match(String(requests[0]), /parser\.ts/)
     })
     it('should stream a real 2,506-path monorepo import beyond the Git patch buffer and retain trailing alerts', (t) => {
-      const cwd = mkdtempSync(join(tmpdir(), 'fit-many-'))
-      t.onTestFinished(() => {
-        rmSync(cwd, { recursive: true, force: true })
-      })
+      const cwd = scratch(t, 'fit-many-')
       execFileSync('git', ['init', '-q', '-b', 'main'], { cwd })
       /**
        * Write one fixture object directly to Git.
@@ -271,18 +269,8 @@ describe('index.ts', () => {
 
   describe('rewrite', () => {
     it('should preserve the commit graph through scan, query and rewrite', (t) => {
-      const cwd = mkdtempSync(join(tmpdir(), 'fit-test-'))
-      t.onTestFinished(() => {
-        rmSync(cwd, { recursive: true, force: true })
-      })
-      /**
-       * Run Git in the temporary history fixture.
-       * @param args - Git arguments.
-       * @returns Trimmed command output.
-       * @throws On Git failure.
-       */
-      const git = (...args: string[]) =>
-        execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
+      const cwd = scratch(t, 'fit-test-')
+      const git = gitIn(cwd)
       /**
        * Launch the built CLI inside the fixture directory.
        * @param args - Command arguments.

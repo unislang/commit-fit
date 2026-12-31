@@ -81,6 +81,16 @@ describe('structure.ts', () => {
     }
   }
 
+  /** Count the cases of a switch that has at least one. */
+  const caseCount: Signature = {
+    query: {
+      role: 'switch',
+      capture: 'switch',
+      children: [{ role: 'case', capture: 'case', quantifier: '+' }],
+    },
+    measure: { kind: 'count', capture: 'case' },
+  }
+
   /**
    * Build the measurement key for the fixed test scope.
    * @param kind - Pattern identifier.
@@ -233,17 +243,7 @@ describe('structure.ts', () => {
     })
 
     it('should evaluate a new pattern defined only as data', () => {
-      const wide = custom(
-        {
-          query: {
-            role: 'switch',
-            capture: 'switch',
-            children: [{ role: 'case', capture: 'case', quantifier: '+' }],
-          },
-          measure: { kind: 'count', capture: 'case' },
-        },
-        3,
-      )
+      const wide = custom(caseCount, 3)
       const catalog = [['Wide switch', wide]] as const
       const before = visit('switch(x){case 1:case 2:}', catalog)
       const after = visit('switch(x){case 1:case 2:case 3:}', catalog)
@@ -264,14 +264,7 @@ describe('structure.ts', () => {
       ['switch(x){}', new Map()],
       ['switch(x){case 1:}', new Map([[key('Case'), 1]])],
     ])('should require a + child before measuring %s', (code, expected) => {
-      const required = custom({
-        query: {
-          role: 'switch',
-          capture: 'switch',
-          children: [{ role: 'case', capture: 'case', quantifier: '+' }],
-        },
-        measure: { kind: 'count', capture: 'case' },
-      })
+      const required = custom(caseCount)
       expect(measure(code, [['Case', required]])).toEqual(expected)
     })
 
