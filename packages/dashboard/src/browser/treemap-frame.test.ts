@@ -9,17 +9,20 @@ describe('treemap-frame.ts', () => {
 
   describe('treemapFrame', () => {
     it('should fill its host and leave navigation to the dashboard', () => {
-      expect(treemapFrame).toEqual({
-        type: 'treemap',
-        left: 0,
-        right: 0,
-        top: 0,
-        bottom: 0,
-        roam: false,
-        nodeClick: false,
+      const { left, right, top, bottom, itemStyle, ...behavior } = treemapFrame
+
+      expect([left, right, top, bottom]).toEqual([0, 0, 0, 0])
+      expect(itemStyle).toEqual({
+        borderColor: '#fff',
+        borderWidth: 0,
+        gapWidth: 3,
+      })
+      expect(behavior).toEqual({
         breadcrumb: { show: false },
+        nodeClick: false,
+        roam: false,
+        type: 'treemap',
         visibleMin: 0,
-        itemStyle: { gapWidth: 3, borderWidth: 0, borderColor: '#fff' },
       })
     })
   })

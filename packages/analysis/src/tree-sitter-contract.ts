@@ -3,6 +3,7 @@
 import type { Node } from 'web-tree-sitter'
 import type { DocumentationMode, SyntaxRole } from '@commit-fit/domain'
 import type { FunctionContract } from './structure.js'
+import { declaredGaps } from './jsdoc-gaps.js'
 
 const modifiers = new Set([
   'accessibility_modifier',
@@ -240,49 +241,6 @@ export function bindingName(param: Node) {
 }
 
 /**
- * List the parameter names that a JSDoc block documents.
- * @param text - Normalized JSDoc text.
- * @returns Names following `@param`, without types, brackets or rest dots.
- */
-function documentedNames(text: string) {
-  return new Set(
-    Array.from(
-      text.matchAll(
-        /(?:^|\s)@param\s+(?:\{[^}]*\}\s*)?\[?(?:\.\.\.)?([\w$]+)/g,
-      ),
-      (m) => m[1],
-    ),
-  )
-}
-
-/**
- * Report whether JSDoc text lacks a leading behaviour description.
- * @param text - Normalized JSDoc text.
- * @returns True for empty text and text that opens with a tag.
- */
-function lacksDescription(text: string) {
-  return !text || text.startsWith('@')
-}
-
-/**
- * Find the description and parameter names missing from a function's JSDoc.
- * @param text - Normalized JSDoc text.
- * @param params - Runtime parameter nodes.
- * @returns Missing description and `@param` entries.
- */
-function missingEntries(text: string, params: readonly Node[]) {
-  const names = documentedNames(text)
-  const entries = params.flatMap((param) => {
-    const name = bindingName(param)
-    return name && !names.has(name) ? ['@param ' + name] : []
-  })
-  return new Set([
-    ...(lacksDescription(text) ? ['description'] : []),
-    ...entries,
-  ])
-}
-
-/**
  * Report whether a node is an arrow whose body is an expression.
  * @param node - Node in the function's lexical scope.
  * @returns True for arrows such as `() => value`.
@@ -344,7 +302,7 @@ export function treeSitterContract(
 ): FunctionContract<Node> {
   const target = owner(fn, mode)
   const text = documentation(target, fn)
-  const missing = target ? missingEntries(text, params) : new Set<string>()
+  const missing = new Set(target ? declaredGaps(text, params, bindingName) : [])
   const pending = target
     ? bodyTags.filter(({ documented }) => !documented.test(text))
     : []

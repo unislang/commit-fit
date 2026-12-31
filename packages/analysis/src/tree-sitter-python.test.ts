@@ -10,64 +10,19 @@ import {
   it,
   vi,
 } from 'vitest'
-import { createRequire } from 'node:module'
-import { Language, Parser, type Node, type Tree } from 'web-tree-sitter'
 import {
   hasReceiver,
   pythonLabel,
   pythonLanguage,
   pythonParameters,
 } from './tree-sitter-python.js'
+import { grammarSession, last } from './tree-sitter.fixtures.js'
 
 describe('tree-sitter-python.ts', () => {
-  const trees: Tree[] = []
-  let parser: Parser
+  const { open, parse, close } = grammarSession('python')
 
-  /**
-   * Parse Python and keep the tree for cleanup.
-   * @param source - Source text.
-   * @returns Program node.
-   * @throws When the grammar cannot produce a tree.
-   */
-  function parse(source: string) {
-    const tree = parser.parse(source)
-    if (!tree) throw Error('No tree')
-    trees.push(tree)
-    return tree.rootNode
-  }
-
-  /**
-   * Find the last named node of a type in document order, skipping keywords.
-   * @param root - Subtree to search.
-   * @param type - Node type.
-   * @returns The node.
-   * @throws When no node has the type.
-   */
-  function last(root: Node, type: string) {
-    // Keywords such as `lambda` share a type name with the node they open.
-    const node = root
-      .descendantsOfType(type)
-      .filter(({ isNamed }) => isNamed)
-      .at(-1)
-    if (!node) throw Error('No ' + type)
-    return node
-  }
-
-  beforeAll(async () => {
-    await Parser.init()
-    parser = new Parser()
-    parser.setLanguage(
-      await Language.load(
-        createRequire(import.meta.url).resolve(
-          'tree-sitter-python/tree-sitter-python.wasm',
-        ),
-      ),
-    )
-  })
-  afterAll(() => {
-    for (const tree of trees) tree.delete()
-    parser.delete()
-  })
+  beforeAll(open)
+  afterAll(close)
   beforeEach(vi.clearAllMocks)
   afterEach(vi.restoreAllMocks)
 

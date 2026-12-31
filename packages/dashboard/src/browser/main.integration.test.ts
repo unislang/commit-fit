@@ -262,6 +262,24 @@ describe('main.ts', () => {
     return n
   }
 
+  /**
+   * Perform an action and wait for a route change.
+   * @param action - Navigation trigger.
+   * @returns Promise resolving after hash navigation.
+   */
+  function navigate(action: () => void) {
+    return new Promise<void>((resolve) => {
+      window.addEventListener(
+        'hashchange',
+        () => {
+          resolve()
+        },
+        { once: true },
+      )
+      action()
+    })
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -394,23 +412,6 @@ describe('main.ts', () => {
       expect(details.textContent).toContain('Release sample')
       expect(details.textContent).toContain('Partial model review')
       expect(details.textContent).toContain('Refs: TASK-1')
-      /**
-       * Perform an action and wait for a route change.
-       * @param action - Navigation trigger.
-       * @returns Promise resolving after hash navigation.
-       */
-      function navigate(action: () => void) {
-        return new Promise<void>((resolve) => {
-          window.addEventListener(
-            'hashchange',
-            () => {
-              resolve()
-            },
-            { once: true },
-          )
-          action()
-        })
-      }
       await navigate(() => {
         location.hash = '#overview'
       })
@@ -523,19 +524,11 @@ describe('main.ts', () => {
       expandProfile()
       node('#people button').click()
       expect(node('#chips').textContent).toContain('Author')
-      const navigation = new Promise<void>((resolve) => {
-        window.addEventListener(
-          'hashchange',
-          () => {
-            resolve()
-          },
-          { once: true },
-        )
+      await navigate(() => {
+        expandProfile()
+        node('#people .evidence-open').click()
+        node('#people td button').click()
       })
-      expandProfile()
-      node('#people .evidence-open').click()
-      node('#people td button').click()
-      await navigation
       expect(node('#overview').hidden).toBe(true)
       expect(node('#changes').hidden).toBe(false)
       expect(node('#navCount').textContent).toBe('1')

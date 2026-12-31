@@ -1,5 +1,6 @@
 /** @file Project a revision onto matching files while retaining its Git identity and ancestry. */
 import type { ChangedFile, Commit, Finding } from '@commit-fit/domain'
+import { sum } from './sum.js'
 
 /** Restrict file metrics by project root and language. Empty values leave that dimension open. */
 export interface FileScope {
@@ -28,15 +29,6 @@ function matches(file: ChangedFile, scope: FileScope) {
     within(scope.project, file.project ?? '.') &&
     within(scope.language, file.language)
   )
-}
-
-/**
- * Add a list of numbers.
- * @param values - Numbers to add.
- * @returns Their total, or zero for an empty list.
- */
-function sum(values: number[]) {
-  return values.reduce((total, value) => total + value, 0)
 }
 
 /**

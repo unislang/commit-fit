@@ -9,15 +9,15 @@ import {
   expect,
   type TestContext,
 } from 'vitest'
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { CoverageStatus } from '@commit-fit/analysis'
 import { Command } from 'commander'
 import { LogLevel } from '../logger.js'
 import { createOutput } from '../output.js'
 import { registerImpact } from './impact.js'
+import { gitIn } from '../git-runner.fixtures.js'
+import { scratch } from '../workspace.fixtures.js'
 
 describe('impact.ts', () => {
   /**
@@ -61,17 +61,8 @@ describe('impact.ts', () => {
    * @throws If creating the repository fails.
    */
   function fixture(t: TestContext) {
-    const dir = mkdtempSync(join(tmpdir(), 'fit-impact-'))
-    t.onTestFinished(() => {
-      rmSync(dir, { recursive: true, force: true })
-    })
-    /**
-     * Run Git on the test fixture.
-     * @param args - Command arguments.
-     * @returns Trimmed command result.
-     */
-    const git = (...args: string[]) =>
-      execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim()
+    const dir = scratch(t, 'fit-impact-')
+    const git = gitIn(dir)
     const log = vi.fn()
     const diagnostics = { log: vi.fn() }
     const writer = createOutput({ log, table: vi.fn() })

@@ -2,7 +2,7 @@
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { Mastra } from '@mastra/core/mastra'
-import { defaults } from '@commit-fit/domain'
+import { replayContext } from '../../context.fixtures.js'
 import { registerReplayWorkflow } from './workflow.js'
 
 describe('workflow.ts', () => {
@@ -14,15 +14,7 @@ describe('workflow.ts', () => {
     it('should register a nested replay page and reject unknown guidance variants', async () => {
       const mastra = new Mastra({ logger: false })
       try {
-        await registerReplayWorkflow(mastra, {
-          task: { id: 'task', files: ['app'], context: [], prompt: 'fix' },
-          initial: new Map(),
-          reference: new Map(),
-          guidance: { baseline: 'A', candidate: 'B' },
-          settings: defaults,
-          options: { provider: 'local' },
-          maxSteps: 2,
-        })
+        await registerReplayWorkflow(mastra, replayContext())
         const workflow = mastra.getWorkflow('pr-replay')
         expect(workflow.origin).toBe('dynamic')
         expect(mastra.getWorkflow('check-solution').origin).toBe('dynamic')

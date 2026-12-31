@@ -42,6 +42,17 @@ describe('motion.ts', async () => {
    */
   const format = (value: number) => String(Math.round(value)) + ' items'
   /**
+   * Start counting an element from 4 to 10 while motion is welcome.
+   * @returns Element being counted.
+   */
+  const counting = () => {
+    prefer(true)
+    const node = document.createElement('strong')
+    node.dataset.value = '4'
+    countTo(node, 10, format)
+    return node
+  }
+  /**
    * Require the first animation that was started.
    * @returns Animated state and its options.
    * @throws When nothing was animated.
@@ -129,11 +140,7 @@ describe('motion.ts', async () => {
     })
 
     it('should count from the previous value and finish on the exact text', () => {
-      prefer(true)
-      const node = document.createElement('strong')
-      node.dataset.value = '4'
-
-      countTo(node, 10, format)
+      const node = counting()
 
       expect(animate).toHaveBeenCalledTimes(1)
       const { state, options } = started()
@@ -147,11 +154,7 @@ describe('motion.ts', async () => {
     })
 
     it('should stop the earlier count before starting another', () => {
-      prefer(true)
-      const node = document.createElement('strong')
-      node.dataset.value = '4'
-
-      countTo(node, 10, format)
+      const node = counting()
       expect(cancel).toHaveBeenCalledTimes(0)
       countTo(node, 12, format)
 
@@ -162,10 +165,7 @@ describe('motion.ts', async () => {
 
   describe('showText', () => {
     it('should stop a running count and show the text at once', () => {
-      prefer(true)
-      const node = document.createElement('strong')
-      node.dataset.value = '4'
-      countTo(node, 10, format)
+      const node = counting()
 
       showText(node, 'none')
       showText(node, 'none')

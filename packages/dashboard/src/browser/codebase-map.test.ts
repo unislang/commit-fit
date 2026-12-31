@@ -13,26 +13,25 @@ import {
 import { ok as assertFixture } from 'node:assert/strict'
 import type { ChangedFile, Commit } from '@commit-fit/domain'
 import { codebaseHistory } from '@commit-fit/reporting'
+import {
+  chartModule,
+  resizeObserver,
+  unmockCharts,
+  type ChartClick,
+} from './chart.fixtures.js'
+import { datedCommit, sourceFile } from './commit.fixtures.js'
 import { requiredWithin as found } from './element.js'
 
 describe('codebase-map.ts', async () => {
-  type Click = (params: { name: string }) => void
   type Drawn = { series: { data: { id: string }[] }[] }
   const chart = {
     resize: vi.fn(),
     setOption: vi.fn<(options: Drawn) => void>(),
-    on: vi.fn<(event: string, listener: Click) => void>(),
+    on: vi.fn<(event: string, listener: ChartClick) => void>(),
   }
   const resizers: (() => void)[] = []
 
-  vi.doMock('echarts/core', () => ({
-    /**
-     * Create a controllable chart.
-     * @returns Chart adapter.
-     */
-    init: () => chart,
-    use: vi.fn(),
-  }))
+  vi.doMock('echarts/core', () => chartModule(chart))
 
   const { codebaseMap, folderSummary, mapModel, rankLimit, tileLimit } =
     await import('./codebase-map.js')
@@ -44,18 +43,14 @@ describe('codebase-map.ts', async () => {
    * @param after - Complexity after the change, when measured.
    * @returns Changed file fixture.
    */
-  const file = (path: string, added: number, after?: number): ChangedFile => ({
-    path,
-    added,
-    deleted: 0,
-    binary: false,
-    ranges: [],
-    folder: 'src',
-    area: 'src',
-    ...(after === undefined
-      ? {}
-      : { complexity: { before: 0, after, delta: after, functions: [] } }),
-  })
+  const file = (path: string, added: number, after?: number): ChangedFile =>
+    sourceFile({
+      path,
+      added,
+      ...(after === undefined
+        ? {}
+        : { complexity: { before: 0, after, delta: after, functions: [] } }),
+    })
   /**
    * Create a dated revision.
    * @param id - Revision identifier.
@@ -63,26 +58,8 @@ describe('codebase-map.ts', async () => {
    * @param files - Changed paths.
    * @returns Commit fixture.
    */
-  const commit = (id: string, date: string, files: ChangedFile[]): Commit => ({
-    id,
-    date,
-    files,
-    name: 'A',
-    email: 'a',
-    parents: [],
-    subject: 's',
-    type: 'feat',
-    title: 't',
-    scope: '',
-    summary: '',
-    added: 0,
-    deleted: 0,
-    author: 'a',
-    feature: '',
-    reviewed: 'rules',
-    findings: [],
-    links: [],
-  })
+  const commit = (id: string, date: string, files: ChangedFile[]): Commit =>
+    datedCommit({ id, date, files })
   const history = codebaseHistory(
     [
       commit('c1', '2025-01-05', [file('src/a.ts', 10, 4), file('b.md', 3)]),
@@ -123,50 +100,38 @@ describe('codebase-map.ts', async () => {
    */
   const tiles = () =>
     chart.setOption.mock.calls.at(-1)?.[0].series[0]?.data.map((d) => d.id)
+  const listing = {
+    folder: '',
+    mode: 'list',
+    color: 'change',
+    concern: 'complexity',
+    playing: true,
+    pages: 1,
+  } as const
+  const crowd = Array.from({ length: tileLimit + 4 }, (_, i) =>
+    file(String(i) + '.ts', i + 1, i),
+  )
+  /**
+   * Replay one revision that touches more files than the map draws at once.
+   * @returns Single-period history.
+   */
+  const crowded = () => codebaseHistory([commit('c1', '2025-01-05', crowd)], 7)
   /**
    * Build a model for one selection in the fixture history.
    * @param selected - Highlighted path.
    * @returns View model at the newest period.
    */
   const modelFor = (selected: string) =>
-    mapModel({
-      history,
-      index: 2,
-      folder: '',
-      selected,
-      mode: 'list',
-      color: 'change',
-      concern: 'complexity',
-      playing: true,
-      pages: 1,
-    })
+    mapModel({ ...listing, history, index: 2, selected })
 
-  afterAll(() => {
-    vi.doUnmock('echarts/core')
-    vi.resetModules()
-  })
+  afterAll(unmockCharts)
 
   beforeEach(() => {
     vi.clearAllMocks()
     resizers.length = 0
     vi.stubGlobal(
       'ResizeObserver',
-      class {
-        /**
-         * Capture the resize listener.
-         * @param listener - Callback run on a size change.
-         */
-        constructor(listener: () => void) {
-          resizers.push(listener)
-        }
-        /**
-         * Stand in for browser resize observation.
-         * @returns No observation handle.
-         */
-        observe() {
-          return undefined
-        }
-      },
+      resizeObserver((listener) => resizers.push(listener)),
     )
   })
   afterEach(vi.restoreAllMocks)
@@ -258,19 +223,14 @@ describe('codebase-map.ts', async () => {
     })
 
     it('should bound tiles and ranked files', () => {
-      const files = Array.from({ length: tileLimit + 4 }, (_, i) =>
-        file(String(i) + '.ts', i + 1, i),
-      )
       const model = mapModel({
-        history: codebaseHistory([commit('c1', '2025-01-05', files)], 7),
+        ...listing,
+        history: crowded(),
         index: 0,
-        folder: '',
         selected: '',
         mode: 'map',
         color: 'level',
-        concern: 'complexity',
         playing: false,
-        pages: 1,
       })
 
       expect(model.nodes).toHaveLength(tileLimit)
@@ -395,17 +355,14 @@ describe('codebase-map.ts', async () => {
     })
 
     it('should show more entries on request and start over in another folder', () => {
-      const files = Array.from({ length: tileLimit + 4 }, (_, i) =>
-        file(String(i) + '.ts', i + 1, i),
-      )
       const root = document.createElement('div')
       const map = codebaseMap(root, vi.fn(), vi.fn())
-      map.update(codebaseHistory([commit('c1', '2025-01-05', files)], 7))
+      map.update(crowded())
 
       expect(tiles()).toHaveLength(tileLimit)
       press(root, '.cb-main > small .cb-more')
       expect(tiles()).toHaveLength(tileLimit + 4)
-      map.update(codebaseHistory([commit('c1', '2025-01-05', files)], 7))
+      map.update(crowded())
       expect(tiles()).toHaveLength(tileLimit)
     })
 

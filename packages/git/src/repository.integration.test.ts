@@ -26,8 +26,9 @@ describe('repository.ts', () => {
        * @returns Trimmed output.
        * @throws When Git exits unsuccessfully.
        */
-      const git = (...args: string[]) =>
-        execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
+      function git(...args: string[]) {
+        return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
+      }
       expect(() => repository(join(cwd, 'missing'))).toThrow()
       expect(() => repository(cwd)).toThrow()
       git('init', '-qb', 'main')

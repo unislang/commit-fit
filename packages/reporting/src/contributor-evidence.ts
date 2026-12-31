@@ -11,6 +11,7 @@ import {
   type Evidence,
   type ProfileSignal,
 } from '@commit-fit/domain'
+import { commitTimes } from './commit-time.js'
 import { named } from './review-history.js'
 import { acceptedQualityStatuses } from './diagnostics.js'
 
@@ -270,9 +271,7 @@ function linkedFollowup(
  * @returns A lookup that counts each original revision at most once.
  */
 function followupIndex(report: Report, days: number) {
-  const dates = new Map(
-    report.commits.map((c) => [c.id, Date.parse(c.committedAt ?? c.date)]),
-  )
+  const dates = commitTimes(report.commits)
   /**
    * Read when a revision landed.
    * @param id - Exact commit ID.

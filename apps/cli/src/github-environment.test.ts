@@ -1,11 +1,11 @@
 /** @file Test credential selection and child environment isolation. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { githubSchema } from '@commit-fit/domain'
 import { githubEnvironment } from './github-environment.js'
+import { scratch } from './workspace.fixtures.js'
 
 describe('github-environment.ts', () => {
   beforeEach(vi.clearAllMocks)
@@ -14,10 +14,7 @@ describe('github-environment.ts', () => {
 
   describe('githubEnvironment', () => {
     it('should read only the configured token, prefer shell credentials and never load dotenv globally', (t) => {
-      const dir = mkdtempSync(join(tmpdir(), 'fit-env-'))
-      t.onTestFinished(() => {
-        rmSync(dir, { recursive: true, force: true })
-      })
+      const dir = scratch(t, 'fit-env-')
       const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir)
       t.onTestFinished(() => {
         cwd.mockRestore()

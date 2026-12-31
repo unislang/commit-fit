@@ -2,42 +2,53 @@
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import {
+  babelSnapshot,
   compareComplexity,
   compareSnapshots,
   measureComplexity,
 } from './complexity.js'
-import { analyze } from './analyze-commit.js'
+import { changedCommit as commit } from './complexity.fixtures.js'
 import { defaults, settingsSchema, matchesSearch } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('complexity.ts', () => {
-  /**
-   * Build a commit with configurable changed files.
-   * @param paths - Changed file paths.
-   * @returns Analyzable fixture commit.
-   */
-  function commit(...paths: string[]) {
-    return analyze({
-      name: 'Sam',
-      email: 's',
-      subject: 'refactor',
-      message: '',
-      date: 'now',
-      id: 'abc',
-      parents: [],
-      diff: '',
-      files: paths.map((path) => ({
-        path,
-        added: 1,
-        deleted: 1,
-        binary: false,
-      })),
-    })
-  }
-
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
+
+  describe('babelSnapshot', () => {
+    const source = 'function a(x){ if (x) return 1 }\nconst b = () => 0'
+
+    it('should score each function and measure its structure', () => {
+      const { scores, shape } = babelSnapshot(source, 'ts', 'off')
+      expect(scores).toEqual(
+        new Map([
+          ['a', 2],
+          ['b', 1],
+        ]),
+      )
+      expect(
+        shape.measurements.get('["a","Long Parameter List"]'),
+      ).toMatchObject({
+        line: 1,
+        value: 1,
+      })
+    })
+
+    it('should measure missing documentation under the given mode', () => {
+      const key = '["a","Missing function documentation"]'
+      const named = babelSnapshot(source, 'ts', 'named').shape.measurements
+      const off = babelSnapshot(source, 'ts', 'off').shape.measurements
+      expect(named.get(key)).toMatchObject({ value: 3 })
+      expect(off.get(key)).toMatchObject({ value: 0 })
+    })
+
+    it('should throw for source the dialect cannot parse', () => {
+      expect(() => babelSnapshot('const x = <div />', 'ts', 'off')).toThrow(
+        SyntaxError,
+      )
+    })
+  })
 
   describe('compareComplexity', () => {
     it('should report offsetting changes, keep nested functions independent and skip type declarations', () => {

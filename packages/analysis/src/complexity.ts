@@ -2,9 +2,10 @@
 
 import { structure, growth, type Measurement } from './structure.js'
 import { babelAdapter, functionLabel } from './babel-binding.js'
-import { functionNames } from './function-names.js'
+import { addPath, functionNames } from './function-names.js'
+import { dialectPlugins } from './patch-signals.js'
 import { measureSelected, type Comparer } from './complexity-measure.js'
-import { parse, type ParserPlugin } from '@babel/parser'
+import { parse } from '@babel/parser'
 import * as ast from '@babel/types'
 import { Minimatch } from 'minimatch'
 import {
@@ -15,6 +16,7 @@ import {
   type Commit,
   type Complexity,
   type ComplexitySettings,
+  type DocumentationMode,
   type GrammarSyntax,
   type PatternId,
   type ScriptSyntax,
@@ -37,13 +39,6 @@ const decisions = new Set<string>([
   'AssignmentPattern',
 ])
 
-const plugins: Record<ScriptSyntax, ParserPlugin[]> = {
-  js: [],
-  jsx: ['jsx'],
-  ts: ['typescript'],
-  tsx: ['typescript', 'jsx'],
-}
-
 /**
  * Parse one module using the repository's configured dialect.
  * @param source - Committed source text.
@@ -55,7 +50,7 @@ export function parseModule(source: string, syntax: ScriptSyntax) {
   return parse(source, {
     sourceType: 'unambiguous',
     allowReturnOutsideFunction: true,
-    plugins: plugins[syntax],
+    plugins: [...dialectPlugins[syntax]],
   })
 }
 
@@ -109,15 +104,6 @@ function isDecision(node: ast.Node) {
 }
 
 /**
- * Add one decision to a scope's score.
- * @param scores - Scores keyed by function identifier.
- * @param scope - Identifier of the enclosing function.
- */
-function countDecision(scores: Map<string, number>, scope: string) {
-  scores.set(scope, (scores.get(scope) ?? 1) + 1)
-}
-
-/**
  * Read the node that directly encloses the one being visited.
  * @param ancestors - Enclosing nodes supplied by Babel.
  * @returns The parent node, or undefined at the root.
@@ -130,17 +116,17 @@ function parentOf(ancestors: ast.TraversalAncestors) {
  * Parse a single source version and measure functions in lexical scope.
  * @param source - File contents.
  * @param syntax - Selected parser dialect.
- * @param policy - Structural analysis and documentation settings.
+ * @param mode - Which functions need documentation.
  * @returns Function scores and structural measurements.
  * @throws If parsing or tree traversal fails.
  */
-function snapshot(
+export function babelSnapshot(
   source: string,
   syntax: ScriptSyntax,
-  policy: ComplexitySettings,
+  mode: DocumentationMode,
 ) {
   const tree = parseModule(source, syntax)
-  const shape = structure(babelAdapter(policy.documentation), patternEntries)
+  const shape = structure(babelAdapter(mode), patternEntries)
   const scores = new Map<string, number>()
   const names = functionNames()
   ast.traverse(tree, {
@@ -154,7 +140,7 @@ function snapshot(
       if (ast.isFunction(node))
         scores.set(names.enter(functionLabel(node, parentOf(ancestors))), 1)
       shape.enter(node, names.current(), ancestors)
-      if (isDecision(node)) countDecision(scores, names.current())
+      if (isDecision(node)) addPath(scores, names.current())
     },
     /**
      * Restore the enclosing scope after visiting a node.
@@ -196,8 +182,8 @@ export function compareComplexity(
   policy: ComplexitySettings = defaults.analysis.complexity,
 ): Complexity {
   return compareSnapshots(
-    snapshot(pair.before, syntax, policy),
-    snapshot(pair.after, syntax, policy),
+    babelSnapshot(pair.before, syntax, policy.documentation),
+    babelSnapshot(pair.after, syntax, policy.documentation),
     policy,
   )
 }

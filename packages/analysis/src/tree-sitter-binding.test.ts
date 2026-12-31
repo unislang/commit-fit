@@ -10,8 +10,6 @@ import {
   it,
   vi,
 } from 'vitest'
-import { createRequire } from 'node:module'
-import { Language, Parser, type Node, type Tree } from 'web-tree-sitter'
 import { syntaxRoles } from '@commit-fit/domain'
 import {
   childrenOf,
@@ -25,49 +23,13 @@ import {
   typescriptLanguage,
 } from './tree-sitter-binding.js'
 import { lines } from './tree-sitter-adapter.js'
+import { first, grammarSession } from './tree-sitter.fixtures.js'
 
 describe('tree-sitter-binding.ts', () => {
-  const trees: Tree[] = []
-  let parser: Parser
+  const { open, parse, close } = grammarSession('typescript')
 
-  /**
-   * Parse TypeScript and keep the tree for cleanup.
-   * @param source - Source text.
-   * @returns Program node.
-   * @throws When the grammar cannot produce a tree.
-   */
-  function parse(source: string) {
-    const tree = parser.parse(source)
-    if (!tree) throw Error('No tree')
-    trees.push(tree)
-    return tree.rootNode
-  }
-
-  /**
-   * Find the first named node of a type in document order.
-   * @param root - Subtree to search.
-   * @param type - Node type.
-   * @returns The node.
-   * @throws When no node has the type.
-   */
-  function first(root: Node, type: string) {
-    const [node] = root.descendantsOfType(type)
-    if (!node) throw Error('No ' + type)
-    return node
-  }
-
-  beforeAll(async () => {
-    await Parser.init()
-    const path = createRequire(import.meta.url).resolve(
-      'tree-sitter-typescript/tree-sitter-typescript.wasm',
-    )
-    parser = new Parser()
-    parser.setLanguage(await Language.load(path))
-  })
-  afterAll(() => {
-    for (const tree of trees) tree.delete()
-    parser.delete()
-  })
+  beforeAll(open)
+  afterAll(close)
   beforeEach(vi.clearAllMocks)
   afterEach(vi.restoreAllMocks)
 
@@ -78,13 +40,22 @@ describe('tree-sitter-binding.ts', () => {
       ).toEqual([])
     })
 
-    it('should place parameters, branches, cases and comments as the grammar does', () => {
-      expect(treeSitterLayout).toEqual({
-        parameter: { via: 'formal_parameters' },
-        branch: { via: 'else_clause' },
-        case: { via: 'switch_body' },
-        documentation: { preceding: true },
-      })
+    it.each([
+      ['parameter', { via: 'formal_parameters' }],
+      ['branch', { via: 'else_clause' }],
+      ['case', { via: 'switch_body' }],
+      ['documentation', { preceding: true }],
+    ] as const)('should place %s as the grammar does', (role, placement) => {
+      expect(treeSitterLayout[role]).toEqual(placement)
+    })
+
+    it('should place only parameters, branches, cases and comments', () => {
+      expect(Object.keys(treeSitterLayout).sort()).toEqual([
+        'branch',
+        'case',
+        'documentation',
+        'parameter',
+      ])
     })
   })
 

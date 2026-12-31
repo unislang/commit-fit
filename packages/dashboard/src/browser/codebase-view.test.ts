@@ -4,7 +4,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ok as assertFixture } from 'node:assert/strict'
 import { render } from 'lit-html'
-import type { CodebaseNode } from '@commit-fit/reporting'
 import {
   controlValue,
   crumbs,
@@ -13,33 +12,14 @@ import {
   type MapActions,
   type MapModel,
 } from './codebase-view.js'
+import {
+  mapNode as node,
+  mapSpies as spies,
+  mapView,
+} from './codebase.fixtures.js'
 import { requiredWithin as found } from './element.js'
 
 describe('codebase-view.ts', () => {
-  /**
-   * Build one measured node.
-   * @param path - Repository-relative path.
-   * @param extra - Field overrides.
-   * @returns Node fixture.
-   */
-  const node = (
-    path: string,
-    extra: Partial<CodebaseNode> = {},
-  ): CodebaseNode => ({
-    name: path.slice(path.lastIndexOf('/', path.length - 2) + 1),
-    path,
-    folder: path.endsWith('/'),
-    files: 1,
-    lines: 100,
-    complexity: 10,
-    added: 0,
-    deleted: 0,
-    growth: 0,
-    total: 10,
-    recent: 0,
-    commits: [],
-    ...extra,
-  })
   const file = node('src/a.ts', {
     added: 6,
     deleted: 1,
@@ -52,38 +32,14 @@ describe('codebase-view.ts', () => {
    * @param extra - Field overrides.
    * @returns Model fixture.
    */
-  const model = (extra: Partial<MapModel> = {}): MapModel => ({
-    periods: ['2025-01', '2025-02'],
-    index: 1,
-    playing: false,
-    folder: 'src/',
-    mode: 'map',
-    color: 'level',
-    concern: 'complexity',
-    nodes: [node('src/lib/', { files: 4 }), file],
-    hiddenNodes: 0,
-    ranked: [file, node('src/lib/b.ts', { total: 0 })],
-    hiddenRanked: 3,
-    focus: file,
-    trail: [7, 10],
-    everChanged: ['c1', 'c2'],
-    ...extra,
-  })
-  /**
-   * Create spies for every map command.
-   * @returns Action mocks.
-   */
-  const spies = () => ({
-    play: vi.fn<() => void>(),
-    seek: vi.fn<(index: number) => void>(),
-    go: vi.fn<(folder: string) => void>(),
-    locate: vi.fn<(folder: string, path: string) => void>(),
-    more: vi.fn<() => void>(),
-    select: vi.fn<(path: string) => void>(),
-    setMode: vi.fn<(mode: 'map' | 'list') => void>(),
-    setColor: vi.fn<(color: 'level' | 'change') => void>(),
-    open: vi.fn<(label: string, ids: string[]) => void>(),
-  })
+  const model = (extra: Partial<MapModel> = {}): MapModel =>
+    mapView(file, {
+      nodes: [node('src/lib/', { files: 4 }), file],
+      ranked: [file, node('src/lib/b.ts', { total: 0 })],
+      hiddenRanked: 3,
+      trail: [7, 10],
+      ...extra,
+    })
   /**
    * Render a model into a detached host.
    * @param view - Model to show.

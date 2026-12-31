@@ -46,7 +46,7 @@ jobs:
         run: pnpm lint
       - name: Find dead code in default and production mode
         run: pnpm deadcode
-      - name: Keep duplication under 1% in strict mode
+      - name: Keep duplication under 0.25% in strict mode
         run: pnpm duplication
       - name: Test, verify offline installation and enforce 95% coverage per file
         run: pnpm coverage

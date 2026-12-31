@@ -11,24 +11,22 @@ import {
   vi,
 } from 'vitest'
 import type { ConcernTotal } from '@commit-fit/reporting'
+import {
+  chartModule,
+  resizeObserver,
+  unmockCharts,
+  type ChartClick,
+} from './chart.fixtures.js'
 
 describe('growth-panel.ts', async () => {
-  type Click = (params: { name: string }) => void
+  const resizers: (() => void)[] = []
   const chart = {
     resize: vi.fn(),
     setOption: vi.fn(),
-    on: vi.fn<(event: string, listener: Click) => void>(),
+    on: vi.fn<(event: string, listener: ChartClick) => void>(),
   }
-  const resizers: (() => void)[] = []
 
-  vi.doMock('echarts/core', () => ({
-    /**
-     * Create a controllable chart.
-     * @returns Chart adapter.
-     */
-    init: () => chart,
-    use: vi.fn(),
-  }))
+  vi.doMock('echarts/core', () => chartModule(chart))
 
   const { growthPanel } = await import('./growth-panel.js')
 
@@ -83,43 +81,24 @@ describe('growth-panel.ts', async () => {
     document.querySelector<HTMLElement>(selector)?.click()
   }
 
-  afterAll(() => {
-    vi.doUnmock('echarts/core')
-    vi.resetModules()
-  })
-
   beforeEach(() => {
     vi.clearAllMocks()
-    resizers.length = 0
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        /**
-         * Capture the resize listener.
-         * @param listener - Callback run on a size change.
-         */
-        constructor(listener: () => void) {
-          resizers.push(listener)
-        }
-        /**
-         * Stand in for browser resize observation.
-         * @returns No observation handle.
-         */
-        observe() {
-          return undefined
-        }
-      },
-    )
     document.body.innerHTML =
       '<h2 id="growth-title"></h2><small id="growth-method"></small>' +
       '<button id="growth-toggle"></button><p id="growth-headline"></p>' +
       '<small id="growth-detail"></small><button id="growth-peak" hidden></button>' +
       '<div id="growth-plot"></div><div id="growth-data" hidden></div>'
+    vi.stubGlobal(
+      'ResizeObserver',
+      resizeObserver((listener) => resizers.push(listener)),
+    )
   })
   afterEach(() => {
     vi.restoreAllMocks()
     document.body.replaceChildren()
+    resizers.length = 0
   })
+  afterAll(unmockCharts)
 
   describe('growthPanel', () => {
     it('should fail clearly without its markup', () => {

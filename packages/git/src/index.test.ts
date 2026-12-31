@@ -1,17 +1,30 @@
 /** @file Test Git package exports. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
-import * as api from './index.js'
+import { planRewrite, repository, validateTitle } from './index.js'
+import { repository as localRepository } from './repository.js'
+import * as rewrite from './rewrite.js'
 
 describe('index.ts', () => {
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
 
-  describe('exports', () => {
-    it('should expose the git workspace API', () => {
-      for (const name of ['repository', 'planRewrite', 'validateTitle'])
-        expect(api).toHaveProperty(name)
+  describe('repository', () => {
+    it('should expose local repository access', () => {
+      expect(repository).toBe(localRepository)
+    })
+  })
+
+  describe('planRewrite', () => {
+    it('should expose title rewrite planning', () => {
+      expect(planRewrite).toBe(rewrite.planRewrite)
+    })
+  })
+
+  describe('validateTitle', () => {
+    it('should expose title validation', () => {
+      expect(validateTitle).toBe(rewrite.validateTitle)
     })
   })
 })

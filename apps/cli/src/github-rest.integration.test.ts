@@ -1,35 +1,28 @@
-/** @file Test REST throttling and sequential page retries. */
+/** @file Test REST cooldowns shared through the persistent cache. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { githubSchema, cacheSchema } from '@commit-fit/domain'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
-import { tmpdir } from 'node:os'
+import { exhausted } from './github.fixtures.js'
 import { githubRest } from './github-rest.js'
+import { scratch } from './workspace.fixtures.js'
 
 describe('github-rest.ts', () => {
-  const config = githubSchema.parse({})
-
-  const headers = {
-    'x-ratelimit-remaining': '0',
-    'x-ratelimit-reset': String(Math.ceil(Date.now() / 1000) + 30),
-  }
+  const policy = githubSchema.parse({
+    maxRetryAfterSeconds: 0,
+    apiIntervalMs: 0,
+  })
 
   beforeEach(vi.clearAllMocks)
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
-
-  afterEach(vi.restoreAllMocks)
 
   describe('githubRest', () => {
     it('should publish primary and secondary cooldowns even when the next attempt is disallowed', async (t) => {
-      const directory = mkdtempSync(join(tmpdir(), 'cf-remote-'))
-      t.onTestFinished(() => {
-        rmSync(directory, { recursive: true, force: true })
-      })
-      const policy = { ...config, maxRetryAfterSeconds: 0, apiIntervalMs: 0 }
+      const directory = scratch(t, 'cf-remote-')
+      const headers = exhausted(Date.now())
       const http = vi
         .fn()
         .mockResolvedValueOnce(Response.json({}, { headers }))

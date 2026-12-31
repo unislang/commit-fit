@@ -2,23 +2,11 @@
 /** @file Verify lazy project paths and exact selections in nested workspaces. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { requiredWithin as find } from './element.js'
 import { projectTree } from './project-tree.js'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('project-tree.ts', () => {
-  /**
-   * Find a rendered tree element.
-   * @param host - Tree container.
-   * @param selector - CSS selector for the element.
-   * @returns The first matching element.
-   * @throws When the element is missing.
-   */
-  function find(host: HTMLElement, selector: string) {
-    const node = host.querySelector<HTMLElement>(selector)
-    assertFixture(node, 'Missing ' + selector)
-    return node
-  }
-
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)

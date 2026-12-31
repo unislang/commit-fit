@@ -2,15 +2,13 @@
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
 import { githubSchema } from '@commit-fit/domain'
+import { exhausted } from './github.fixtures.js'
 import { githubRest } from './github-rest.js'
 
 describe('github-rest.ts', () => {
   const config = githubSchema.parse({})
 
-  const headers = {
-    'x-ratelimit-remaining': '0',
-    'x-ratelimit-reset': String(Math.ceil(Date.now() / 1000) + 30),
-  }
+  const headers = exhausted(Date.now())
 
   beforeEach(vi.clearAllMocks)
 

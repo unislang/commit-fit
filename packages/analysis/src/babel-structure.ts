@@ -1,15 +1,7 @@
 /** @file Measure the structural patterns of one source version with Babel. */
 
-import * as ast from '@babel/types'
-import {
-  patternEntries,
-  type DocumentationMode,
-  type ScriptSyntax,
-} from '@commit-fit/domain'
-import { babelAdapter, functionLabel } from './babel-binding.js'
-import { parseModule } from './complexity.js'
-import { functionNames } from './function-names.js'
-import { structure } from './structure.js'
+import type { DocumentationMode, ScriptSyntax } from '@commit-fit/domain'
+import { babelSnapshot } from './complexity.js'
 
 /**
  * Measure every structural pattern in one source version, naming functions
@@ -25,28 +17,5 @@ export function measureStructure(
   syntax: ScriptSyntax,
   mode: DocumentationMode,
 ) {
-  const shape = structure(babelAdapter(mode), patternEntries)
-  const names = functionNames()
-  ast.traverse(parseModule(source, syntax), {
-    /**
-     * Enter a node, naming functions.
-     * @param node - Node being entered.
-     * @param ancestors - Enclosing nodes.
-     */
-    enter(node, ancestors) {
-      if (ast.isFunction(node))
-        names.enter(functionLabel(node, ancestors.at(-1)?.node))
-      shape.enter(node, names.current(), ancestors)
-    },
-    /**
-     * Leave a node, closing function scopes.
-     * @param node - Node being left.
-     * @param ancestors - Enclosing nodes supplied by Babel.
-     */
-    exit(node, ancestors) {
-      shape.exit(node, ancestors)
-      if (ast.isFunction(node)) names.leave()
-    },
-  })
-  return shape.measurements
+  return babelSnapshot(source, syntax, mode).shape.measurements
 }

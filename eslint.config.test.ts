@@ -5,7 +5,7 @@ describe('eslint.config.ts', () => {
   beforeEach(vi.clearAllMocks)
   afterEach(vi.restoreAllMocks)
   describe('configuration', () => {
-    it('should retain the intended verification policy', () => {
+    it('should compose more than one block of rules', () => {
       expect(Array.isArray(config)).toBe(true)
       expect(config.length).toBeGreaterThan(1)
     })

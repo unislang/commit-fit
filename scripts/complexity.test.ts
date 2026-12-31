@@ -72,6 +72,19 @@ describe('complexity.ts', () => {
     return signature
   }
 
+  /**
+   * Read the recorded ceilings of individual functions.
+   * @param file - JSON list of function keys and scores.
+   * @param score - Contract every recorded score must satisfy.
+   * @returns Validated ceilings.
+   * @throws If the file is unreadable or an entry breaks the contract.
+   */
+  function ceilings(file: string, score: z.ZodType<number>) {
+    return z
+      .array(z.object({ key: z.string(), score }))
+      .parse(JSON.parse(readFileSync(file, 'utf8')))
+  }
+
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)
@@ -149,16 +162,14 @@ describe('complexity.ts', () => {
         })
       })
 
-      const baseline = z
-        .array(z.object({ key: z.string(), score: z.int().positive() }))
-        .parse(
-          JSON.parse(readFileSync('scripts/complexity-limits.json', 'utf8')),
-        )
-      const sizes = z
-        .array(z.object({ key: z.string(), score: z.int().min(36) }))
-        .parse(
-          JSON.parse(readFileSync('scripts/function-size-limits.json', 'utf8')),
-        )
+      const baseline = ceilings(
+        'scripts/complexity-limits.json',
+        z.int().positive(),
+      )
+      const sizes = ceilings(
+        'scripts/function-size-limits.json',
+        z.int().min(36),
+      )
       const { violations, unused } = compareScores(readings, [
         ...baseline,
         ...sizes,

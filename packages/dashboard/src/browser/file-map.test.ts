@@ -11,6 +11,12 @@ import {
   expect,
 } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
+import {
+  chartModule,
+  resizeObserver,
+  unmockCharts,
+  type ChartClick,
+} from './chart.fixtures.js'
 
 describe('file-map.ts', async () => {
   const chart = {
@@ -26,24 +32,14 @@ describe('file-map.ts', async () => {
         }[]
       }) => void
     >(),
-    on: vi.fn<(event: string, select: (p: { name: string }) => void) => void>(),
+    on: vi.fn<(event: string, select: ChartClick) => void>(),
   }
 
-  vi.doMock('echarts/core', () => ({
-    /**
-     * Create a test chart for file navigation.
-     * @returns Controllable chart adapter.
-     */
-    init: () => chart,
-    use: vi.fn(),
-  }))
+  vi.doMock('echarts/core', () => chartModule(chart))
 
   const { fileMap } = await import('./file-map.js')
 
-  afterAll(() => {
-    vi.doUnmock('echarts/core')
-    vi.resetModules()
-  })
+  afterAll(unmockCharts)
 
   /**
    * Simulate choosing a treemap tile.
@@ -84,21 +80,9 @@ describe('file-map.ts', async () => {
     it('should keep a directory across dates and expose all paths and counts across pages', (t) => {
       vi.stubGlobal(
         'ResizeObserver',
-        class {
-          /** Capture a resize listener without relying on a browser layout engine.
-           * @param cb - Callback used to simulate a size change.
-           */
-          constructor(cb: () => void) {
-            cb()
-          }
-          /**
-           * Stand in for browser resize observation.
-           * @returns No observation handle.
-           */
-          observe() {
-            return undefined
-          }
-        },
+        resizeObserver((resize) => {
+          resize()
+        }),
       )
       t.onTestFinished(() => {
         vi.unstubAllGlobals()

@@ -9,7 +9,7 @@ describe('index.ts', () => {
 
   afterEach(vi.restoreAllMocks)
 
-  describe('exports', () => {
+  describe('replay', () => {
     it('should export the experiment runner', () => {
       expect(replay).toBe(runExperiment)
     })

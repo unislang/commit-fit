@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'lit-html'
 import type { CodebaseNode } from '@commit-fit/reporting'
 import { detail, type MapActions, type MapModel } from './codebase-detail.js'
+import { mapNode, mapSpies as spies, mapView } from './codebase.fixtures.js'
 import { requiredWithin as found } from './element.js'
 
 describe('codebase-detail.ts', () => {
@@ -17,58 +18,28 @@ describe('codebase-detail.ts', () => {
   const node = (
     path: string,
     extra: Partial<CodebaseNode> = {},
-  ): CodebaseNode => ({
-    name: path,
-    path,
-    folder: path.endsWith('/') || path === '',
-    files: 2,
-    lines: 1500,
-    complexity: 12,
-    added: 6,
-    deleted: 1,
-    growth: 3,
-    total: 12,
-    recent: 3,
-    commits: ['c2'],
-    ...extra,
-  })
+  ): CodebaseNode =>
+    mapNode(path, {
+      name: path,
+      folder: path.endsWith('/') || path === '',
+      files: 2,
+      lines: 1500,
+      complexity: 12,
+      added: 6,
+      deleted: 1,
+      growth: 3,
+      total: 12,
+      recent: 3,
+      commits: ['c2'],
+      ...extra,
+    })
   /**
    * Build a view model focused on one file at the newest of two periods.
    * @param extra - Field overrides.
    * @returns Model fixture.
    */
-  const model = (extra: Partial<MapModel> = {}): MapModel => ({
-    periods: ['2025-01', '2025-02'],
-    index: 1,
-    playing: false,
-    folder: 'src/',
-    mode: 'map',
-    color: 'level',
-    concern: 'complexity',
-    nodes: [],
-    hiddenNodes: 0,
-    ranked: [],
-    hiddenRanked: 0,
-    focus: node('src/a.ts'),
-    trail: [7, 12],
-    everChanged: ['c1', 'c2'],
-    ...extra,
-  })
-  /**
-   * Create spies for every map command.
-   * @returns Action mocks.
-   */
-  const spies = () => ({
-    play: vi.fn<() => void>(),
-    seek: vi.fn<(index: number) => void>(),
-    go: vi.fn<(folder: string) => void>(),
-    locate: vi.fn<(folder: string, path: string) => void>(),
-    more: vi.fn<() => void>(),
-    select: vi.fn<(path: string) => void>(),
-    setMode: vi.fn<(mode: 'map' | 'list') => void>(),
-    setColor: vi.fn<(color: 'level' | 'change') => void>(),
-    open: vi.fn<(label: string, ids: string[]) => void>(),
-  })
+  const model = (extra: Partial<MapModel> = {}): MapModel =>
+    mapView(node('src/a.ts'), { trail: [7, 12], ...extra })
   /**
    * Render the panel into a detached host.
    * @param view - Model to show.
@@ -139,10 +110,11 @@ describe('codebase-detail.ts', () => {
 
       expect(found(host, '.cb-open').textContent).toBe('Open 1 from 2025-02')
       expect(found(host, '.cb-all').textContent).toBe('Open all 2 commits')
-      expect(actions.open.mock.calls).toEqual([
-        ['src/a.ts · 2025-02', ['c2']],
-        ['src/a.ts', ['c1', 'c2']],
+      expect(actions.open).toHaveBeenCalledTimes(2)
+      expect(actions.open).toHaveBeenNthCalledWith(1, 'src/a.ts · 2025-02', [
+        'c2',
       ])
+      expect(actions.open).toHaveBeenNthCalledWith(2, 'src/a.ts', ['c1', 'c2'])
       expect(host.querySelector('.cb-locate')).toBeNull()
     })
 

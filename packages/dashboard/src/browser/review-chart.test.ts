@@ -2,38 +2,11 @@
 /** @file Test comparison derivation, threshold wording and bar emphasis for review evidence. */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Reduction, ReviewItem } from '@commit-fit/reporting'
 import { ok as assertFixture } from 'node:assert/strict'
 import { bars, comparison, signed, type Comparison } from './review-chart.js'
+import { finding, measured, reduction } from './review.fixtures.js'
 
 describe('review-chart.ts', () => {
-  const reduction: Reduction = {
-    id: 'abc',
-    path: 'src/app.ts',
-    symbol: 'run',
-    before: 20,
-    after: 8,
-    delta: -12,
-    fileDelta: -12,
-  }
-
-  const finding: ReviewItem = {
-    id: 'abc',
-    rule: 'Complexity increase',
-    detail: 'Check the hardest path.',
-    reason: 'Complexity grew.',
-    priority: 'Elevated',
-    severity: 'medium',
-    occurrences: 1,
-  }
-
-  const measured = {
-    basis: 'measurement' as const,
-    path: 'src/app.ts',
-    before: 5,
-    after: 16,
-  }
-
   /**
    * Draw one comparison into a detached container.
    * @param values - Measurements passed to the chart.

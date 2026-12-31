@@ -48,6 +48,13 @@ describe('pattern-examples.ts', () => {
   let ts: Awaited<ReturnType<typeof treeSitterStructure>>
 
   /**
+   * Join an example's lines into the source text a parser reads.
+   * @param example - Example whose lines to join.
+   * @returns Source text.
+   */
+  const sourceOf = (example: PatternExample) => example.source.join('\n')
+
+  /**
    * Keep what a scan reports for one pattern when a change adds the example.
    * @param measured - Measurements of the example source.
    * @param pattern - Pattern identifier.
@@ -93,14 +100,14 @@ describe('pattern-examples.ts', () => {
       ])
   }
 
+  beforeEach(vi.clearAllMocks)
+  afterEach(vi.restoreAllMocks)
   beforeAll(async () => {
     ts = await treeSitterStructure()
   })
   afterAll(() => {
     ts.dispose()
   })
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('catalog', () => {
     it('should give every pattern one examples file named after it', () => {
@@ -126,11 +133,11 @@ describe('pattern-examples.ts', () => {
     it.each(scripts)(
       'should report %s · %s as pinned with Babel',
       (pattern, _, example) => {
-        const source = example.source.join('\n')
+        const { syntax, documentation } = example
         const measured = measureStructure(
-          source,
-          example.syntax,
-          example.documentation,
+          sourceOf(example),
+          syntax,
+          documentation,
         )
         expect(reports(measured, pattern, example)).toEqual(example.reports)
       },
@@ -139,12 +146,8 @@ describe('pattern-examples.ts', () => {
     it.each(cases)(
       'should report %s · %s as pinned with tree-sitter',
       (pattern, _, example) => {
-        const source = example.source.join('\n')
-        const measured = ts.measure(
-          source,
-          example.syntax,
-          example.documentation,
-        )
+        const { syntax, documentation } = example
+        const measured = ts.measure(sourceOf(example), syntax, documentation)
         expect(reports(measured, pattern, example)).toEqual(example.reports)
       },
     )
@@ -152,7 +155,7 @@ describe('pattern-examples.ts', () => {
     it.each(scripts)(
       'should measure every function in %s · %s alike with both parsers',
       (pattern, _, example) => {
-        const source = example.source.join('\n')
+        const source = sourceOf(example)
         const { syntax, documentation } = example
         expect(
           readings(ts.measure(source, syntax, documentation), pattern),

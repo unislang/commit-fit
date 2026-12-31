@@ -1,7 +1,7 @@
 /** @file Test replaying file size and complexity through history. */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ChangedFile, Commit } from '@commit-fit/domain'
+import type { ChangedFile } from '@commit-fit/domain'
 import {
   codebaseAt,
   codebaseHistory,
@@ -10,6 +10,7 @@ import {
   pathTrajectory,
   timeScale,
 } from './codebase.js'
+import { changedFile, measured, revision as commit } from './commit.fixtures.js'
 
 describe('codebase.ts', () => {
   /**
@@ -23,59 +24,14 @@ describe('codebase.ts', () => {
     path: string,
     lines: readonly [number, number],
     complexity?: readonly [number, number],
-  ): ChangedFile => ({
-    path,
-    added: lines[0],
-    deleted: lines[1],
-    binary: false,
-    ranges: [],
-    folder: 'src',
-    area: 'src',
-    ...(complexity
-      ? {
-          complexity: {
-            before: complexity[0],
-            after: complexity[1],
-            delta: complexity[1] - complexity[0],
-            functions: [],
-          },
-        }
-      : {}),
-  })
-  /**
-   * Create a dated revision touching the supplied files.
-   * @param id - Revision identifier.
-   * @param date - Author date.
-   * @param files - Changed paths.
-   * @param extra - Field overrides.
-   * @returns Commit fixture.
-   */
-  const commit = (
-    id: string,
-    date: string,
-    files: ChangedFile[],
-    extra: Partial<Commit> = {},
-  ): Commit => ({
-    id,
-    date,
-    files,
-    name: 'A',
-    email: 'a',
-    parents: [],
-    subject: 's',
-    type: 'feat',
-    title: 't',
-    scope: '',
-    summary: '',
-    added: 0,
-    deleted: 0,
-    author: 'a',
-    feature: '',
-    reviewed: 'rules',
-    findings: [],
-    links: [],
-    ...extra,
-  })
+  ): ChangedFile =>
+    changedFile(path, {
+      added: lines[0],
+      deleted: lines[1],
+      ...(complexity
+        ? { complexity: measured(complexity[0], complexity[1]) }
+        : {}),
+    })
   const history = [
     commit('c2', '2025-02-10', [file('src/a.ts', [5, 2], [4, 9])]),
     commit('c1', '2025-01-05', [
@@ -93,6 +49,10 @@ describe('codebase.ts', () => {
     }),
     commit('shallow', '2025-02-22', [], { diffUnavailable: 'shallow' }),
     commit('undated', 'unknown', [file('y.ts', [9, 0])]),
+  ]
+  const extended = [
+    ...history,
+    commit('c4', '2025-03-01', [file('README.md', [1, 0])]),
   ]
 
   beforeEach(vi.clearAllMocks)
@@ -170,11 +130,7 @@ describe('codebase.ts', () => {
     })
 
     it('should keep an emptied file only in the period that removed it', () => {
-      const rows = [
-        ...history,
-        commit('c4', '2025-03-01', [file('README.md', [1, 0])]),
-      ]
-      const index = codebaseHistory(rows, 7)
+      const index = codebaseHistory(extended, 7)
       const removed = filesAt(index, 1, 'src/lib/').find(
         (f) => f.name === 'b.ts',
       )
@@ -351,11 +307,7 @@ describe('codebase.ts', () => {
     })
 
     it('should follow a nested folder and skip untouched periods', () => {
-      const rows = [
-        ...history,
-        commit('c4', '2025-03-01', [file('README.md', [1, 0])]),
-      ]
-      const steps = pathTrajectory(codebaseHistory(rows, 7), 'src/lib/')
+      const steps = pathTrajectory(codebaseHistory(extended, 7), 'src/lib/')
 
       expect(steps.map((s) => [s.date, s.lines, s.commits])).toEqual([
         ['2025-01', 20, ['c1']],

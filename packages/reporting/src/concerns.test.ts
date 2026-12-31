@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChangedFile, Commit } from '@commit-fit/domain'
 import { codebaseHistory } from './codebase.js'
+import { changedFile, measured, revision } from './commit.fixtures.js'
 import { concernTotals } from './concerns.js'
 
 describe('concerns.ts', () => {
@@ -12,21 +13,15 @@ describe('concerns.ts', () => {
    * @param after - Complexity after the change, when measured.
    * @returns Changed file fixture.
    */
-  const file = (path: string, after?: number): ChangedFile => ({
-    path,
-    added: 4,
-    deleted: 1,
-    binary: false,
-    ranges: [],
-    folder: 'src',
-    area: 'src',
-    role: path.includes('.test.') ? 'test' : 'source',
-    ...(after === undefined
-      ? {}
-      : { complexity: { before: 0, after, delta: after, functions: [] } }),
-  })
+  const file = (path: string, after?: number): ChangedFile =>
+    changedFile(path, {
+      added: 4,
+      deleted: 1,
+      role: path.includes('.test.') ? 'test' : 'source',
+      ...(after === undefined ? {} : { complexity: measured(0, after) }),
+    })
   /**
-   * Create a dated revision touching the supplied files.
+   * Create a dated revision that adds five lines per touched file.
    * @param id - Revision identifier.
    * @param date - Author date.
    * @param files - Changed paths.
@@ -38,27 +33,7 @@ describe('concerns.ts', () => {
     date: string,
     files: ChangedFile[],
     extra: Partial<Commit> = {},
-  ): Commit => ({
-    id,
-    date,
-    files,
-    name: 'A',
-    email: 'a',
-    parents: [],
-    subject: 's',
-    type: 'feat',
-    title: 't',
-    scope: '',
-    summary: '',
-    added: 5 * files.length,
-    deleted: 0,
-    author: 'a',
-    feature: '',
-    reviewed: 'rules',
-    findings: [],
-    links: [],
-    ...extra,
-  })
+  ): Commit => revision(id, date, files, { added: 5 * files.length, ...extra })
   const finding = { rule: 'r', detail: 'd', severity: 'high' as const }
   const history = codebaseHistory(
     [

@@ -3,6 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Period } from '@commit-fit/reporting'
+import { emptyPeriod as point } from './period.fixtures.js'
 import {
   highlightRow,
   legend,
@@ -37,20 +38,6 @@ describe('trend-view.ts', () => {
     )
   }
 
-  const point: Period = {
-    date: '2025-01',
-    rows: [],
-    selected: [],
-    eligible: 0,
-    open: 0,
-    low: 0,
-    high: 0,
-    close: null,
-    average: null,
-    increases: 0,
-    decreases: 0,
-    reversal: 0,
-  }
   const series: Period[] = [
     point,
     { ...point, date: '2025-02', reversal: 4 },

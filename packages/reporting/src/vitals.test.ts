@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Commit } from '@commit-fit/domain'
+import { revision } from './commit.fixtures.js'
 import { vitalKeys, vitals } from './vitals.js'
 
 describe('vitals.ts', () => {
@@ -12,30 +13,8 @@ describe('vitals.ts', () => {
    * @param extra - Field overrides.
    * @returns Commit fixture.
    */
-  const commit = (id: string, date: string, extra: Partial<Commit> = {}) => {
-    const row: Commit = {
-      id,
-      date,
-      files: [],
-      name: 'A',
-      email: 'a',
-      parents: [],
-      subject: 's',
-      type: 'feat',
-      title: 't',
-      scope: '',
-      summary: '',
-      added: 10,
-      deleted: 0,
-      author: 'a',
-      feature: '',
-      reviewed: 'rules',
-      findings: [],
-      links: [],
-      ...extra,
-    }
-    return row
-  }
+  const commit = (id: string, date: string, extra: Partial<Commit> = {}) =>
+    revision(id, date, [], { added: 10, ...extra })
   /**
    * Attach a measured complexity change.
    * @param delta - Net change.

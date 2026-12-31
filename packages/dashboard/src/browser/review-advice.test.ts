@@ -2,30 +2,10 @@
 /** @file Test the review action wording for reductions and for measured or unmeasured findings. */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Reduction, ReviewItem } from '@commit-fit/reporting'
 import { findingAdvice, reductionAdvice } from './review-advice.js'
+import { finding, reduction } from './review.fixtures.js'
 
 describe('review-advice.ts', () => {
-  const reduction: Reduction = {
-    id: 'abc',
-    path: 'src/app.ts',
-    symbol: 'run',
-    before: 20,
-    after: 8,
-    delta: -12,
-    fileDelta: -12,
-  }
-
-  const finding: ReviewItem = {
-    id: 'abc',
-    rule: 'Complexity increase',
-    detail: 'Check the hardest path.',
-    reason: 'Complexity grew.',
-    priority: 'Elevated',
-    severity: 'medium',
-    occurrences: 1,
-  }
-
   /**
    * Collect the text of each direct child of a rendered action column.
    * @param parent - Action column.

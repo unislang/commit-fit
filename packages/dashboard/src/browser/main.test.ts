@@ -2,20 +2,9 @@
 /** @file Test repository and portfolio initialization and linked filters. */
 
 import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { requiredElement as node } from './element.js'
 
 describe('main.ts', () => {
-  /**
-   * Require a fixture dashboard element.
-   * @param selector - CSS selector.
-   * @returns Matching HTML element.
-   * @throws If the element is missing.
-   */
-  function node(selector: string) {
-    const n = document.querySelector(selector)
-    if (!(n instanceof HTMLElement)) throw Error(selector)
-    return n
-  }
-
   beforeEach(vi.clearAllMocks)
 
   afterEach(vi.restoreAllMocks)

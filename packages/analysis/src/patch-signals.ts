@@ -30,7 +30,11 @@ const directCalls = new Map<string, Kind>([
 ])
 const memberCalls = new Map<string, Kind>([...directCalls, ['skip', 'skip']])
 
-const dialectPlugins: Record<ScriptSyntax, ('typescript' | 'jsx')[]> = {
+/** Babel parser plugins that each script dialect needs. */
+export const dialectPlugins: Record<
+  ScriptSyntax,
+  readonly ('typescript' | 'jsx')[]
+> = {
   js: [],
   jsx: ['jsx'],
   ts: ['typescript'],
@@ -220,7 +224,11 @@ type Matcher = (path: string, patterns: string[]) => boolean
  * @param matches - Shared path glob matcher.
  * @returns The dialect of the first matching rule, if Babel parses it.
  */
-function dialectOf(path: string, languages: LanguageRule[], matches: Matcher) {
+export function dialectOf(
+  path: string,
+  languages: readonly LanguageRule[],
+  matches: Matcher,
+) {
   const rule = languages.find((l) => matches(path, [l.match]))
   return rule && isScriptSyntax(rule.syntax) ? rule.syntax : undefined
 }

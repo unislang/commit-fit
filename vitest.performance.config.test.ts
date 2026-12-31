@@ -5,7 +5,7 @@ describe('vitest.performance.config.ts', () => {
   beforeEach(vi.clearAllMocks)
   afterEach(vi.restoreAllMocks)
   describe('configuration', () => {
-    it('should retain the intended verification policy', () => {
+    it('should run only the report benchmark', () => {
       expect(config.test?.include).toEqual([
         'scripts/report-performance.test.ts',
       ])

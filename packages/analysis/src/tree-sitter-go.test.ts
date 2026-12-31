@@ -10,64 +10,19 @@ import {
   it,
   vi,
 } from 'vitest'
-import { createRequire } from 'node:module'
-import { Language, Parser, type Node, type Tree } from 'web-tree-sitter'
 import {
   continuesGoChain,
   goLabel,
   goLanguage,
   goParameters,
 } from './tree-sitter-go.js'
+import { grammarSession, last } from './tree-sitter.fixtures.js'
 
 describe('tree-sitter-go.ts', () => {
-  const trees: Tree[] = []
-  let parser: Parser
+  const { open, parse, close } = grammarSession('go', 'package p\n')
 
-  /**
-   * Parse a Go file body and keep the tree for cleanup.
-   * @param source - Declarations after the package clause.
-   * @returns Program node.
-   * @throws When the grammar cannot produce a tree.
-   */
-  function parse(source: string) {
-    const tree = parser.parse('package p\n' + source)
-    if (!tree) throw Error('No tree')
-    trees.push(tree)
-    return tree.rootNode
-  }
-
-  /**
-   * Find the last named node of a type in document order, skipping keywords.
-   * @param root - Subtree to search.
-   * @param type - Node type.
-   * @returns The node.
-   * @throws When no node has the type.
-   */
-  function last(root: Node, type: string) {
-    // Keywords such as `func` share a type name with the node they open.
-    const node = root
-      .descendantsOfType(type)
-      .filter(({ isNamed }) => isNamed)
-      .at(-1)
-    if (!node) throw Error('No ' + type)
-    return node
-  }
-
-  beforeAll(async () => {
-    await Parser.init()
-    parser = new Parser()
-    parser.setLanguage(
-      await Language.load(
-        createRequire(import.meta.url).resolve(
-          'tree-sitter-go/tree-sitter-go.wasm',
-        ),
-      ),
-    )
-  })
-  afterAll(() => {
-    for (const tree of trees) tree.delete()
-    parser.delete()
-  })
+  beforeAll(open)
+  afterAll(close)
   beforeEach(vi.clearAllMocks)
   afterEach(vi.restoreAllMocks)
 

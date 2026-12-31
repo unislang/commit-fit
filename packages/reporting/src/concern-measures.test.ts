@@ -14,6 +14,7 @@ import {
   lacksTests,
   tally,
 } from './concern-measures.js'
+import { changedFile, revision } from './commit.fixtures.js'
 
 describe('concern-measures.ts', () => {
   /**
@@ -22,49 +23,16 @@ describe('concern-measures.ts', () => {
    * @param extra - Field overrides.
    * @returns Changed file fixture.
    */
-  const file = (
-    path: string,
-    extra: Partial<ChangedFile> = {},
-  ): ChangedFile => ({
-    path,
-    added: 6,
-    deleted: 2,
-    binary: false,
-    ranges: [],
-    folder: 'src',
-    area: 'src',
-    ...extra,
-  })
+  const file = (path: string, extra: Partial<ChangedFile> = {}): ChangedFile =>
+    changedFile(path, { added: 6, deleted: 2, ...extra })
   /**
    * Create a revision touching the supplied files.
    * @param files - Changed paths.
    * @param extra - Field overrides.
    * @returns Commit fixture.
    */
-  const commit = (
-    files: ChangedFile[],
-    extra: Partial<Commit> = {},
-  ): Commit => ({
-    id: 'c1',
-    date: '2025-01-01',
-    files,
-    name: 'A',
-    email: 'a',
-    parents: [],
-    subject: 's',
-    type: 'feat',
-    title: 't',
-    scope: '',
-    summary: '',
-    added: 20,
-    deleted: 5,
-    author: 'a',
-    feature: '',
-    reviewed: 'rules',
-    findings: [],
-    links: [],
-    ...extra,
-  })
+  const commit = (files: ChangedFile[], extra: Partial<Commit> = {}): Commit =>
+    revision('c1', '2025-01-01', files, { added: 20, deleted: 5, ...extra })
   /**
    * Create a finding, optionally tied to a path.
    * @param path - Located path, when known.
@@ -77,6 +45,10 @@ describe('concern-measures.ts', () => {
     ...(path ? { location: { path, basis: 'syntax' as const } } : {}),
   })
   const source = file('src/a.ts', { role: 'source' })
+  const flaggedFix = commit([source], {
+    type: 'fix',
+    findings: [finding('src/a.ts')],
+  })
   const test = file('src/a.test.ts', { role: 'test' })
 
   beforeEach(vi.clearAllMocks)
@@ -148,10 +120,7 @@ describe('concern-measures.ts', () => {
 
   describe('fileChange', () => {
     it('should give a source file its share of every concern', () => {
-      const row = commit([source], {
-        type: 'fix',
-        findings: [finding('src/a.ts')],
-      })
+      const row = flaggedFix
       const measured = {
         ...source,
         complexity: { before: 2, after: 7, delta: 5, functions: [] },
@@ -213,10 +182,7 @@ describe('concern-measures.ts', () => {
 
   describe('amount', () => {
     it('should read each concern from one file revision', () => {
-      const row = commit([source], {
-        type: 'fix',
-        findings: [finding('src/a.ts')],
-      })
+      const row = flaggedFix
       const change = {
         ...fileChange(row, source, 0, commitFacts(row)),
         delta: -4,

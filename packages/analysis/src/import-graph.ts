@@ -1,12 +1,9 @@
 /** @file Resolve static module references inside one committed tree without loading project code. */
 import { posix } from 'node:path'
 import { z } from 'zod'
-import {
-  isScriptSyntax,
-  type AnalysisSettings,
-  type ScriptSyntax,
-} from '@commit-fit/domain'
+import { type AnalysisSettings, type ScriptSyntax } from '@commit-fit/domain'
 import { matchRules } from './analyze-commit.js'
+import { dialectOf } from './patch-signals.js'
 import {
   references,
   RequestKind,
@@ -48,18 +45,6 @@ type Collector = {
 }
 
 /**
- * Find the Babel dialect configured for a path.
- * @param path - Repository path.
- * @param policy - Source dialects.
- * @param matches - Compiled path matcher.
- * @returns The dialect, or undefined for other languages and unmatched paths.
- */
-function syntaxOf(path: string, policy: AnalysisSettings, matches: Matches) {
-  const rule = policy.complexity.languages.find((l) => matches(path, [l.match]))
-  return rule && isScriptSyntax(rule.syntax) ? rule.syntax : undefined
-}
-
-/**
  * Apply the size, path and exclusion limits to a candidate.
  * @param blob - Candidate path and blob size.
  * @param policy - Resource limits and excluded globs.
@@ -97,7 +82,7 @@ function selectSources(tree: readonly Blob[], policy: AnalysisSettings) {
   const candidates = tree
     .map((blob): Candidate => ({
       ...blob,
-      syntax: syntaxOf(blob.path, policy, matches),
+      syntax: dialectOf(blob.path, policy.complexity.languages, matches),
     }))
     .filter((c) => c.syntax || posix.basename(c.path) === 'package.json')
   const kept: Candidate[] = []

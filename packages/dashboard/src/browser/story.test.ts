@@ -12,6 +12,8 @@ import {
 } from 'vitest'
 import type { Commit } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
+import { unmockCharts } from './chart.fixtures.js'
+import { datedCommit, sourceFile } from './commit.fixtures.js'
 
 describe('story.ts', async () => {
   type Click = (params: { name: string }) => void
@@ -54,16 +56,12 @@ describe('story.ts', async () => {
    * @param after - Complexity after the change.
    * @returns File fixture.
    */
-  const file = (before: number, after: number) => ({
-    path: 'src/a.ts',
-    added: 5,
-    deleted: 0,
-    binary: false,
-    ranges: [],
-    folder: 'src',
-    area: 'src',
-    complexity: { before, after, delta: after - before, functions: [] },
-  })
+  const file = (before: number, after: number) =>
+    sourceFile({
+      path: 'src/a.ts',
+      added: 5,
+      complexity: { before, after, delta: after - before, functions: [] },
+    })
   /**
    * Create a dated revision that changes one measured file.
    * @param id - Revision identifier.
@@ -77,27 +75,14 @@ describe('story.ts', async () => {
     date: string,
     before: number,
     after: number,
-  ): Commit => ({
-    id,
-    date,
-    files: [file(before, after)],
-    name: 'A',
-    email: 'a',
-    parents: [],
-    subject: 's',
-    type: 'feat',
-    title: 't',
-    scope: '',
-    summary: '',
-    added: 5,
-    deleted: 0,
-    author: 'a',
-    feature: '',
-    reviewed: 'rules',
-    findings: [],
-    links: [],
-    complexity: { before, after, delta: after - before, measured: 1 },
-  })
+  ): Commit =>
+    datedCommit({
+      id,
+      date,
+      files: [file(before, after)],
+      added: 5,
+      complexity: { before, after, delta: after - before, measured: 1 },
+    })
   const rows = [
     commit('c1', '2025-01-05', 0, 2),
     commit('c2', '2025-01-06', 2, 9),
@@ -158,10 +143,7 @@ describe('story.ts', async () => {
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
   })
 
-  afterAll(() => {
-    vi.doUnmock('echarts/core')
-    vi.resetModules()
-  })
+  afterAll(unmockCharts)
 
   beforeEach(() => {
     vi.clearAllMocks()

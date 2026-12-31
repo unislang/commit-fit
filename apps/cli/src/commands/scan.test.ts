@@ -12,6 +12,11 @@ import {
 import { vol } from 'memfs'
 import { Command } from 'commander'
 import { defaults } from '@commit-fit/domain'
+import {
+  fixedDashboard,
+  keepExitCode,
+  silentStore,
+} from '../publication.fixtures.js'
 
 describe('scan.ts', async () => {
   vi.doMock('../scan-history.js', () => ({
@@ -48,15 +53,9 @@ describe('scan.ts', async () => {
     },
   }))
 
-  vi.doMock('../report-store.js', async (importOriginal) => ({
-    ...(await importOriginal<Record<string, unknown>>()),
-    save: vi.fn(),
-    saveBundle: vi.fn(),
-  }))
+  vi.doMock('../report-store.js', silentStore)
 
-  vi.doMock('@commit-fit/dashboard', () => ({
-    dashboard: vi.fn(() => '<html>fixture</html>'),
-  }))
+  vi.doMock('@commit-fit/dashboard', fixedDashboard)
 
   const { runScan } = await import('../repository-scan.js')
   const { registerScan } = await import('./scan.js')
@@ -115,10 +114,7 @@ describe('scan.ts', async () => {
 
   describe('runScan', () => {
     it('should respect severity thresholds', async (t) => {
-      const before = process.exitCode
-      t.onTestFinished(() => {
-        process.exitCode = before
-      })
+      const before = keepExitCode(t)
       vi.spyOn(console, 'log').mockImplementation(() => {})
       const error = vi.spyOn(console, 'error').mockImplementation(() => {})
       await scan('--limit', '1', '--fail-on', 'high')
