@@ -8,6 +8,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { el } from './element.js'
 import { colors } from './palette.js'
 import { number, type OpenCommits } from './time-inspector.js'
+import { treemapFrame } from './treemap-frame.js'
 
 use([TreemapChart, CanvasRenderer])
 
@@ -66,17 +67,8 @@ function children(rows: Commit[], folder: string) {
  */
 function seriesFor(tiles: Tile[]): TreemapSeriesOption {
   return {
-    type: 'treemap',
+    ...treemapFrame,
     animation: false,
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    roam: false,
-    nodeClick: false,
-    breadcrumb: { show: false },
-    visibleMin: 0,
-    itemStyle: { gapWidth: 3, borderWidth: 0, borderColor: '#fff' },
     label: {
       show: true,
       color: '#fff',

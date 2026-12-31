@@ -119,6 +119,22 @@ function dimension(assessment: RepositoryGrade, key: Area, open: Open) {
 }
 
 /**
+ * Show every graded dimension at a glance so the weakest one is visible before expanding.
+ * @param period - Current window.
+ * @returns One labeled letter per dimension.
+ */
+function areaChips(period: GradePeriod) {
+  return html`<span class="grade-areas"
+    >${gradeAreas.map((key) => {
+      const { grade } = period.areas[key]
+      return html`<span data-grade=${grade}
+        ><b>${grade === 'Unrated' ? '—' : grade}</b>${text(key)}</span
+      >`
+    })}</span
+  >`
+}
+
+/**
  * Expose the grade and evidence confidence without expanding the panel.
  * @param assessment - Repository assessment.
  * @returns A keyboard-accessible summary.
@@ -148,6 +164,7 @@ function heading(assessment: RepositoryGrade) {
     >
     <span class="grade-drivers">${drivers(current)}</span>
     <span class="grade-toggle">${text('gradeDetails')}</span>
+    ${areaChips(current)}
   </summary>`
 }
 

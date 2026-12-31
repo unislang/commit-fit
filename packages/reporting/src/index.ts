@@ -54,3 +54,25 @@ export {
   type ContributorRow,
   type Example,
 } from './contributor-comparison.js'
+export {
+  codebaseAt,
+  codebaseHistory,
+  codebaseTotals,
+  emptyNode,
+  filesAt,
+  pathTrajectory,
+  timeScale,
+  type CodebaseHistory,
+  type CodebaseNode,
+  type CodebaseTotal,
+  type Precision,
+} from './codebase.js'
+export { concernKeys, type ConcernKey } from './concern-measures.js'
+export { concernTotals, type ConcernTotal } from './concerns.js'
+export {
+  vitals,
+  vitalKeys,
+  type Vital,
+  type VitalKey,
+  type Vitals,
+} from './vitals.js'

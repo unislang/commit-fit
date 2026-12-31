@@ -14,13 +14,14 @@
     "typecheck": "tsc --noEmit && tsc -p src/browser && tsc -p scripts"
   },
   "dependencies": {
-    "@commit-fit/i18n": "workspace:*",
     "@commit-fit/domain": "workspace:*",
+    "@commit-fit/i18n": "workspace:*",
     "@commit-fit/reporting": "workspace:*",
     "lit-html": "^3.3.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "animejs": "5.1.0",
     "echarts": "^6.1.0",
     "esbuild": "^0.28.2",
     "mermaid": "^11.17.2",
