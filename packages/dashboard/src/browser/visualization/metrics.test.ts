@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 /** @file Test translated card actions, empty states and focus targets. */
-import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
+import { describe, it, afterEach, expect, vi } from 'vitest'
 import { drawMetrics } from './metrics.js'
 import { createMessages } from '@commit-fit/i18n'
 import { ok as assertFixture } from 'node:assert/strict'
 describe('metrics.ts', () => {
   const browse = vi.fn()
-  beforeEach(vi.clearAllMocks)
   afterEach(() => {
     document.body.replaceChildren()
     vi.restoreAllMocks()

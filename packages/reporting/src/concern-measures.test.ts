@@ -1,6 +1,6 @@
 /** @file Test what revisions and their files contribute to each health concern. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { ChangedFile, Commit } from '@commit-fit/domain'
 import {
   amount,
@@ -50,9 +50,6 @@ describe('concern-measures.ts', () => {
     findings: [finding('src/a.ts')],
   })
   const test = file('src/a.test.ts', { role: 'test' })
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('isCorrective', () => {
     it.each([

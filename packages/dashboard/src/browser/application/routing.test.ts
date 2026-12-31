@@ -1,13 +1,9 @@
 /** @file Verify known role and page fragments and reject prototype keys. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { currentPage } from './routing.js'
 
 describe('routing.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('currentPage', () => {
     it('should match known pages and explicit persona fragments only', () => {
       const roles = [{ hash: '#reports/7' }]

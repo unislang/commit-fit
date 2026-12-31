@@ -1,13 +1,9 @@
 /** @file Test domain exports. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { bucket, matchesSearch, reportSchema, reviewSchema } from './index.js'
 
 describe('index.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('reportSchema', () => {
     it('should expose the report contract', () => {
       expect(reportSchema.safeParse(null).success).toBe(false)

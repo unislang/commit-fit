@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Verify timeline counts and date comparisons stay scoped to the slider. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
 import { diffSummary, plotted } from './diff-summary.js'
 
@@ -17,10 +17,6 @@ describe('diff-summary.ts', () => {
     date: '2026-01-01',
     files: [],
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('diffSummary', () => {
     it('should compare additions independently of deletions and count unavailable dates only in totals', () => {

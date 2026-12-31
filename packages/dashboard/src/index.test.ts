@@ -1,14 +1,6 @@
 /** @file Test safe report embedding. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 
 describe('index.ts', async () => {
   vi.doMock('node:fs', () => ({
@@ -21,10 +13,6 @@ describe('index.ts', async () => {
     vi.doUnmock('node:fs')
     vi.resetModules()
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('dashboard', () => {
     it('should prevent report strings from closing the embedding script', () => {

@@ -1,6 +1,6 @@
 /** @file Test headline health comparisons across adjacent windows. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { Commit } from '@commit-fit/domain'
 import { revision } from './commit.fixtures.js'
 import { vitalKeys, vitals } from './vitals.js'
@@ -32,9 +32,6 @@ describe('vitals.ts', () => {
    */
   const item = (result: ReturnType<typeof vitals>, key: string) =>
     result.items.find((entry) => entry.key === key)
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('vitals', () => {
     it('should return empty comparisons for an empty selection', () => {

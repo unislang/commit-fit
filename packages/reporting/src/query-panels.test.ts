@@ -1,5 +1,5 @@
 /** @file Check lazy panel projections for an empty inventory. */
-import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { defaults, type Commit, type Finding } from '@commit-fit/domain'
 import { panels, fileEntries } from './query-panels.js'
 describe('query-panels.ts', () => {
@@ -87,8 +87,6 @@ describe('query-panels.ts', () => {
     }
   }
 
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
   describe('fileEntries', () => {
     it('should leave an empty inventory empty', () => {
       expect(fileEntries([])).toEqual([])

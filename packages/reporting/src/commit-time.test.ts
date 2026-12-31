@@ -1,13 +1,10 @@
 /** @file Test indexing revisions by the time they landed. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { revision } from './commit.fixtures.js'
 import { commitTimes } from './commit-time.js'
 
 describe('commit-time.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('commitTimes', () => {
     it('should prefer the commit time over the author date', () => {
       const times = commitTimes([

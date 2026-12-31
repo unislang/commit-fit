@@ -1,14 +1,10 @@
 // @vitest-environment jsdom
 /** @file Test repository and portfolio initialization and linked filters. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { requiredElement as node } from './element.js'
 
 describe('main.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('initialize', () => {
     it('should reject a missing payload', async () => {
       vi.resetModules()

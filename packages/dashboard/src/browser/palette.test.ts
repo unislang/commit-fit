@@ -1,6 +1,6 @@
 /** @file Test dashboard palette contrast. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { colors, heat } from './palette.js'
 
 describe('palette.ts', () => {
@@ -21,10 +21,6 @@ describe('palette.ts', () => {
     }
     return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('heat', () => {
     it('should maintain 4.5 to 1 contrast on map labels', () => {

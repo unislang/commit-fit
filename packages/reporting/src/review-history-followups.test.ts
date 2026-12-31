@@ -1,6 +1,6 @@
 /** @file Check that later measurements are linked only along the tip's continuous linear history. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { ChangedFile, Commit } from '@commit-fit/domain'
 import { followups, named } from './review-history-followups.js'
 
@@ -71,10 +71,6 @@ describe('review-history-followups.ts', () => {
   function key(id: string, name = 'run') {
     return JSON.stringify([id, 'a.ts', name])
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('named', () => {
     it.each([

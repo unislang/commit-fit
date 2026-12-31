@@ -1,14 +1,6 @@
 /** @file Test offline HTML asset bundling. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 
 describe('build.ts', () => {
   const config = {
@@ -53,10 +45,6 @@ describe('build.ts', () => {
     vi.doUnmock('node:fs')
     vi.resetModules()
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('build', () => {
     it('should inline assets and reject unsafe or malformed templates', async () => {

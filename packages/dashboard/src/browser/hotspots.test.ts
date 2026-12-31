@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test long path display, search and paging. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { hotspotList, type Group } from './hotspots.js'
 
 describe('hotspots.ts', () => {
@@ -25,10 +25,6 @@ describe('hotspots.ts', () => {
   function fullPath(container: HTMLElement) {
     return container.querySelector('.full')?.textContent
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('hotspotList', () => {
     it('should distinguish long paths across pages', () => {

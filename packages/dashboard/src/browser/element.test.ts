@@ -1,14 +1,10 @@
 // @vitest-environment jsdom
 /** @file Test text-only DOM construction. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { el } from './element.js'
 
 describe('element.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('el', () => {
     it('should create typed children with optional class and plain text content', () => {
       const parent = document.createElement('div')

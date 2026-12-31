@@ -1,14 +1,10 @@
 // @vitest-environment jsdom
 /** @file Test accessible chart alternatives. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { chartTable } from './chart-table.js'
 
 describe('chart-table.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('chartTable', () => {
     it('should expose chart data to keyboard users', () => {
       const toggle = document.createElement('button'),

@@ -1,13 +1,9 @@
 /** @file Test manifest declaration extraction. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { dependencies } from './dependencies.js'
 
 describe('dependencies.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('dependencies', () => {
     it('should extract literal declaration names only without scripts, versions, comments or credentials', () => {
       expect(

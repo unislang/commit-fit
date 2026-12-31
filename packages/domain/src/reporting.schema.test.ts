@@ -1,6 +1,6 @@
 /** @file Test view configuration contracts. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   reportingSchema,
   experimentSchema,
@@ -8,10 +8,6 @@ import {
 } from './reporting.schema.js'
 
 describe('reporting.schema.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('reportingSchema.parse', () => {
     it('should validate thresholds, report layouts and typed external evidence', () => {
       expect(reportingSchema.parse({}).entropyShare).toBe(0.8)

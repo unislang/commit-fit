@@ -1,5 +1,5 @@
 /** @file Validate every bundled pair before distributing the dashboard. */
-import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { messages } from './messages.js'
 import { IntlMessageFormat } from 'intl-messageformat'
 describe('messages.ts', () => {
@@ -14,8 +14,6 @@ describe('messages.ts', () => {
       .flatMap((node) => (node.type && 'value' in node ? [node.value] : []))
       .sort()
   }
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
   describe('messages', () => {
     it.each(Object.entries(messages))(
       'should compile both translations of %s with matching arguments',

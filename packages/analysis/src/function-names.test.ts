@@ -1,12 +1,9 @@
 /** @file Test scoped function naming shared by the Babel and tree-sitter walks. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { addPath, functionNames } from './function-names.js'
 
 describe('function-names.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('functionNames', () => {
     it('should name the module scope before any function', () => {
       expect(functionNames().current()).toBe('(module)')

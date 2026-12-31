@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Check grade summaries, critical links, evidence gaps and safe disclosure. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { repositoryGrade } from '@commit-fit/reporting'
 import { showGrade } from './grade.js'
 
@@ -14,10 +14,6 @@ describe('grade.ts', () => {
     provider: 'offline',
     profiles: [],
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('showGrade', () => {
     it('should explain missing and limited histories without implying success', () => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test heatmap selection and keyboard exploration. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
 import { explorer } from './explorer.js'
 import type { Report } from '@commit-fit/domain'
@@ -9,10 +9,6 @@ import { ok as assertFixture } from 'node:assert/strict'
 import { requiredWithin as found } from './element.js'
 
 describe('explorer.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('explorer', () => {
     it('should explore many groups, time windows, empty measures, pins and drills with native controls', () => {
       /**

@@ -1,15 +1,11 @@
 /** @file Verify worker input order, lookup and sealing. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { roleReader } from './role-worker.js'
 import { analyze } from '@commit-fit/analysis'
 import type { View } from '@commit-fit/domain'
 
 describe('role-worker.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('roleReader', () => {
     it('should seal the appended snapshot before answering the first query', () => {
       const receive = roleReader()

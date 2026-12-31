@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test the codebase map's controls, ranked list and detail panel. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { ok as assertFixture } from 'node:assert/strict'
 import { render } from 'lit-html'
 import {
@@ -71,9 +71,6 @@ describe('codebase-view.ts', () => {
     assertFixture(item, 'Missing item ' + String(index))
     return item
   }
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('controlValue', () => {
     it('should read the value of an input or select', () => {

@@ -1,15 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test repository and portfolio initialization and linked filters. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import { encodeSnapshot } from '../history.js'
 import { readFileSync } from 'node:fs'
 import { analyze, compile, measureComplexity } from '@commit-fit/analysis'
@@ -279,10 +271,6 @@ describe('main.ts', () => {
       action()
     })
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('initialize', () => {
     it('should synchronize charts, search, pagination and expanded ranges', async () => {

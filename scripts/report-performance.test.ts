@@ -1,6 +1,6 @@
 /** @file Benchmark cold, repeated and filtered role queries on deterministic histories. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import type { Commit, Report, View } from '@commit-fit/domain'
 import { roleQuery, insights, views } from '../packages/reporting/src/index.js'
@@ -153,10 +153,6 @@ describe('report-performance.ts', () => {
       return { role: view.name, repeated, coldMs, heapDeltaMiB }
     })
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('roleQuery', () => {
     it('should bound role queries through 200,000 revisions', () => {

@@ -1,15 +1,6 @@
 /** @file Test the Go grammar description against the real tree-sitter Go grammar. */
 
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   continuesGoChain,
   goLabel,
@@ -23,8 +14,6 @@ describe('tree-sitter-go.ts', () => {
 
   beforeAll(open)
   afterAll(close)
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('goParameters', () => {
     it.each([

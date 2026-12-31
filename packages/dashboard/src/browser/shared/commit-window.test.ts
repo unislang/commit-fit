@@ -1,6 +1,6 @@
 /** @file Exercise direct and adjacent transitions over complete and partial pages. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { commitWindow, type WindowBounds } from './commit-window.js'
 
 describe('commit-window.ts', () => {
@@ -64,10 +64,6 @@ describe('commit-window.ts', () => {
   const histories = [1, 3, 50].flatMap((size) =>
     [0, 1, 2, 5, 51, 150, 201].map((total) => [total, size] as const),
   )
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('commitWindow', () => {
     it.each(histories)(

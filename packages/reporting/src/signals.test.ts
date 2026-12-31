@@ -1,6 +1,6 @@
 /** @file Test entropy, co-change limits and ancestry filters. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { defaults, type Commit } from '@commit-fit/domain'
 import {
   entropy,
@@ -11,10 +11,6 @@ import {
 } from './signals.js'
 
 describe('signals.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('coupling', () => {
     it('should measure dispersion, coupling, ownership and observed peaks', () => {
       const c: Commit = {

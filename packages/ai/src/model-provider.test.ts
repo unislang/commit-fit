@@ -1,14 +1,10 @@
 /** @file Test model endpoint restrictions and credentials. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { compatibleModel } from './model-provider.js'
 import { reviewer } from './mastra/agents/patch-reviewer.js'
 
 describe('model-provider.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('compatibleModel', () => {
     it('should require a valid endpoint and explicit credentials for custom profiles', (t) => {
       const base = { provider: 'private', model: 'test' }

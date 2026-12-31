@@ -1,13 +1,9 @@
 /** @file Test GitHub inventory contracts. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { githubInventorySchema } from './discovery.js'
 
 describe('discovery.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('githubInventorySchema.parse', () => {
     it('should validate identity, schema version and safe owner/repository names', () => {
       const repo = {

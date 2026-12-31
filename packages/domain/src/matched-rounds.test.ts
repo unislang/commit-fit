@@ -1,9 +1,7 @@
 /** @file Verify ordered pairs before computing replay statistics. */
-import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { matchedRounds } from './matched-rounds.js'
 describe('matched-rounds.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
   describe('matchedRounds', () => {
     it.each([
       [[], true],

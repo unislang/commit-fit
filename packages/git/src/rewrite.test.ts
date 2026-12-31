@@ -1,6 +1,6 @@
 /** @file Test object preservation and rewrite validation. */
 
-import { describe, beforeEach, afterEach, it, vi } from 'vitest'
+import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
 import { planRewrite, validateTitle } from '@commit-fit/git'
 import { analyze } from '@commit-fit/analysis'
@@ -33,10 +33,6 @@ describe('rewrite.ts', () => {
     header: 'tree ' + 'c'.repeat(40),
     message: Buffer.from('original\r\n\r\nbody\n'),
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('validateTitle', () => {
     it('should reject invalid and deceptive titles', () => {

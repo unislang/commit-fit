@@ -1,15 +1,11 @@
 // @vitest-environment jsdom
 /** @file Test section links and keyboard navigation. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { pageNavigation } from './navigation.js'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('navigation.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('pageNavigation', () => {
     it('should build section jumps from the active page and focus the selected destination', () => {
       const main = document.createElement('main'),

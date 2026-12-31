@@ -1,13 +1,9 @@
 /** @file Test workspace defaults and invalid settings. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { settingsSchema, defaults } from './settings.js'
 
 describe('settings.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('settingsSchema.parse', () => {
     it.each([
       ['http://localhost:11434/v1', true],

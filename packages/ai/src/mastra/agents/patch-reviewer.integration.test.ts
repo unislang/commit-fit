@@ -1,6 +1,6 @@
 /** @file Test Mastra patch review against compatible endpoints. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
@@ -14,10 +14,6 @@ describe('patch-reviewer.ts', () => {
     summary: 'Checks input.',
     findings: [],
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('reviewer', () => {
     it('should review through both compatible transports', async (t) => {

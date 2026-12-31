@@ -1,12 +1,10 @@
 /** @file Prove sync and async filesystem users share only the virtual volume. */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { vol } from 'memfs'
 describe('unit-environment.ts', () => {
   const name = 'mock-only.txt'
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
   describe('beforeEach', () => {
     it('should expose an empty virtual working directory', () => {
       expect(existsSync('package.json')).toBe(false)

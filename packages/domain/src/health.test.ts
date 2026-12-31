@@ -1,13 +1,9 @@
 /** @file Test health rules and checkpoint schemas. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { healthPolicy } from './health.js'
 
 describe('health.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('healthPolicy.parse', () => {
     it('should validate policies and reject unsafe rule configurations', () => {
       const first = healthPolicy.parse({}).rules[0]

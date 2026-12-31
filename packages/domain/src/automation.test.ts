@@ -1,13 +1,9 @@
 /** @file Test automation report validation. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { automationSchema } from './automation.js'
 
 describe('automation.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('automationSchema.parse', () => {
     it('should keep unavailable metadata distinct from an empty list', () => {
       expect(

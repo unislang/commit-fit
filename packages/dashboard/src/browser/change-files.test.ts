@@ -1,15 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test large change navigation and line ranges. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
 
@@ -24,10 +16,6 @@ describe('change-files.ts', async () => {
     vi.doUnmock('./diagram.js')
     vi.resetModules()
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('changeFiles', () => {
     it('should bound rows for 5,001 files, 201 hunks, alerts and functions and find the final path', () => {

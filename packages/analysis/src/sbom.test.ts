@@ -1,6 +1,6 @@
 /** @file Test SPDX relationships and package normalization. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { parseSbom } from './sbom.js'
 
 describe('sbom.ts', () => {
@@ -71,10 +71,6 @@ describe('sbom.ts', () => {
       edge('c', 'c'),
     ],
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('parseSbom', () => {
     it('should distinguish root, direct and shared dependencies, version families and missing licenses', () => {

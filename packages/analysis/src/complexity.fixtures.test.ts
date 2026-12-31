@@ -1,12 +1,9 @@
 /** @file Test the analyzed commit shared by the complexity tests. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { changedCommit } from './complexity.fixtures.js'
 
 describe('complexity.fixtures.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('changedCommit', () => {
     it('should change one line in each path, in the given order', () => {
       const commit = changedCommit('a.ts', 'b.py')

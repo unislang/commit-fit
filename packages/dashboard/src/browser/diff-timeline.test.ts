@@ -1,6 +1,6 @@
 /** @file Test diff timeline ordering and labels. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { analyze, measureComplexity } from '@commit-fit/analysis'
 import {
   describe as describeChange,
@@ -10,10 +10,6 @@ import {
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('diff-timeline.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('diffTimeline', () => {
     it('should order by committer date and show signed churn', () => {
       let c = analyze({

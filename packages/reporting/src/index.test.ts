@@ -1,6 +1,6 @@
 /** @file Test role-based insight calculations. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { insights } from './index.js'
 import { defaults, type Commit, type Report } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
@@ -17,10 +17,6 @@ describe('index.ts', () => {
     assertFixture(item !== undefined, 'Expected at least one entry')
     return item
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('insights', () => {
     it('should use the selected non-merge history for role evidence', () => {

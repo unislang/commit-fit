@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test revision-level review decisions, chart semantics and keyboard-friendly links. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import type { ReviewItem, Reduction } from '@commit-fit/reporting'
 import { requiredWithin as required } from './element.js'
 import { reviewEvidence } from './review-evidence.js'
@@ -29,10 +29,6 @@ describe('review-evidence.ts', () => {
     reviewEvidence(list, entry, undefined, 12, open)
     return { list, open }
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('reviewEvidence', () => {
     it('should keep reductions above the threshold visible and show increases elsewhere in the file', () => {

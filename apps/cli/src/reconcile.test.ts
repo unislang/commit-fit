@@ -1,6 +1,6 @@
 /** @file Test Git log parsing, figure totals and difference reports for report reconciliation. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { featureCommit } from './commit.fixtures.js'
 import {
   differences,
@@ -27,9 +27,6 @@ describe('reconcile.ts', () => {
     monthLines: {},
     folderLines: {},
   }
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('logArgs', () => {
     it('should read first-parent merge diffs without renames at the scanned head', () => {

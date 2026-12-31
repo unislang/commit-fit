@@ -1,13 +1,10 @@
 /** @file Test the Loop nesting pattern definition. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { patternSchema } from '../pattern-schema.js'
 import { loopNesting } from './loop-nesting.js'
 
 describe('loop-nesting.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('loopNesting', () => {
     it('should satisfy the pattern schema', () => {
       expect(patternSchema.parse(loopNesting)).toEqual(loopNesting)

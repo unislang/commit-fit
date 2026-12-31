@@ -2,16 +2,7 @@
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   defaults,
   isScriptSyntax,
@@ -100,8 +91,6 @@ describe('pattern-examples.ts', () => {
       ])
   }
 
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
   beforeAll(async () => {
     ts = await treeSitterStructure()
   })

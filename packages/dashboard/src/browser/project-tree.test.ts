@@ -1,16 +1,12 @@
 // @vitest-environment jsdom
 /** @file Verify lazy project paths and exact selections in nested workspaces. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { requiredWithin as find } from './element.js'
 import { projectTree } from './project-tree.js'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('project-tree.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('projectTree', () => {
     it('should preserve root projects, nested roots, prefixed siblings and long paths', () => {
       const host = document.createElement('div')

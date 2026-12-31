@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test cancellation during transfer, stale worker replies, cache reuse and limited browser support. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, afterEach, it, vi, expect } from 'vitest'
 import { roleClient, openWorker, type RolePort } from './role-client.js'
 import { type Report, type View } from '@commit-fit/domain'
 import { analyze } from '@commit-fit/analysis'
@@ -70,14 +70,10 @@ describe('role-client.ts', () => {
     target.onerror.call(vi.fn<() => Worker>()(), new ErrorEvent('error'))
   }
 
-  beforeEach(vi.clearAllMocks)
-
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
   })
-
-  afterEach(vi.restoreAllMocks)
 
   describe('roleClient', () => {
     it('should cancel transfers, reject stale callbacks and reuse only finished indexes', () => {

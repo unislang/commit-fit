@@ -1,6 +1,6 @@
 /** @file Check measured declines and independent documentation, review and security signals. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   gradingDefaults,
   type Commit,
@@ -75,10 +75,6 @@ describe('grade-evidence.ts', () => {
       Date.parse(day),
     )
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('gradeEvidence', () => {
     it('should distinguish missing evidence and recorded declines, with critical taking precedence', () => {

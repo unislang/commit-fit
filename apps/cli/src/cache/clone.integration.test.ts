@@ -1,6 +1,6 @@
 /** @file Exercise managed Git fetch against a real local remote and reject unsafe lease targets. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import {
   mkdtempSync,
@@ -19,10 +19,6 @@ import { cacheRoot } from './database.js'
 import { scratch } from '../workspace.fixtures.js'
 
 describe('clone.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('cloneTransport', () => {
     it('should fetch current remote objects into one scoped bare repository, including rewritten history', async (t) => {
       const directory = mkdtempSync(join(tmpdir(), 'cf-fetch-'))

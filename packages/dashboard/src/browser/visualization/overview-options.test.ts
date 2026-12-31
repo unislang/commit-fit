@@ -1,5 +1,5 @@
 /** @file Test chart series alignment and timeline bounds. */
-import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   monthlyOptions,
   complexityOptions,
@@ -7,8 +7,6 @@ import {
   rangeOptions,
 } from './overview-options.js'
 describe('overview-options.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
   describe('monthlyOptions', () => {
     it('should only zoom for more than twelve months', () => {
       expect(monthlyOptions([]).dataZoom).toEqual([])

@@ -1,6 +1,6 @@
 /** @file Test PR replay through a loopback model endpoint. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createServer, type ServerResponse } from 'node:http'
@@ -105,9 +105,6 @@ describe('replay.ts', () => {
     })
     response.end('data: [DONE]\n\n')
   }
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('registerReplay', () => {
     // Run against the local Docker daemon with node:24 available.

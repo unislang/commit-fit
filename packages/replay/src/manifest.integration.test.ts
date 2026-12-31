@@ -1,6 +1,6 @@
 /** @file Test manifest validation against local Git history. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { manifestSchema, prepare } from './manifest.js'
 import { defaults } from '@commit-fit/domain'
 import { execFileSync } from 'node:child_process'
@@ -9,10 +9,6 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
 describe('manifest.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('prepare', () => {
     it('should pin PR snapshots and reject traversal, unsafe file kinds and ambiguous experiments', (t) => {
       const cwd = mkdtempSync(join(tmpdir(), 'cf-manifest-'))

@@ -1,6 +1,6 @@
 /** @file Test the GitHub throttling inputs and the mocked clone transport. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, afterEach, it, vi, expect } from 'vitest'
 import {
   enterprise,
   exhausted,
@@ -10,8 +10,6 @@ import {
 } from './github.fixtures.js'
 
 describe('github.fixtures.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
   afterEach(() => {
     restoreTransport()
     vi.restoreAllMocks()

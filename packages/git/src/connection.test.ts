@@ -1,14 +1,6 @@
 /** @file Test Git process binding, output decoding and failure reporting. */
 
-import {
-  afterAll,
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { defaults } from '@commit-fit/domain'
 
 describe('connection.ts', async () => {
@@ -39,10 +31,6 @@ describe('connection.ts', async () => {
       status,
     }
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('connection', () => {
     it('should pin the trimmed head with replacement objects disabled', () => {

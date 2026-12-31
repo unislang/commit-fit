@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Check progressive loading, data release and incomplete history handling. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { loadHistory } from './history-loader.js'
 import { analyze } from '@commit-fit/analysis'
 
@@ -37,10 +37,6 @@ describe('history-loader.ts', () => {
     })
     document.body.append(script)
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('loadHistory', () => {
     it('should yield to the browser, consume data scripts, and refuse truncated histories', async () => {

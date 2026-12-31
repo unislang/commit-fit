@@ -1,14 +1,10 @@
 /** @file Test automation discovery and secret metadata comparisons. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { defaults } from '@commit-fit/domain'
 import { automationInventory, compareSecretDates } from './automation.js'
 
 describe('automation.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('automationInventory', () => {
     it('should detect tracked workflow and Dependabot paths and compare normalized key dates', () => {
       expect(

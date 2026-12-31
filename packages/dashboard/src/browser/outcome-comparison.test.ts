@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test ordering, local reference bands, missing values and paired savings. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import type { Outcome } from '@commit-fit/reporting'
 import { requiredWithin as find } from './element.js'
 import { comparisons } from './outcome-comparison.js'
@@ -19,10 +19,6 @@ describe('outcome-comparison.ts', () => {
     samples: 10,
     minimum: 3,
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('comparisons', () => {
     it('should move the first review item to the top without mutating report order', () => {

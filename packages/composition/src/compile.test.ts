@@ -1,6 +1,6 @@
 /** @file Test graph compilation and binding failures. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { compile } from './compile.js'
 import type { Word } from './word.js'
 
@@ -32,10 +32,6 @@ describe('compile.ts', () => {
       register: vi.fn(),
     }
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('compile', () => {
     it('should infer boundaries and pull selected fields from separate producers', () => {

@@ -1,6 +1,6 @@
 /** @file Exercise the same grade contract used by the dashboard and the CLI. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   reportingSchema,
   type Report,
@@ -93,10 +93,6 @@ describe('grade.ts', () => {
   }
 
   const edits = Array.from({ length: 20 }, (_, i) => edit(i))
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('repositoryGrade', () => {
     it.each([

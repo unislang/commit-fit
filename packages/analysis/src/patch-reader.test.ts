@@ -1,9 +1,7 @@
 /** @file Check exact hunk offsets and truncation independently of the model. */
-import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { patchReader } from './patch-reader.js'
 describe('patch-reader.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
   describe('patchReader', () => {
     it('should retain the sentinel and keep measuring lines beyond it', () => {
       const reader = patchReader(

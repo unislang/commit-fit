@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Verify ranked evidence navigation, paging, empty selections and change comparisons. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
 import { requiredWithin as required } from './element.js'
 import { reviewQueue } from './review-queue.js'
@@ -21,10 +21,6 @@ describe('review-queue.ts', () => {
     assertFixture(second, 'missing second ' + selector)
     return [first, second] as const
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('reviewQueue', () => {
     it('should page historical findings and link to both sides of a repeat and measured improvements', () => {

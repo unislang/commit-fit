@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test time period evidence and drill-down. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
 import { qualityMeasures, qualitySeries } from '@commit-fit/reporting'
 import { inspectPeriod, number } from './time-inspector.js'
@@ -15,10 +15,6 @@ describe('time-inspector.ts', () => {
   function press(root: HTMLElement) {
     for (const button of root.querySelectorAll('button')) button.click()
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('inspectPeriod', () => {
     it('should open scoped path, author and review evidence with missing and measured data', () => {

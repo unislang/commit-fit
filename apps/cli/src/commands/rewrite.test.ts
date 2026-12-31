@@ -1,14 +1,6 @@
 /** @file Test rewrite preview and branch output. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import { Command } from 'commander'
 
 describe('rewrite.ts', async () => {
@@ -47,10 +39,6 @@ describe('rewrite.ts', async () => {
     vi.doUnmock('@commit-fit/git')
     vi.resetModules()
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('registerRewrite', () => {
     it('should publish a mapping only for a requested branch', async () => {

@@ -1,13 +1,9 @@
 /** @file Test trial snapshot reconstruction. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { applyEdits } from './changes.js'
 
 describe('changes.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('applyEdits', () => {
     it('should materialize only distinct allowed edits without modifying the base', () => {
       const initial = new Map([

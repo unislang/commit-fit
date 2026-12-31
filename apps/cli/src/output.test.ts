@@ -1,13 +1,9 @@
 /** @file Verify result writers preserve text, JSON and table shapes. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { createOutput } from './output.js'
 
 describe('output.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('createOutput', () => {
     it('should print one intact document per write and leave tabular data structured', () => {
       const sink = { log: vi.fn(), table: vi.fn() }

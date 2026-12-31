@@ -1,13 +1,9 @@
 /** @file Test measure-complexity result validation. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { measureComplexityOutputsSchema } from './outputs.schema.js'
 
 describe('outputs.schema.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('measureComplexityOutputsSchema.parse', () => {
     it('should reject out-of-range results', () => {
       const output = {

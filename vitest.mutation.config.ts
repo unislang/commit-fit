@@ -10,6 +10,7 @@ export default defineConfig({
       'packages/domain/src/paired.test.ts',
       'packages/reporting/src/*.test.ts',
     ],
+    clearMocks: true,
     restoreMocks: true,
   },
 })

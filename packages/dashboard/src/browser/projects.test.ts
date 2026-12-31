@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 /** @file Verify project search before pagination and recovery. */
-import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { projects } from './projects.js'
 import { ok as assertFixture } from 'node:assert/strict'
 describe('projects.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
   describe('projects', () => {
     it('should search every project before resetting the page and retaining the right drill-down', () => {
       const root = document.createElement('div')

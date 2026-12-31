@@ -1,13 +1,10 @@
 /** @file Test the Switch Statements pattern definition. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { patternSchema } from '../pattern-schema.js'
 import { switchStatements } from './switch-statements.js'
 
 describe('switch-statements.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('switchStatements', () => {
     it('should satisfy the pattern schema', () => {
       expect(patternSchema.parse(switchStatements)).toEqual(switchStatements)

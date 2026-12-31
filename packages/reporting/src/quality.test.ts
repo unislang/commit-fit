@@ -1,6 +1,6 @@
 /** @file Test quality trajectories and missing periods. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import type { Commit } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
 import { qualitySeries, previousPeriod, type Period } from './quality.js'
@@ -50,10 +50,6 @@ describe('quality.ts', () => {
     assertFixture(found, 'Expected a period at ' + String(index))
     return found
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('qualitySeries', () => {
     it('should reject invalid moving windows before processing any history', () => {

@@ -1,13 +1,10 @@
 /** @file Test the Nested conditionals pattern definition. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { patternSchema } from '../pattern-schema.js'
 import { nestedConditionals } from './nested-conditionals.js'
 
 describe('nested-conditionals.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('nestedConditionals', () => {
     it('should satisfy the pattern schema', () => {
       expect(patternSchema.parse(nestedConditionals)).toEqual(

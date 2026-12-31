@@ -1,6 +1,6 @@
 /** @file Test bounded source batches, oversized objects and buffer splits. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaults } from '@commit-fit/domain'
 import type { Connection, GitRawRun, GitRun } from './connection.js'
 import { sources } from './source-batches.js'
@@ -33,8 +33,6 @@ describe('source-batches.ts', () => {
   }
 
   beforeEach(vi.resetAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('sources', () => {
     it('should return no pairs without paths', () => {

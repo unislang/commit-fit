@@ -1,6 +1,6 @@
 /** @file Test Babel measurement of structural patterns in one source version. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { measureStructure } from './babel-structure.js'
 
 describe('babel-structure.ts', () => {
@@ -9,9 +9,6 @@ describe('babel-structure.ts', () => {
     '  const inner = (x) => { for (;;) { for (;;) {} } }',
     '}',
   ].join('\n')
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('measureStructure', () => {
     it('should key measurements by scoped function name and pattern', () => {

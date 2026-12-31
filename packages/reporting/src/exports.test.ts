@@ -1,13 +1,9 @@
 /** @file Verify reversible CSV quoting, evidence scope and spreadsheet-safe text. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { findingsCsv, fileEvidenceCsv } from './exports.js'
 
 describe('exports.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('fileEvidenceCsv', () => {
     it('should separate direct paths from association and leave missing cells blank', () => {
       expect(fileEvidenceCsv([])).toBe(

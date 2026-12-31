@@ -11,19 +11,16 @@ Start with [llm.txt](llm.txt) for task routes and [quality gates](docs/quality-g
 - Put imports first. Use one root `describe('name.ts')` and scope immutable values, mocks, setup and teardown there. Group cases under a nested `describe` for each function. Use `it('should …')` or `it.each` for concrete success, false, edge and error cases.
 - Keep unit tests fast, isolated and repeatable. Mock module dependencies, storage, subprocesses, network and clocks. Use the in-memory filesystem for file contracts. Reserve real resources for integration or end-to-end suites and close them after each test.
 - Share repeated test setup through a colocated `name.fixtures.ts` module with its own test. Keep fixtures inside their package and out of its public entry.
-- Keep branching out of test bodies. Use explicit assertions for preconditions. Verify call counts **and** arguments, as well as outputs and side effects. Restore mocks, globals, environment, timers and DOM state. Explain the scenario and expected result in end-to-end tests.
+- Keep branching out of test bodies. Use explicit assertions for preconditions. Verify call counts **and** arguments, as well as outputs and side effects. Vitest clears and restores mocks before every test, so do not add hooks for that. Restore globals, environment, timers and DOM state. Explain the scenario and expected result in end-to-end tests.
 - Run `pnpm test:unit`, `pnpm test:integration` and `pnpm check`. Pre-commit runs Prettier and ESLint on staged files. Run `pnpm test:playwright` for browser changes.
 
 ## Example
 
 ```ts
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { rate } from './presentation.js'
 
 describe('presentation.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('rate', () => {
     it.each([
       [0, 0, 'No observations'],

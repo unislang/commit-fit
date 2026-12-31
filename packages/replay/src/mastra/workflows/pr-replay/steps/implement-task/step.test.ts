@@ -1,14 +1,6 @@
 /** @file Test implement-task execution in isolation. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import { createWorkflow } from '@mastra/core/workflows'
 
 describe('step.ts', async () => {
@@ -43,10 +35,6 @@ describe('step.ts', async () => {
     vi.doUnmock('../../../../agents/implementer.js')
     vi.resetModules()
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('createImplementTaskStep', () => {
     it('should start each implementation with the same base', async () => {

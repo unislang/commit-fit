@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Verify outcome filters, costs, empty states and revision links. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { type Report, reportingSchema } from '@commit-fit/domain'
 import { insights } from '@commit-fit/reporting'
 import { analyze } from '@commit-fit/analysis'
@@ -9,10 +9,6 @@ import { outcomeView } from './outcome-view.js'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('outcome-view.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('outcomeView', () => {
     it('should switch from history to trials, drill into the right task and explain confidence', () => {
       const root = document.createElement('div')

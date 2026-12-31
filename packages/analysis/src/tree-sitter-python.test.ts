@@ -1,15 +1,6 @@
 /** @file Test the Python grammar description against the real tree-sitter Python grammar. */
 
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   hasReceiver,
   pythonLabel,
@@ -23,8 +14,6 @@ describe('tree-sitter-python.ts', () => {
 
   beforeAll(open)
   afterAll(close)
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('hasReceiver', () => {
     it.each([

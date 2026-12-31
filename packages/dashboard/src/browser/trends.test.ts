@@ -1,15 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test timeline playback and drill-down. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import { ok as assertFixture } from 'node:assert/strict'
 import { analyze } from '@commit-fit/analysis'
 import {
@@ -43,10 +35,6 @@ describe('trends.ts', async () => {
   const { timeExplorer } = await import('./trends.js')
 
   afterAll(unmockCharts)
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('timeExplorer', () => {
     it('should navigate the same commits with scrub, playback and zoom', (t) => {

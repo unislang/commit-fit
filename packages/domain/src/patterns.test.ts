@@ -1,6 +1,6 @@
 /** @file Test the language-neutral structural pattern catalog. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   findPattern,
   patternEntries,
@@ -15,9 +15,6 @@ import { defaults } from './settings.js'
 
 describe('patterns.ts', () => {
   const policy = defaults.analysis.complexity
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('patternIds', () => {
     it('should keep the persisted identifiers in their released order', () => {

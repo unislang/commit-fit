@@ -1,15 +1,6 @@
 /** @file Test JSDoc contracts read from the real tree-sitter TypeScript grammar. */
 
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   bindingName,
   parentOf,
@@ -47,8 +38,6 @@ describe('tree-sitter-contract.ts', () => {
 
   beforeAll(typescript.open)
   afterAll(typescript.close)
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('treeSitterContract', () => {
     it.each([

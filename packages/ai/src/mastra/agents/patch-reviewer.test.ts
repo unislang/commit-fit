@@ -1,14 +1,10 @@
 /** @file Test Mastra patch review against compatible endpoints. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import assert from 'node:assert/strict'
 import { reviewer } from '@commit-fit/ai'
 
 describe('patch-reviewer.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('reviewer', () => {
     it('should reject missing models and non-loopback servers', () => {
       for (const provider of ['lmstudio', 'ollama'] as const) {

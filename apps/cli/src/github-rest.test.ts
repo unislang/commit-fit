@@ -1,6 +1,6 @@
 /** @file Test REST throttling and sequential page retries. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, afterEach, it, vi, expect } from 'vitest'
 import { githubSchema } from '@commit-fit/domain'
 import { exhausted } from './github.fixtures.js'
 import { githubRest } from './github-rest.js'
@@ -10,13 +10,9 @@ describe('github-rest.ts', () => {
 
   const headers = exhausted(Date.now())
 
-  beforeEach(vi.clearAllMocks)
-
   afterEach(() => {
     vi.unstubAllGlobals()
   })
-
-  afterEach(vi.restoreAllMocks)
 
   describe('githubRest', () => {
     it('should wait after the last successful request and retry only the limited page with a new timeout', async () => {

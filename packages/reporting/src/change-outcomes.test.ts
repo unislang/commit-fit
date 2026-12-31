@@ -1,6 +1,6 @@
 /** @file Validate interval overlap, first-parent sampling and artifact exclusions. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import fc from 'fast-check'
 import { defaults, reportingSchema, type Commit } from '@commit-fit/domain'
 import { changeOutcomes, replaced } from './change-outcomes.js'
@@ -59,10 +59,6 @@ describe('change-outcomes.ts', () => {
     revision,
     { ...revision, id: '2', parents: ['1'], ...extra },
   ]
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('replaced', () => {
     it('should intersect intervals across insertions without enumerating changed lines', () => {

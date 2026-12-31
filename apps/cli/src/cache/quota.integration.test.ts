@@ -1,6 +1,6 @@
 /** @file Validate shared budget admission, isolation and real CLI process coordination. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -9,10 +9,6 @@ import { quota } from './quota.js'
 import { scratch } from '../workspace.fixtures.js'
 
 describe('quota.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('quota', () => {
     it('should recheck the deadline after sleeping and isolate hosts, groups and transports', async (t) => {
       const directory = scratch(t, 'cf-wait-')

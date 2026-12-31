@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** @file Check grid drill-down, missing months and roving focus. */
-import { describe, it, beforeEach, afterEach, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
 import { drawGrid, monthlyBuckets, syncSelection } from './activity-grid.js'
@@ -29,8 +29,6 @@ describe('activity-grid.ts', () => {
     group: 'Author',
     metric: 'Commits',
   }
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
   describe('monthlyBuckets', () => {
     it('should preserve empty months without creating a baseline from invalid dates', () => {
       const row = monthlyBuckets(item, months, 'Commits')

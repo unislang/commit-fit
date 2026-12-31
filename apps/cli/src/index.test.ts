@@ -1,14 +1,6 @@
 /** @file Test CLI behavior on real local repositories and a loopback review service. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('index.ts', () => {
@@ -18,10 +10,6 @@ describe('index.ts', () => {
     ),
     existsSync: vi.fn(() => false),
   }))
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   afterAll(() => {
     vi.doUnmock('node:fs')

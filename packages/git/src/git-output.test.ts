@@ -1,13 +1,9 @@
 /** @file Test Git counter and byte framing errors. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { batchSizes, numstat, sourcePairs } from './git-output.js'
 
 describe('git-output.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('numstat', () => {
     it('should retain literal path separators and reject malformed counts', () => {
       expect(numstat('2\t0\tfoo\tbar')).toEqual({

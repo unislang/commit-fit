@@ -1,15 +1,7 @@
 // @vitest-environment jsdom
 /** @file Verify lazy detail creation, evidence association, focus and bounded pagination. */
 
-import {
-  afterAll,
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
 import { numbered } from './commit.fixtures.js'
@@ -37,10 +29,6 @@ describe('change-log.ts', async () => {
     document.body.replaceChildren(log, more)
     return { log, more }
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('changeLog', () => {
     it('should keep open rows and focus the first new summary without mixing evidence across commits', () => {

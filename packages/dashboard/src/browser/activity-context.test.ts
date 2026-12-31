@@ -1,6 +1,6 @@
 /** @file Verify stable activity comparisons independent of the displayed months. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { ok as assertFixture } from 'node:assert/strict'
 import { monthlyContext, type MonthContext } from './activity-context.js'
 
@@ -17,10 +17,6 @@ describe('activity-context.ts', () => {
     assertFixture(context)
     return context
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('monthlyContext', () => {
     it('should use only prior active months and include both normal range boundaries', () => {

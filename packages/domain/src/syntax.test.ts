@@ -1,6 +1,6 @@
 /** @file Test the language lists that select a parser. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   grammarSyntaxes,
   isScriptSyntax,
@@ -9,9 +9,6 @@ import {
 } from './syntax.js'
 
 describe('syntax.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('syntaxes', () => {
     it('should list Babel dialects before grammar languages, each once', () => {
       expect(syntaxes).toEqual([...scriptSyntaxes, ...grammarSyntaxes])

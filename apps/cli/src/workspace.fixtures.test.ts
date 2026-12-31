@@ -1,15 +1,11 @@
 /** @file Test the temporary directory fixture. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { scratch } from './workspace.fixtures.js'
 
 describe('workspace.fixtures.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('scratch', () => {
     it('should create a prefixed directory and remove it with the scheduled cleanup', () => {
       const cleanups: (() => void)[] = []

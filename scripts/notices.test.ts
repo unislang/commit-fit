@@ -1,16 +1,12 @@
 /** @file Verify packaging of upstream notices and rejection of missing terms. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { notices } from './notices.js'
 
 describe('notices.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('notices', () => {
     it('should include each bundled dependency once, retaining upstream files and README licenses', (t) => {
       const dir = mkdtempSync(join(tmpdir(), 'fit-licenses-'))

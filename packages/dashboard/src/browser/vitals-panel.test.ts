@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** @file Test vital sign tiles, their comparisons and drill-down. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Vital, Vitals } from '@commit-fit/reporting'
 import { comparison, drawVitals, vitalValue } from './vitals-panel.js'
 import { ok as assertFixture } from 'node:assert/strict'
@@ -55,9 +55,6 @@ describe('vitals-panel.ts', () => {
     drawVitals(root, window, open)
     return { root, open }
   }
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('vitalValue', () => {
     it.each([

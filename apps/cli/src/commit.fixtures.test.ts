@@ -1,13 +1,9 @@
 /** @file Test the analyzed feature commit fixture. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { featureCommit } from './commit.fixtures.js'
 
 describe('commit.fixtures.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('featureCommit', () => {
     it.each(['a@example.com', 'A@example.com'])(
       'should attribute the change to %s',

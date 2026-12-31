@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 /** @file Check missing measurements, real zeroes and selected row bindings. */
-import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { describeMovement, readout, periodTable } from './time-summary.js'
 import { emptyPeriod as point } from './period.fixtures.js'
 describe('time-summary.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
   describe('periodTable', () => {
     it('should keep a gap visible and select the right period', () => {
       const root = document.createElement('div')

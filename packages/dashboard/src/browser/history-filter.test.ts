@@ -1,16 +1,12 @@
 // @vitest-environment jsdom
 /** @file Test cooperative filtering and cancellation without relying on machine speed. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
 import { numbered } from './commit.fixtures.js'
 import { filterHistory } from './history-filter.js'
 
 describe('history-filter.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('filterHistory', () => {
     it('should discard superseded scans and publish only a complete, ordered selection', (t) => {
       vi.useFakeTimers()

@@ -1,14 +1,6 @@
 /** @file Test streamed scan coverage and review eligibility. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import { defaults } from '@commit-fit/domain'
 
 describe('scan-history.ts', async () => {
@@ -97,10 +89,6 @@ describe('scan-history.ts', async () => {
     vi.doUnmock('@commit-fit/git')
     vi.resetModules()
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('scanHistory', () => {
     it('should send only non-empty non-merge revisions to the model', async () => {

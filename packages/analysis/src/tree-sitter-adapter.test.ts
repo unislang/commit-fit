@@ -1,15 +1,6 @@
 /** @file Test the grammar-neutral tree-sitter readers against the real Python and TypeScript grammars. */
 
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { grammarReader, lines } from './tree-sitter-adapter.js'
 import { pythonLanguage } from './tree-sitter-python.js'
 import { typescriptLanguage } from './tree-sitter-binding.js'
@@ -32,8 +23,6 @@ describe('tree-sitter-adapter.ts', () => {
     sources.python.close()
     sources.typescript.close()
   })
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('lines', () => {
     it('should report one-based start and end lines', () => {

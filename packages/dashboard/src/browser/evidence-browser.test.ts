@@ -1,16 +1,12 @@
 // @vitest-environment jsdom
 /** @file Verify aggregate-first evidence navigation for long and incomplete histories. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { evidenceBrowser } from './evidence-browser.js'
 import { ok as assertFixture } from 'node:assert/strict'
 import { requiredWithin as found } from './element.js'
 
 describe('evidence-browser.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('evidenceBrowser', () => {
     it('should explain an empty group and pluralize the next action', () => {
       const root = document.createElement('div')

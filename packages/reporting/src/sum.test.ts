@@ -1,12 +1,9 @@
 /** @file Test adding up measured values. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { sum } from './sum.js'
 
 describe('sum.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('sum', () => {
     it.each([
       [[], 0],

@@ -1,13 +1,9 @@
 /** @file Test composition definition validation. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { definitionsSchema } from './definition.schema.js'
 
 describe('definition.schema.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('definitionsSchema.parse', () => {
     it('should accept only nonempty declarations and local bindings', () => {
       const def = {

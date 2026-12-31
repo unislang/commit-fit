@@ -1,14 +1,6 @@
 /** @file Test replay path confinement and Docker check outcomes. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 
 describe('acceptance.ts', async () => {
   const spawn = vi.fn()
@@ -21,10 +13,6 @@ describe('acceptance.ts', async () => {
     vi.doUnmock('node:child_process')
     vi.resetModules()
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('acceptance', () => {
     it('should validate every trial path before writing or running Docker', () => {

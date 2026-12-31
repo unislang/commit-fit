@@ -1,14 +1,6 @@
 /** @file Verify publication precedes health baseline changes for single and portfolio scans. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import { cacheSchema, defaults, snapshotSchema } from '@commit-fit/domain'
 import { analyze } from '@commit-fit/analysis'
 import { fixedDashboard, silentStore } from './publication.fixtures.js'
@@ -42,10 +34,6 @@ describe('repository-scan.ts', async () => {
     vi.doUnmock('@commit-fit/dashboard')
     vi.resetModules()
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('runScan', () => {
     it('should keep the original baseline when installing the report fails', async () => {

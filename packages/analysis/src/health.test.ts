@@ -1,6 +1,6 @@
 /** @file Test diagnostic policies and unavailable evidence. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { healthPolicy, type Check, type Report } from '@commit-fit/domain'
 import { evaluateHealth } from './health.js'
 import { analyze } from './analyze-commit.js'
@@ -25,10 +25,6 @@ describe('health.ts', () => {
   function statusOf(checks: readonly Check[], id: string) {
     return checks.find((check) => check.id === id)?.status
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('evaluateHealth', () => {
     it('should preserve unknown evidence, measure maximum function delta and follow links', async () => {

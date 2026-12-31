@@ -1,6 +1,6 @@
 /** @file Test ancestry evidence and contributor aggregation. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import assert from 'node:assert/strict'
 import { analyze } from '@commit-fit/analysis'
 import { compile, baseline } from '@commit-fit/analysis'
@@ -26,10 +26,6 @@ describe('contributor-profiles.ts', () => {
       date: '2026-01-01',
     })
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('compile', () => {
     it('should keep root execution alerts and exclude structural inventory from contributor flags', () => {

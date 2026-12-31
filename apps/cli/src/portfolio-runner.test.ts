@@ -1,14 +1,6 @@
 /** @file Test portfolio coverage and failure isolation. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 import { defaults, type GithubInventory } from '@commit-fit/domain'
 
 describe('portfolio-runner.ts', async () => {
@@ -104,10 +96,6 @@ describe('portfolio-runner.ts', async () => {
     gaps: [],
     repositories: [entry],
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('publishPortfolio', () => {
     it('should separate inventory exclusions, refresh failures and successes without disclosing upstream errors', async (t) => {

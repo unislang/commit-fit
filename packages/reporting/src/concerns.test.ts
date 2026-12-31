@@ -1,6 +1,6 @@
 /** @file Test tracing one health concern across replayed periods. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { ChangedFile, Commit } from '@commit-fit/domain'
 import { codebaseHistory } from './codebase.js'
 import { changedFile, measured, revision } from './commit.fixtures.js'
@@ -47,9 +47,6 @@ describe('concerns.ts', () => {
     ],
     7,
   )
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('concernTotals', () => {
     it('should report complexity growth, reduction and the measured level', () => {

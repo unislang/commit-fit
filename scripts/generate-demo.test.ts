@@ -1,14 +1,6 @@
 /** @file Test offline demonstration generation. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, beforeEach, it, vi, expect } from 'vitest'
 
 describe('generate-demo.ts', () => {
   const write = vi.fn()
@@ -27,8 +19,6 @@ describe('generate-demo.ts', () => {
     vi.resetModules()
     vi.clearAllMocks()
   })
-
-  afterEach(vi.restoreAllMocks)
 
   describe('normalizeLineEndings', () => {
     it('should preserve whitespace in the template parser character class', async () => {

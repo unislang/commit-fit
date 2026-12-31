@@ -1,6 +1,6 @@
 /** @file Exercise multi-source impact and test reachability on cycles and unrelated edits. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { defaults } from '@commit-fit/domain'
 import { importGraph } from './import-graph.js'
 import { changeImpact } from './impact.js'
@@ -27,10 +27,6 @@ describe('impact.ts', () => {
   const changes = ['core.ts', 'other.ts', 'outside.test.ts', 'removed.ts'].map(
     (path) => ({ path, ranges: [] }),
   )
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('changeImpact', () => {
     it('should keep the shortest cause and trace independent routes to downstream tests', () => {

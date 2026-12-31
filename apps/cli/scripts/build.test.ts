@@ -1,14 +1,6 @@
 /** @file Test standalone bundling and an allowlisted release manifest. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, it, vi, expect } from 'vitest'
 
 describe('build.ts', async () => {
   vi.doMock('esbuild', () => ({
@@ -63,10 +55,6 @@ describe('build.ts', async () => {
   const { build } = await import('esbuild')
 
   const { copyFileSync, chmodSync, writeFileSync } = await import('node:fs')
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   afterAll(() => {
     vi.doUnmock('esbuild')

@@ -1,6 +1,6 @@
 /** @file Test path roles, areas, tags and the scope shared by a patch. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { defaults, type AnalysisSettings } from '@commit-fit/domain'
 import { matchRules } from './analyze-commit.js'
 import { classifyFiles, commonScope } from './commit-classify.js'
@@ -22,9 +22,6 @@ describe('commit-classify.ts', () => {
   function file(path: string) {
     return { path, added: 1, deleted: 0, binary: false }
   }
-
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('classifyFiles', () => {
     it.each([

@@ -1,14 +1,6 @@
 /** @file Test clone pacing, retries and cleanup. */
 
-import {
-  afterAll,
-  describe,
-  beforeEach,
-  afterEach,
-  it,
-  vi,
-  expect,
-} from 'vitest'
+import { afterAll, describe, afterEach, it, vi, expect } from 'vitest'
 import { existsSync, mkdirSync } from 'node:fs'
 import {
   enterprise as config,
@@ -24,13 +16,9 @@ describe('github-clone.ts', async () => {
 
   afterAll(restoreTransport)
 
-  beforeEach(vi.clearAllMocks)
-
   afterEach(() => {
     invoke.mockReset()
   })
-
-  afterEach(vi.restoreAllMocks)
 
   describe('cloneTransport', () => {
     it('should pace bare clones and retry a throttled transport without repeating review', async () => {

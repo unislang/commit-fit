@@ -1,6 +1,6 @@
 /** @file Test batched measurement, gap reasons and findings for selected files. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { defaults, type Complexity, type SourcePair } from '@commit-fit/domain'
 import { changedCommit as commit } from './complexity.fixtures.js'
 import { measureSelected, type Comparer } from './complexity-measure.js'
@@ -37,10 +37,6 @@ describe('complexity-measure.ts', () => {
   function select(compare: Comparer, ...paths: string[]) {
     return new Map(paths.map((path) => [path, compare]))
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('measureSelected', () => {
     it('should load sources in bounded batches and total the measured files', () => {

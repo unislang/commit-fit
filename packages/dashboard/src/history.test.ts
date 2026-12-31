@@ -1,6 +1,6 @@
 /** @file Verify block boundaries, lossless lazy range reads and corruption checks. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
 import { encodeSnapshot, readHistory, packed, fileReader } from './history.js'
 import { reportSchema, type Report } from '@commit-fit/domain'
@@ -41,10 +41,6 @@ describe('history.ts', () => {
     assertFixture(file, 'Missing file')
     return file
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('encodeSnapshot', () => {
     it('should round-trip small snapshots without chunking', () => {

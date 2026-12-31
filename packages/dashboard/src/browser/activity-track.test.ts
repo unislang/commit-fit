@@ -1,17 +1,13 @@
 // @vitest-environment jsdom
 /** @file Test timeline slider and histogram synchronization. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
 import { qualitySeries } from '@commit-fit/reporting'
 import { activityTrack } from './activity-track.js'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('activity-track.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('activityTrack', () => {
     it('should bound the number of bars while preserving every date and exact counts', () => {
       const el = document.createElement('div')

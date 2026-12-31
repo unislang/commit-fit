@@ -1,6 +1,6 @@
 /** @file Test real Git history, bounded blob reads and branch creation. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { repository } from './repository.js'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -10,10 +10,6 @@ import { analyze, compile } from '@commit-fit/analysis'
 import { defaults } from '@commit-fit/domain'
 
 describe('repository.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('repository', () => {
     it('should validate a real repository and reject stale plans and existing branches', async (t) => {
       const cwd = mkdtempSync(join(tmpdir(), 'cf-git-'))

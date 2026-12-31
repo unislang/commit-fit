@@ -2,10 +2,8 @@
 
 import {
   afterAll,
-  afterEach,
   beforeAll,
   onTestFinished,
-  beforeEach,
   describe,
   expect,
   it,
@@ -18,8 +16,6 @@ describe('tree-sitter.fixtures.ts', () => {
 
   beforeAll(go.open)
   afterAll(go.close)
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
 
   describe('grammarSession', () => {
     it('should parse source after the preamble', () => {

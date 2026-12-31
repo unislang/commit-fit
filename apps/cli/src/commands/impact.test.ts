@@ -1,13 +1,5 @@
 /** @file Verify command dispatch and early rejection without Git or disk access. */
-import {
-  afterAll,
-  describe,
-  it,
-  beforeEach,
-  afterEach,
-  expect,
-  vi,
-} from 'vitest'
+import { afterAll, describe, it, beforeEach, expect, vi } from 'vitest'
 import { Command } from 'commander'
 import { LogLevel } from '../logger.js'
 
@@ -48,8 +40,6 @@ describe('impact.ts', async () => {
     cli = new Command()
     registerImpact(cli, diagnostics, writer)
   })
-
-  afterEach(vi.restoreAllMocks)
 
   describe('registerImpact', () => {
     it('should publish exactly one structured result for the pinned revision', async () => {

@@ -1,13 +1,10 @@
 /** @file Test the Long Method pattern definition. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { patternSchema } from '../pattern-schema.js'
 import { longMethod } from './long-method.js'
 
 describe('long-method.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
-
   describe('longMethod', () => {
     it('should satisfy the pattern schema', () => {
       expect(patternSchema.parse(longMethod)).toEqual(longMethod)

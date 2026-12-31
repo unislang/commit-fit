@@ -1,6 +1,6 @@
 /** @file Test Mastra step directory and export conventions. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import ts from 'typescript'
@@ -155,10 +155,6 @@ describe('mastra-conventions.ts', () => {
     visit(source)
     return ids
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('steps', () => {
     it('should declare one named Mastra step with input and output schemas', () => {

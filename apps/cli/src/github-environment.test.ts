@@ -1,6 +1,6 @@
 /** @file Test credential selection and child environment isolation. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, vi, expect } from 'vitest'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { githubSchema } from '@commit-fit/domain'
@@ -8,10 +8,6 @@ import { githubEnvironment } from './github-environment.js'
 import { scratch } from './workspace.fixtures.js'
 
 describe('github-environment.ts', () => {
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
-
   describe('githubEnvironment', () => {
     it('should read only the configured token, prefer shell credentials and never load dotenv globally', (t) => {
       const dir = scratch(t, 'fit-env-')

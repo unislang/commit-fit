@@ -1,10 +1,8 @@
 /** @file Verify that coverage and colocation cannot silently drop source files. */
-import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { coverageInventory } from './coverage-inventory.js'
 
 describe('coverage-inventory.ts', () => {
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
   describe('coverageInventory', () => {
     it.each(['ts', 'mts', 'cts', 'tsx', 'js', 'jsx', 'mjs', 'cjs'])(
       'should require a sibling and an actual report entry for .%s',

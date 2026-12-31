@@ -1,14 +1,6 @@
 /** @file Test the Git runner fixture. */
 
-import {
-  afterAll,
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 
 describe('git-runner.fixtures.ts', async () => {
   const execFileSync = vi.fn()
@@ -21,10 +13,6 @@ describe('git-runner.fixtures.ts', async () => {
     vi.doUnmock('node:child_process')
     vi.resetModules()
   })
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('gitIn', () => {
     it('should run Git in the bound directory and trim its output', () => {

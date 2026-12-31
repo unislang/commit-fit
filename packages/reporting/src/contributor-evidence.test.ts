@@ -1,6 +1,6 @@
 /** @file Verify that contributor outcomes distinguish absent data, mixed directions and observation windows. */
 
-import { describe, beforeEach, afterEach, it, vi, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   contributorDefaults,
   defaults,
@@ -65,10 +65,6 @@ describe('contributor-evidence.ts', () => {
   function matched(read: ReturnType<typeof contributorEvidence>) {
     return read(a).observed.followups?.match
   }
-
-  beforeEach(vi.clearAllMocks)
-
-  afterEach(vi.restoreAllMocks)
 
   describe('contributorPolicy', () => {
     it('should prefer the configured contributor policy over defaults', () => {

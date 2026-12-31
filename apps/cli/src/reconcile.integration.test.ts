@@ -1,14 +1,6 @@
 /** @file Check that a real offline scan matches Git on a repository built to break naive counting. */
 
-import {
-  afterAll,
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -154,8 +146,6 @@ describe('reconcile.ts', () => {
     folderLines: { '(root)': 5, src: 3, assets: 0, docs: 2, lib: 10 },
   }
 
-  beforeEach(vi.clearAllMocks)
-  afterEach(vi.restoreAllMocks)
   afterAll(() => {
     rmSync(cwd, { recursive: true, force: true })
   })
