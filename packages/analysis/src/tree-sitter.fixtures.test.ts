@@ -4,6 +4,7 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  onTestFinished,
   beforeEach,
   describe,
   expect,
@@ -28,11 +29,21 @@ describe('tree-sitter.fixtures.ts', () => {
       expect(root.text).toBe('package p\nfunc f() {}')
     })
 
-    it('should parse source as given without a preamble', async () => {
+    it('should parse source as given without a preamble', async (t) => {
       const plain = grammarSession('go')
+      t.onTestFinished(plain.close)
       await plain.open()
       expect(plain.parse('package q').text).toBe('package q')
-      plain.close()
+    })
+
+    it('should release the earlier parser and its trees when opened again', async (t) => {
+      const session = grammarSession('go')
+      t.onTestFinished(session.close)
+      await session.open()
+      const release = vi.spyOn(session.parse('package q').tree, 'delete')
+      await session.open()
+      expect(release).toHaveBeenCalledExactlyOnceWith()
+      expect(session.parse('package r').text).toBe('package r')
     })
 
     it('should refuse to parse before the grammar is open', () => {
@@ -59,11 +70,11 @@ describe('tree-sitter.fixtures.ts', () => {
       ['typescript', 'function f() {}', 'program'],
     ] as const)('should load the %s grammar', async (grammar, source, type) => {
       const session = grammarSession(grammar)
+      onTestFinished(session.close)
       await session.open()
       const root = session.parse(source)
       expect(root.type).toBe(type)
       expect(root.hasError).toBe(false)
-      session.close()
     })
   })
 

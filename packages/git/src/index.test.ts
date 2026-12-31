@@ -10,13 +10,21 @@ describe('index.ts', () => {
 
   afterEach(vi.restoreAllMocks)
 
-  describe('git exports', () => {
-    it('should expose repository access and title rewrite planning', () => {
+  describe('repository', () => {
+    it('should expose local repository access', () => {
       expect(repository).toBe(localRepository)
-      expect({ planRewrite, validateTitle }).toEqual({
-        planRewrite: rewrite.planRewrite,
-        validateTitle: rewrite.validateTitle,
-      })
+    })
+  })
+
+  describe('planRewrite', () => {
+    it('should expose title rewrite planning', () => {
+      expect(planRewrite).toBe(rewrite.planRewrite)
+    })
+  })
+
+  describe('validateTitle', () => {
+    it('should expose title validation', () => {
+      expect(validateTitle).toBe(rewrite.validateTitle)
     })
   })
 })

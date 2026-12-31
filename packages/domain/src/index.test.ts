@@ -8,13 +8,13 @@ describe('index.ts', () => {
 
   afterEach(vi.restoreAllMocks)
 
-  describe('domain exports', () => {
-    it.each([
-      ['reportSchema', reportSchema],
-      ['reviewSchema', reviewSchema],
-      ['matchesSearch', matchesSearch],
-      ['bucket', bucket],
-    ])('should expose %s', (_name, member) => {
+  describe.each([
+    ['reportSchema', reportSchema],
+    ['reviewSchema', reviewSchema],
+    ['matchesSearch', matchesSearch],
+    ['bucket', bucket],
+  ])('%s', (_name, member) => {
+    it('should be exposed', () => {
       expect(member).toBeDefined()
     })
   })

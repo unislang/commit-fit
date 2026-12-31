@@ -12,7 +12,10 @@ import {
 describe('github.fixtures.ts', () => {
   beforeEach(vi.clearAllMocks)
 
-  afterEach(restoreTransport)
+  afterEach(() => {
+    restoreTransport()
+    vi.restoreAllMocks()
+  })
 
   describe('enterprise', () => {
     it('should describe a custom host with default pacing', () => {
@@ -67,7 +70,9 @@ describe('github.fixtures.ts', () => {
       const mocked = await mockedTransport(spawnSync)
       restoreTransport()
       const { cloneTransport } = await import('./github-clone.js')
+      const launcher = await import('node:child_process')
       expect(cloneTransport).not.toBe(mocked)
+      expect(launcher.spawnSync).not.toBe(spawnSync)
       expect(spawnSync).toHaveBeenCalledTimes(0)
     })
   })

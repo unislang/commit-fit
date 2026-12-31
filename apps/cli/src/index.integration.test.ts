@@ -11,7 +11,8 @@ import { z } from 'zod'
 import { createServer } from 'node:http'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { gitIn, scratch } from './workspace.fixtures.js'
+import { gitIn } from './git-runner.fixtures.js'
+import { scratch } from './workspace.fixtures.js'
 
 describe('index.ts', () => {
   /**

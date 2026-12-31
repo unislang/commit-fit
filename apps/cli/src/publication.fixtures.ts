@@ -1,11 +1,7 @@
 /** @file Share publication stand-ins and exit status restoration between command suites. */
 
 import { vi } from 'vitest'
-
-/** Part of a test context that schedules cleanup after the case. */
-interface Disposer {
-  onTestFinished: (cleanup: () => void) => void
-}
+import type { Disposer } from './workspace.fixtures.js'
 
 /**
  * Replace report persistence while keeping the rest of the store.

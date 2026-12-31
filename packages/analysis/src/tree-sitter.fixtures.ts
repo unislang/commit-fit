@@ -38,10 +38,11 @@ export function grammarSession(
   let parser: Parser | undefined
 
   /**
-   * Load the runtime and the grammar.
+   * Load the runtime and the grammar, releasing any parser opened earlier.
    * @throws When the runtime or the grammar file cannot be loaded.
    */
   async function open() {
+    close()
     await Parser.init()
     parser = new Parser()
     parser.setLanguage(await Language.load(grammarFiles[grammar]))

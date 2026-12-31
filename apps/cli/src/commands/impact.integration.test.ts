@@ -16,7 +16,8 @@ import { Command } from 'commander'
 import { LogLevel } from '../logger.js'
 import { createOutput } from '../output.js'
 import { registerImpact } from './impact.js'
-import { gitIn, scratch } from '../workspace.fixtures.js'
+import { gitIn } from '../git-runner.fixtures.js'
+import { scratch } from '../workspace.fixtures.js'
 
 describe('impact.ts', () => {
   /**

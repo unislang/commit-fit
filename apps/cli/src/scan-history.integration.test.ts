@@ -14,7 +14,8 @@ import { pathToFileURL } from 'node:url'
 import { writeFileSync } from 'node:fs'
 import { cacheSchema, defaults } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
-import { gitIn, scratch } from './workspace.fixtures.js'
+import { gitIn } from './git-runner.fixtures.js'
+import { scratch } from './workspace.fixtures.js'
 
 describe('scan-history.ts', async () => {
   const generate = vi.fn()

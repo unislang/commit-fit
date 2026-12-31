@@ -11,8 +11,13 @@ describe('index.ts', () => {
   afterEach(vi.restoreAllMocks)
 
   describe('reviewer', () => {
-    it('should expose the patch reviewer and the model factory', () => {
+    it('should expose the patch reviewer', () => {
       expect(reviewer).toBe(patchReviewer)
+    })
+  })
+
+  describe('compatibleModel', () => {
+    it('should expose the model factory', () => {
       expect(compatibleModel).toBe(modelFactory)
     })
   })
