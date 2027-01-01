@@ -1,7 +1,7 @@
 /** @file Test the GitHub login subcommand. */
 
 import { afterAll, describe, it, vi, expect } from 'vitest'
-import { invoke, registered } from '../session.fixtures.js'
+import { invoke, program, registered } from '../session.fixtures.js'
 
 describe('command.ts', async () => {
   const login = vi.fn()
@@ -34,7 +34,13 @@ describe('command.ts', async () => {
       login.mockImplementationOnce(() => {
         throw Error('denied')
       })
-      await expect(invoke(registerLogin, 'login')).rejects.toThrow('denied')
+      const context = program()
+      registerLogin(context)
+      await expect(
+        context.cli.parseAsync(['github', 'login'], { from: 'user' }),
+      ).rejects.toThrow('denied')
+      expect(api).toHaveBeenCalledExactlyOnceWith(context)
+      expect(login).toHaveBeenCalledExactlyOnceWith()
     })
   })
 })

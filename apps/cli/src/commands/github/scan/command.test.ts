@@ -194,7 +194,7 @@ describe('command.ts', async () => {
     })
 
     it('should scan a saved inventory under the discovery flags', async () => {
-      mocks.read.mockReturnValue(inventory)
+      mocks.read.mockReturnValueOnce(inventory)
       await run(
         '--inventory',
         'saved.json',
@@ -211,8 +211,17 @@ describe('command.ts', async () => {
     })
 
     it('should reject an invalid saved inventory', async () => {
-      mocks.read.mockReturnValue({ repositories: [] })
-      await expect(run('--inventory', 'saved.json')).rejects.toThrow()
+      mocks.read.mockReturnValueOnce({ repositories: [] })
+      await expect(run('--inventory', 'saved.json')).rejects.toThrow(
+        /schemaVersion/,
+      )
+      expect(mocks.read).toHaveBeenCalledExactlyOnceWith('saved.json')
+      expect(github).toHaveBeenCalledExactlyOnceWith(
+        defaults.github,
+        defaults.cache,
+      )
+      expect(mocks.discover).toHaveBeenCalledTimes(0)
+      expect(mocks.save).toHaveBeenCalledTimes(0)
       expect(scanned()).toEqual([])
     })
 

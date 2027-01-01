@@ -118,7 +118,9 @@ describe('index.ts', () => {
       '%x1e'
     const rows = git('log', '--all', '--format=' + format)
       .split('\x1e')
-      .map((row) => row.trim().split('\x1f'))
+      .map((row) => row.trim())
+      .filter(Boolean)
+      .map((row) => row.split('\x1f'))
     return new Map(
       rows.map(([id = '', tree, parents, subject, body = '', who]) => [
         id,
@@ -459,7 +461,9 @@ describe('index.ts', () => {
         .record(z.string(), z.string())
         .parse(JSON.parse(read('mapping.json')))
       const log = revisions(git)
-      const rewritten = report.commits.map((c) => log.get(map[c.id] ?? ''))
+      const ids = report.commits.map((c) => c.id)
+      expect(Object.keys(map).sort()).toEqual([...ids].sort())
+      const rewritten = ids.map((id) => log.get(String(map[id])))
       const expected = report.commits.map((c) => ({
         ...log.get(c.id),
         subject: c.title,

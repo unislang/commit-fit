@@ -21,9 +21,9 @@ Each command owns a folder named for it. `command.ts` registers the command and 
 
 ## Expectations
 
-Parse options with Commander. Resolve settings through [paths](../options.ts). Delegate execution to the service and leave JSON output free of progress messages. Import a command only through its barrel and keep the barrel to re-exports of `./command.js`. Services never import commands. The [architecture test](../../../../scripts/architecture.test.ts) enforces the layout.
+Parse options with Commander. Resolve settings through [paths](../options.ts). Delegate execution to the service and leave JSON output free of progress messages. Import a command from outside its folder only through its barrel and keep the barrel to re-exports of `./command.js`. Services never import commands. The [architecture test](../../../../scripts/architecture.test.ts) enforces the layout, the barrels and both import rules.
 
-Keep functions and their tests within 35 lines, excluding comments. Use `CoverageStatus` from `@commit-fit/analysis` for coverage decisions. Use the [presenter](../presentation.ts) for counts, rates, transitions and rows. Keep graph syntax in [impact-view.ts](../impact-view.ts). Write results through [output](../output.ts) and send diagnostics to [ILogger](../logger.ts) on stderr.
+Keep functions and their tests within 35 lines, excluding comments. The only recorded exceptions are `registerReplay` with its action and `registerScan` in [scan](scan/command.ts), each capped at its current size in [function-size-limits.json](../../../../scripts/function-size-limits.json). Do not add more. Use `CoverageStatus` from `@commit-fit/analysis` for coverage decisions. Use the [presenter](../presentation.ts) for counts, rates, transitions and rows. Keep graph syntax in [impact-view.ts](../impact-view.ts). Write results through [output](../output.ts) and send diagnostics to [ILogger](../logger.ts) on stderr.
 
 ## Example
 

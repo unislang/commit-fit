@@ -79,12 +79,16 @@ describe('session.ts', async () => {
       expect(() => connection(context)).toThrow(
         'Set github.hostname in the same config as github.tokenEnv',
       )
+      expect(mocks.paths).toHaveBeenCalledExactlyOnceWith(context.cli)
+      expect(mocks.github).toHaveBeenCalledTimes(0)
     })
 
     it('should reject an invalid group option', () => {
       const context = program()
       context.group.setOptionValue('hostname', '')
-      expect(() => connection(context)).toThrow()
+      expect(() => connection(context)).toThrow(/hostname/)
+      expect(mocks.paths).toHaveBeenCalledExactlyOnceWith(context.cli)
+      expect(mocks.github).toHaveBeenCalledTimes(0)
     })
   })
 

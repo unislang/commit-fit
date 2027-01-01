@@ -1,7 +1,7 @@
 /** @file Test the GitHub discover subcommand. */
 
 import { afterAll, describe, it, vi, expect } from 'vitest'
-import { invoke, registered } from '../session.fixtures.js'
+import { invoke, program, registered } from '../session.fixtures.js'
 
 describe('command.ts', async () => {
   const discover = vi.fn()
@@ -45,9 +45,12 @@ describe('command.ts', async () => {
 
     it('should fail when discovery fails', async () => {
       discover.mockRejectedValueOnce(Error('offline'))
-      await expect(invoke(registerDiscover, 'discover')).rejects.toThrow(
-        'offline',
-      )
+      const context = program()
+      registerDiscover(context)
+      await expect(
+        context.cli.parseAsync(['github', 'discover'], { from: 'user' }),
+      ).rejects.toThrow('offline')
+      expect(discover).toHaveBeenCalledExactlyOnceWith(context, undefined)
     })
   })
 })

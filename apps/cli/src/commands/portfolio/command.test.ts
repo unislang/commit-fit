@@ -1,7 +1,7 @@
 /** @file Test the portfolio command and its manifest. */
 
 import { afterAll, describe, it, vi, expect } from 'vitest'
-import { Command } from 'commander'
+import { parse } from '../program.fixtures.js'
 import { resolve } from 'node:path'
 
 describe('command.ts', async () => {
@@ -27,23 +27,12 @@ describe('command.ts', async () => {
     vi.resetModules()
   })
 
-  /**
-   * Exercise Commander with portfolio arguments.
-   * @param args - User arguments.
-   * @returns The root program after the command completed.
-   * @throws If Commander rejects the arguments or the action fails.
-   */
-  async function run(...args: string[]) {
-    const cli = new Command().exitOverride()
-    registerPortfolio(cli)
-    await cli.parseAsync(args, { from: 'user' })
-    return cli
-  }
-
   describe('registerPortfolio', () => {
     it('should register only the portfolio command with the shared scan options', async () => {
-      mocks.read.mockReturnValue({ repositories: [{ name: 'a/b', path: '.' }] })
-      const cli = await run('portfolio', 'repos.json')
+      mocks.read.mockReturnValueOnce({
+        repositories: [{ name: 'a/b', path: '.' }],
+      })
+      const cli = await parse(registerPortfolio, 'portfolio', 'repos.json')
       expect(cli.commands.map((command) => command.name())).toEqual([
         'portfolio',
       ])
@@ -58,10 +47,16 @@ describe('command.ts', async () => {
     })
 
     it('should resolve manifest paths from the manifest directory and publish them', async () => {
-      mocks.read.mockReturnValue({
+      mocks.read.mockReturnValueOnce({
         repositories: [{ name: 'local/widget', path: '../sample' }],
       })
-      const cli = await run('portfolio', 'list/repos.json', '--limit', '10')
+      const cli = await parse(
+        registerPortfolio,
+        'portfolio',
+        'list/repos.json',
+        '--limit',
+        '10',
+      )
       expect(mocks.read).toHaveBeenCalledExactlyOnceWith('list/repos.json')
       expect(mocks.paths).toHaveBeenCalledExactlyOnceWith(cli)
       expect(mocks.publish).toHaveBeenCalledExactlyOnceWith(
@@ -72,14 +67,28 @@ describe('command.ts', async () => {
     })
 
     it.each([
-      ['an empty list', { repositories: [] }],
-      ['an unqualified name', { repositories: [{ name: 'a', path: '.' }] }],
-      ['an empty path', { repositories: [{ name: 'a/b', path: '' }] }],
-      ['an unknown key', { repositories: [{ name: 'a/b', path: '.' }], x: 1 }],
-    ])('should reject a manifest with %s', async (_label, manifest) => {
-      mocks.read.mockReturnValue(manifest)
-      await expect(run('portfolio', 'repos.json')).rejects.toThrow()
-      expect(mocks.publish).toHaveBeenCalledTimes(0)
-    })
+      ['an empty list', { repositories: [] }, /repositories/],
+      [
+        'an unqualified name',
+        { repositories: [{ name: 'a', path: '.' }] },
+        /name/,
+      ],
+      ['an empty path', { repositories: [{ name: 'a/b', path: '' }] }, /path/],
+      [
+        'an unknown key',
+        { repositories: [{ name: 'a/b', path: '.' }], extra: 1 },
+        /extra/,
+      ],
+    ])(
+      'should reject a manifest with %s',
+      async (_label, manifest, message) => {
+        mocks.read.mockReturnValueOnce(manifest)
+        await expect(
+          parse(registerPortfolio, 'portfolio', 'repos.json'),
+        ).rejects.toThrow(message)
+        expect(mocks.read).toHaveBeenCalledExactlyOnceWith('repos.json')
+        expect(mocks.publish).toHaveBeenCalledTimes(0)
+      },
+    )
   })
 })

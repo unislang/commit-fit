@@ -240,6 +240,20 @@ describe('architecture.ts', () => {
   }
 
   /**
+   * Detect an import of a command's registration module from outside its folder.
+   * @param file - Importing source path.
+   * @param target - Resolved target in the same package.
+   * @returns Whether another folder bypasses the command's barrel.
+   */
+  function pastCommandBarrel(file: string, target: string) {
+    return (
+      target.startsWith('apps/cli/src/commands/') &&
+      target.endsWith('/command.ts') &&
+      posix.dirname(file) !== posix.dirname(target)
+    )
+  }
+
+  /**
    * Detect an internal module that imports its package's public barrel.
    * @param file - Importing source path.
    * @param target - Resolved target in the same package.
@@ -306,6 +320,11 @@ describe('architecture.ts', () => {
       broken: serviceToCommand,
       message: 'A CLI service cannot depend on a command',
       named: false,
+    },
+    {
+      broken: pastCommandBarrel,
+      message: 'Import a command through its barrel, not ',
+      named: true,
     },
     {
       broken: ownBarrel,
@@ -479,6 +498,35 @@ describe('architecture.ts', () => {
       ['presentation', './logger.js'],
     ])('should reject a reversed %s dependency', (source, target) => {
       expect(() => resolveImport(`apps/cli/src/${source}.ts`, target)).toThrow()
+    })
+    it.each([
+      ['apps/cli/src/index.ts', './commands/scan/command.js'],
+      ['apps/cli/src/commands/github/command.ts', './scan/command.js'],
+      ['apps/cli/src/commands/github/scan/command.ts', '../command.js'],
+      ['apps/cli/src/commands/portfolio/command.ts', '../scan/command.js'],
+    ])('should reject %s reaching past a barrel to %s', (file, target) => {
+      expect(() => resolveImport(file, target)).toThrow(
+        'Import a command through its barrel, not apps/cli/src/commands/',
+      )
+    })
+    it.each([
+      [
+        'apps/cli/src/index.ts',
+        './commands/scan/index.js',
+        'apps/cli/src/commands/scan/index.ts',
+      ],
+      [
+        'apps/cli/src/commands/scan/index.ts',
+        './command.js',
+        'apps/cli/src/commands/scan/command.ts',
+      ],
+      [
+        'apps/cli/src/commands/github/command.ts',
+        './scan/index.js',
+        'apps/cli/src/commands/github/scan/index.ts',
+      ],
+    ])('should let %s import %s', (file, target, resolved) => {
+      expect(resolveImport(file, target)).toBe(resolved)
     })
     it('should reject cycles, back edges and private imports including type-only dependencies', () => {
       expect(
