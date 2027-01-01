@@ -3,33 +3,18 @@
 import { describe, it, expect, vi } from 'vitest'
 import { projects } from './projects.js'
 import { ok as assertFixture } from 'node:assert/strict'
+import { bareProject, emptyReport } from '../report.fixtures.js'
 describe('projects.ts', () => {
   describe('projects', () => {
     it('should search every project before resetting the page and retaining the right drill-down', () => {
       const root = document.createElement('div')
       const select = vi.fn()
-      const inventory = Array.from({ length: 31 }, (_, i) => ({
-        root: 'project-' + String(i),
-        ecosystems: [],
-        managers: [],
-        tools: [],
-        libraries: ['lib-' + String(i)],
-        unparsed: [],
-        manifests: [],
-      }))
-      projects(
-        root,
-        {
-          repo: 'example',
-          head: 'tip',
-          provider: 'offline',
-          generated: 'now',
-          profiles: [],
-          projects: inventory,
-          commits: [],
-        },
-        select,
+      const inventory = Array.from({ length: 31 }, (_, i) =>
+        bareProject('project-' + String(i), {
+          libraries: ['lib-' + String(i)],
+        }),
       )
+      projects(root, emptyReport({ head: 'tip', projects: inventory }), select)
       expect(root.querySelectorAll('article')).toHaveLength(12)
       const field = root.querySelector<HTMLInputElement>('input[type="search"]')
       assertFixture(field, 'Missing search')

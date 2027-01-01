@@ -9,6 +9,7 @@ import {
   dispersion,
   sinceRevision,
 } from './signals.js'
+import { changedFile } from './commit.fixtures.js'
 
 describe('signals.ts', () => {
   describe('coupling', () => {
@@ -31,15 +32,9 @@ describe('signals.ts', () => {
         added: 4,
         deleted: 0,
         type: 'fix',
-        files: ['z', 'a'].map((path) => ({
-          path,
-          folder: '.',
-          area: 'A',
-          ranges: [],
-          added: 2,
-          deleted: 0,
-          binary: false,
-        })),
+        files: ['z', 'a'].map((path) =>
+          changedFile(path, { folder: '.', area: 'A', added: 2 }),
+        ),
       }
       expect(entropy(c)).toEqual({ files: 2, bits: 1, share: 1 })
       const other = {
@@ -63,15 +58,9 @@ describe('signals.ts', () => {
         ...c,
         id: 'c',
         parents: ['a'],
-        files: ['new', 'b', 'c'].map((path) => ({
-          path,
-          folder: '.',
-          area: 'A',
-          ranges: [],
-          added: 0,
-          deleted: 0,
-          binary: true,
-        })),
+        files: ['new', 'b', 'c'].map((path) =>
+          changedFile(path, { folder: '.', area: 'A', binary: true }),
+        ),
       }
       const all = [
         c,

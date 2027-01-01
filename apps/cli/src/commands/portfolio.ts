@@ -3,7 +3,7 @@
 import { logger, LogLevel } from '../logger.js'
 import { output } from '../output.js'
 import { lines, row } from '../presentation.js'
-import { readFileSync } from 'node:fs'
+import { readJson } from '../json-file.js'
 import { dirname, resolve } from 'node:path'
 import {
   publishPortfolio,
@@ -50,16 +50,6 @@ type ScanOptions = Options & {
   inventory?: string
   includeForks?: boolean
   includeArchived?: boolean
-}
-
-/**
- * Read JSON that an editor may have saved with a byte order mark.
- * @param file - JSON document path.
- * @returns Parsed content before validation.
- * @throws If the file is unreadable or malformed.
- */
-function readJson(file: string): unknown {
-  return JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
 }
 
 /**

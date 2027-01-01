@@ -1,6 +1,7 @@
 /** @file Test safe report embedding. */
 
 import { afterAll, describe, it, vi, expect } from 'vitest'
+import { emptyReport } from './report.fixtures.js'
 
 describe('index.ts', async () => {
   vi.doMock('node:fs', () => ({
@@ -16,14 +17,7 @@ describe('index.ts', async () => {
 
   describe('dashboard', () => {
     it('should prevent report strings from closing the embedding script', () => {
-      const html = dashboard({
-        repo: '</script>$&',
-        head: 'a',
-        generated: 'now',
-        provider: 'offline',
-        commits: [],
-        profiles: [],
-      })
+      const html = dashboard(emptyReport({ repo: '</script>$&' }))
       expect(html).toContain('\\u003c/script>$&')
       expect(html).not.toContain('__REPORT_JSON__')
     })

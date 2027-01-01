@@ -31,14 +31,27 @@ const directCalls = new Map<string, Kind>([
 const memberCalls = new Map<string, Kind>([...directCalls, ['skip', 'skip']])
 
 /** Babel parser plugins that each script dialect needs. */
-export const dialectPlugins: Record<
-  ScriptSyntax,
-  readonly ('typescript' | 'jsx')[]
-> = {
-  js: [],
-  jsx: ['jsx'],
-  ts: ['typescript'],
-  tsx: ['typescript', 'jsx'],
+const dialectPlugins: Record<ScriptSyntax, readonly ('typescript' | 'jsx')[]> =
+  {
+    js: [],
+    jsx: ['jsx'],
+    ts: ['typescript'],
+    tsx: ['typescript', 'jsx'],
+  }
+
+/**
+ * Parse one module using the repository's configured dialect.
+ * @param source - Committed source text.
+ * @param syntax - JS or TS dialect with optional JSX support.
+ * @returns Babel syntax tree for structural, import and patch analysis.
+ * @throws If the source is invalid for this dialect.
+ */
+export function parseModule(source: string, syntax: ScriptSyntax) {
+  return parse(source, {
+    sourceType: 'unambiguous',
+    allowReturnOutsideFunction: true,
+    plugins: [...dialectPlugins[syntax]],
+  })
 }
 
 /**
@@ -202,12 +215,7 @@ function unparsable(error: unknown) {
  */
 function executable(source: string, syntax: ScriptSyntax, file: ChangedFile) {
   try {
-    const tree = parse(source, {
-      sourceType: 'unambiguous',
-      allowReturnOutsideFunction: true,
-      plugins: [...dialectPlugins[syntax]],
-    })
-    return confirmed(tree, file)
+    return confirmed(parseModule(source, syntax), file)
   } catch (error) {
     if (unparsable(error)) return undefined
     throw error

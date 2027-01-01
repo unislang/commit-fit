@@ -6,6 +6,7 @@ import { encodeSnapshot } from '../history.js'
 import { readFileSync } from 'node:fs'
 import { analyze, compile, measureComplexity } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
+import { bareProject } from '../report.fixtures.js'
 
 describe('main.ts', () => {
   type Series = { label?: { formatter: (p: { dataIndex: number }) => string } }
@@ -297,17 +298,7 @@ describe('main.ts', () => {
             },
           },
         ],
-        projects: [
-          {
-            root: '.',
-            ecosystems: [],
-            managers: [],
-            manifests: [],
-            tools: [],
-            libraries: [],
-            unparsed: [],
-          },
-        ],
+        projects: [bareProject('.')],
         repo: 'Example',
         evidence: [
           {

@@ -3,6 +3,7 @@
 
 import { describe, it, vi, expect } from 'vitest'
 import { requiredElement as node } from './element.js'
+import { emptyReport } from '../report.fixtures.js'
 
 describe('main.ts', () => {
   describe('initialize', () => {
@@ -64,14 +65,7 @@ describe('main.ts', () => {
         document.body.innerHTML =
           controls +
           '<script id="report" type="application/json">' +
-          JSON.stringify({
-            repo: 'test',
-            head: 'a',
-            generated: 'now',
-            provider: 'offline',
-            commits: [],
-            profiles: [],
-          }) +
+          JSON.stringify(emptyReport()) +
           '</script>'
         await expect(import('./main.js')).rejects.toThrow(reason)
       }

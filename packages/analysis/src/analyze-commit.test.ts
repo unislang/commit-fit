@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { analyze, patchReader } from '@commit-fit/analysis'
 import { settingsSchema } from '@commit-fit/domain'
 import { defaults } from '@commit-fit/domain'
+import { touched } from './complexity.fixtures.js'
 
 describe('analyze-commit.ts', () => {
   describe('patchReader', () => {
@@ -268,12 +269,7 @@ describe('analyze-commit.ts', () => {
         name: '',
         message: '',
         diff: '',
-        files: paths.map((path) => ({
-          path,
-          added: 1,
-          deleted: 0,
-          binary: false,
-        })),
+        files: touched(paths),
       }
       const c = analyze(patch)
       assert.equal(c.title, 'chore(repo): import workspace')

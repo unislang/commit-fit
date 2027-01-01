@@ -1,9 +1,12 @@
 /** @file Verify the vitest configuration contract. */
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
 import ts from 'typescript'
 import config from './test-config.js'
 describe('test-config.ts', () => {
+  // Every Vitest entry point resets mocks, so no suite needs its own hooks for it.
+  const configurations = globSync('vitest*.config.ts')
+
   describe('configuration', () => {
     it('should enforce per-file coverage thresholds across both projects', () => {
       const settings = { ...config.test }
@@ -19,12 +22,19 @@ describe('test-config.ts', () => {
       expect(settings.projects).toHaveLength(2)
       expect(settings.reporters).toHaveLength(2)
     })
-    it('should clear and restore mocks before every test', () => {
-      expect(config.test).toMatchObject({
-        clearMocks: true,
-        restoreMocks: true,
-      })
+    it('should find the workspace, mutation, performance and replay configurations', () => {
+      expect(configurations).toContain('vitest.config.ts')
+      expect(configurations.length).toBeGreaterThanOrEqual(4)
     })
+    it.each(configurations)(
+      'should clear and restore mocks before every test that %s runs',
+      async (file) => {
+        const loaded: unknown = await import('../' + file)
+        expect(loaded).toMatchObject({
+          default: { test: { clearMocks: true, restoreMocks: true } },
+        })
+      },
+    )
     it.each(['vitest.config.ts', 'scripts/unit.setup.ts'])(
       'should keep excluded bootstrap %s free of implementation code',
       (file) => {

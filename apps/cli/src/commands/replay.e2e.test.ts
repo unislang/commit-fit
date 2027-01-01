@@ -1,14 +1,15 @@
 /** @file Test PR replay through a loopback model endpoint. */
 
 import { describe, it, expect } from 'vitest'
-import { execFile, execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createServer, type ServerResponse } from 'node:http'
 import { join, resolve } from 'node:path'
-import { tmpdir } from 'node:os'
-import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { experimentSchema, verifyPairs } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
+import { gitIn } from '../git-runner.fixtures.js'
+import { scratch } from '../workspace.fixtures.js'
 
 describe('replay.ts', () => {
   /**
@@ -110,18 +111,8 @@ describe('replay.ts', () => {
     // Run against the local Docker daemon with node:24 available.
     // The loopback server supplies deterministic completions so the only variable is the guidance.
     it('should replay a PR from Git through Mastra with isolated Docker validation', async (t) => {
-      const cwd = mkdtempSync(join(tmpdir(), 'cf-replay-'))
-      t.onTestFinished(() => {
-        rmSync(cwd, { force: true, recursive: true })
-      })
-      /**
-       * Prepare a temporary PR history.
-       * @param args - Git argument vector.
-       * @returns Git output.
-       * @throws On process failure.
-       */
-      const git = (...args: string[]) =>
-        execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
+      const cwd = scratch(t, 'cf-replay-')
+      const git = gitIn(cwd)
       /**
        * Materialize a fixture file in the test repository.
        * @param path - Relative filename.

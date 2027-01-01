@@ -1,6 +1,16 @@
-/** @file Share the analyzed commit that the complexity tests measure. */
+/** @file Share one-line file changes, and the analyzed commit built from them, between the analysis tests. */
 
 import { analyze } from './analyze-commit.js'
+
+/**
+ * List changed files that each add one line.
+ * @param paths - Changed file paths.
+ * @param deleted - Lines each file removes.
+ * @returns Text file statistics in the order of the paths.
+ */
+export function touched(paths: readonly string[], deleted = 0) {
+  return paths.map((path) => ({ path, added: 1, deleted, binary: false }))
+}
 
 /**
  * Build an analyzed commit that changes one line in each given path.
@@ -17,11 +27,6 @@ export function changedCommit(...paths: string[]) {
     id: 'abc',
     parents: [],
     diff: '',
-    files: paths.map((path) => ({
-      path,
-      added: 1,
-      deleted: 1,
-      binary: false,
-    })),
+    files: touched(paths, 1),
   })
 }

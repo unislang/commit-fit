@@ -4,7 +4,7 @@
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
-import { numbered } from './commit.fixtures.js'
+import { numbered, rawCommit } from './commit.fixtures.js'
 import { requiredWithin as found } from './element.js'
 
 describe('change-log.ts', async () => {
@@ -35,17 +35,15 @@ describe('change-log.ts', async () => {
       const { log, more } = mount()
       const rows = Object.freeze(
         Array.from({ length: 52 }, (_, i) =>
-          analyze({
-            id: String(i),
-            date: '2026-01-01',
-            parents: [],
-            subject: 'update ' + String(i),
-            message: '',
-            email: 'author@example.org',
-            name: 'Author',
-            files: [],
-            diff: '',
-          }),
+          analyze(
+            rawCommit({
+              id: String(i),
+              date: '2026-01-01',
+              subject: 'update ' + String(i),
+              email: 'author@example.org',
+              name: 'Author',
+            }),
+          ),
         ),
       )
       const event = {
@@ -109,17 +107,7 @@ describe('change-log.ts', async () => {
     it('should move in both directions through 10,003 commits with two live pages at most', () => {
       const { log, more } = mount()
       const draw = changeLog(log, more, [], String)
-      const base = analyze({
-        id: '0',
-        parents: [],
-        name: '',
-        email: '',
-        date: '',
-        subject: '',
-        message: '',
-        diff: '',
-        files: [],
-      })
+      const base = analyze(rawCommit())
       const rows = numbered(base, 10003)
       draw(rows, false)
       const nav = log.previousElementSibling
@@ -189,18 +177,16 @@ describe('change-log.ts', async () => {
     it('should render shallow boundaries as unavailable rather than zero changed lines', () => {
       const log = document.createElement('div')
       const draw = changeLog(log, document.createElement('button'), [], String)
-      const c = analyze({
-        id: 'tip',
-        date: 'now',
-        parents: ['missing'],
-        name: 'A',
-        subject: 'tip',
-        message: '',
-        email: '',
-        files: [],
-        diff: '',
-        diffUnavailable: 'shallow',
-      })
+      const c = analyze(
+        rawCommit({
+          id: 'tip',
+          date: 'now',
+          parents: ['missing'],
+          name: 'A',
+          subject: 'tip',
+          diffUnavailable: 'shallow',
+        }),
+      )
       draw([c], true)
       log.querySelector('details')?.dispatchEvent(new Event('toggle'))
       expect(log.textContent).toContain('Diff unavailable')

@@ -1,7 +1,7 @@
 /** @file Combine local analysis and optional GitHub evidence before evaluating health. */
 
 import { prepareSnapshot, type HistoryStore } from './health-snapshot.js'
-import { readFileSync } from 'node:fs'
+import { readJson } from './json-file.js'
 import {
   evaluateHealth,
   parseSbom,
@@ -37,9 +37,7 @@ function localSbom(file: string): Sbom {
   return {
     source: 'Local SPDX file',
     captured: new Date().toISOString(),
-    data: JSON.parse(
-      readFileSync(file, 'utf8').replace(/^\uFEFF/, ''),
-    ) as unknown,
+    data: readJson(file),
   }
 }
 

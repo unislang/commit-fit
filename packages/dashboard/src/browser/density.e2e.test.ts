@@ -1,12 +1,9 @@
 /** @file Keep key evidence on screen and secondary controls reachable on phones. */
 
 import { test, expect } from 'playwright/test'
-import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { demo } from './page.fixtures.js'
 
 test.describe('main.ts', () => {
-  const demo = pathToFileURL(resolve('examples/demo.html')).href
-
   test.use({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
 
   test.describe('activityMap', () => {

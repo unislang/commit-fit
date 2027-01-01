@@ -33,22 +33,26 @@ describe('compile.ts', () => {
     }
   }
 
+  /**
+   * Compile a single paragraph named `join` from the given words.
+   * @param words - Words the paragraph may call.
+   * @param sequence - Ordered calls.
+   * @param returns - Returned fields, inferred from the last call when omitted.
+   * @returns Compiled graph collection.
+   * @throws For an invalid paragraph.
+   */
+  function join(words: Word[], sequence: string[], returns?: string[]) {
+    return compile(words, [
+      { kind: 'paragraph', id: 'join', sequence, returns },
+    ])
+  }
+
   describe('compile', () => {
     it('should infer boundaries and pull selected fields from separate producers', () => {
       const a = block('a', ['request'], ['text', 'unused'])
       const b = block('b', ['text', 'optional'], ['score'])
       b.inputSchema.required = ['text']
-      const graphs = compile(
-        [a, b],
-        [
-          {
-            kind: 'paragraph',
-            id: 'join',
-            sequence: ['a', 'b'],
-            returns: ['score', 'text'],
-          },
-        ],
-      )
+      const graphs = join([a, b], ['a', 'b'], ['score', 'text'])
       expect(graphs.map((g) => g.inputSchema)).toEqual([a.inputSchema])
       expect(graphs).toMatchObject([
         { outputSchema: { required: ['score', 'text'] } },
@@ -63,10 +67,7 @@ describe('compile.ts', () => {
     it('should read an input that no earlier call produces from the initial data', () => {
       const a = block('a', ['request'], ['text'])
       const b = block('b', ['request', 'text'], ['score'])
-      const graphs = compile(
-        [a, b],
-        [{ kind: 'paragraph', id: 'join', sequence: ['a', 'b'] }],
-      )
+      const graphs = join([a, b], ['a', 'b'])
       expect(graphs.map((g) => g.graph[1])).toMatchObject([
         {
           type: 'mapping',
@@ -81,19 +82,9 @@ describe('compile.ts', () => {
     })
     it('should reject a returned field that nothing provides', () => {
       const a = block('a', ['request'], ['text'])
-      expect(() =>
-        compile(
-          [a],
-          [
-            {
-              kind: 'paragraph',
-              id: 'join',
-              sequence: ['a'],
-              returns: ['nope'],
-            },
-          ],
-        ),
-      ).toThrow('join: missing source for nope')
+      expect(() => join([a], ['a'], ['nope'])).toThrow(
+        'join: missing source for nope',
+      )
     })
     it('should reject invalid graphs before execution', () => {
       const a = block('a', ['text'], ['text'])

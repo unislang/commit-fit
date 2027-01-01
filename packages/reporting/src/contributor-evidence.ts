@@ -13,7 +13,7 @@ import {
 } from '@commit-fit/domain'
 import { commitTimes } from './commit-time.js'
 import { named } from './review-history.js'
-import { acceptedQualityStatuses } from './diagnostics.js'
+import { acceptedQuality } from './diagnostics.js'
 
 export type Measure =
   'tests' | 'docs' | 'simpler' | 'growth' | 'gains' | 'losses' | 'followups'
@@ -71,25 +71,14 @@ function observation(own: string | undefined, fallback: string): Observation {
 }
 
 /**
- * Normalize the quality statuses that count as accepted.
- * @param report - Saved accepted status configuration.
- * @returns Lowercase accepted statuses.
- */
-function acceptedStatuses(report: Report) {
-  const statuses = report.reporting?.qualityStatuses ?? acceptedQualityStatuses
-  return new Set(statuses.map((s) => s.toLowerCase()))
-}
-
-/**
  * Select quality events whose status is accepted.
  * @param report - Saved quality events and accepted status configuration.
  * @returns Accepted quality events in recorded order.
  */
 function qualityEvents(report: Report) {
-  const accepted = acceptedStatuses(report)
-  return (report.evidence ?? []).filter(
-    (event) =>
-      event.kind === 'quality' && accepted.has(event.status.toLowerCase()),
+  return acceptedQuality(
+    report.evidence ?? [],
+    report.reporting?.qualityStatuses,
   )
 }
 

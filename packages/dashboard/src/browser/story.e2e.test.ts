@@ -1,12 +1,9 @@
 /** @file Follow the overview story from headline signals to a file and its commits. */
 
 import { test, expect } from 'playwright/test'
-import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { demo, fitsWidth } from './page.fixtures.js'
 
 test.describe('story.ts', () => {
-  const demo = pathToFileURL(resolve('examples/demo.html')).href
-
   test.describe('story', () => {
     // Start from the vital signs, jump to the steepest period, then descend to one file.
     // The same period must appear on the chart and the map, and the file must open its own commits.
@@ -147,11 +144,7 @@ test.describe('story.ts', () => {
       expect(plot).not.toBeNull()
       expect(detail).not.toBeNull()
       expect(Number(detail?.y)).toBeGreaterThan(Number(plot?.y))
-      expect(
-        await page.evaluate(
-          () => document.body.scrollWidth <= window.innerWidth,
-        ),
-      ).toBe(true)
+      expect(await page.evaluate(fitsWidth)).toBe(true)
     })
   })
 })

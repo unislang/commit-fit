@@ -1,7 +1,13 @@
 /** @file Test the shared commit history fixtures. */
 
 import { describe, expect, it } from 'vitest'
-import { datedCommit, numbered, sourceFile } from './commit.fixtures.js'
+import {
+  addedFile,
+  datedCommit,
+  numbered,
+  rawCommit,
+  sourceFile,
+} from './commit.fixtures.js'
 
 describe('commit.fixtures.ts', () => {
   describe('sourceFile', () => {
@@ -81,6 +87,46 @@ describe('commit.fixtures.ts', () => {
         files,
         added: 5,
         name: 'A',
+      })
+    })
+  })
+
+  describe('addedFile', () => {
+    it('should describe one added line in a text file', () => {
+      expect(addedFile('src/a.ts')).toEqual({
+        path: 'src/a.ts',
+        binary: false,
+        added: 1,
+        deleted: 0,
+      })
+    })
+  })
+
+  describe('rawCommit', () => {
+    it('should create a blank root revision without files', () => {
+      expect(rawCommit()).toEqual({
+        id: 'a',
+        parents: [],
+        name: '',
+        email: '',
+        date: '',
+        subject: '',
+        message: '',
+        diff: '',
+        files: [],
+      })
+    })
+
+    it('should let stated fields replace defaults and add fields', () => {
+      const files = [addedFile('a.ts')]
+
+      expect(
+        rawCommit({ id: 'tip', files, diffUnavailable: 'shallow' }),
+      ).toMatchObject({
+        id: 'tip',
+        files,
+        diffUnavailable: 'shallow',
+        subject: '',
       })
     })
   })

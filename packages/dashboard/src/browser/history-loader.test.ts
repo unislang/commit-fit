@@ -4,6 +4,8 @@
 import { describe, it, vi, expect } from 'vitest'
 import { loadHistory } from './history-loader.js'
 import { analyze } from '@commit-fit/analysis'
+import { rawCommit } from './commit.fixtures.js'
+import { emptyReport } from '../report.fixtures.js'
 
 describe('history-loader.ts', () => {
   /**
@@ -41,26 +43,8 @@ describe('history-loader.ts', () => {
   describe('loadHistory', () => {
     it('should yield to the browser, consume data scripts, and refuse truncated histories', async () => {
       document.body.innerHTML = '<main></main>'
-      const row = analyze({
-        id: 'a',
-        date: 'now',
-        name: '',
-        email: '',
-        parents: [],
-        subject: '',
-        message: '',
-        diff: '',
-        files: [],
-      })
-      const header = {
-        repo: 'example',
-        head: 'a',
-        provider: 'offline',
-        generated: 'now',
-        profiles: [],
-        commits: [],
-        history: { version: 1, count: 2 },
-      }
+      const row = analyze(rawCommit({ date: 'now' }))
+      const header = { ...emptyReport(), history: { version: 1, count: 2 } }
       embed(row, 0)
       embed(row, 1)
       vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValue(24)

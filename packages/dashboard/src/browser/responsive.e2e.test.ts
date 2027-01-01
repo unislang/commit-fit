@@ -1,12 +1,9 @@
 /** @file Check responsive reflow across dashboard routes, filters and contributor evidence. */
 
 import { test, expect, type Page } from 'playwright/test'
-import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { demo } from './page.fixtures.js'
 
 test.describe('main.ts', () => {
-  const demo = pathToFileURL(resolve('examples/demo.html')).href
-
   const viewports = [
     { width: 320, height: 740 },
     { width: 390, height: 844 },

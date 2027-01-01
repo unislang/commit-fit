@@ -1,17 +1,13 @@
 /** @file Verify that contributor outcomes distinguish absent data, mixed directions and observation windows. */
 
 import { describe, it, expect } from 'vitest'
-import {
-  contributorDefaults,
-  defaults,
-  type Commit,
-  type Report,
-} from '@commit-fit/domain'
+import { contributorDefaults, defaults, type Report } from '@commit-fit/domain'
 import {
   complexityThreshold,
   contributorEvidence,
   contributorPolicy,
 } from './contributor-evidence.js'
+import { revision } from './commit.fixtures.js'
 
 describe('contributor-evidence.ts', () => {
   const source = {
@@ -25,26 +21,12 @@ describe('contributor-evidence.ts', () => {
     ranges: [],
   }
 
-  const a: Commit = {
-    id: 'a',
-    date: '2025-01-01',
+  const a = revision('a', '2025-01-01', [source], {
     parents: ['base'],
     name: 'Ada',
     author: 'ada',
-    email: '',
-    subject: '',
-    type: 'feat',
-    title: '',
-    scope: '',
-    feature: '',
-    summary: '',
-    links: [],
-    findings: [],
-    files: [source],
-    reviewed: 'rules',
     added: 1,
-    deleted: 0,
-  }
+  })
 
   const head = { ...a, id: 'b', committedAt: '2025-02-01' }
 

@@ -4,6 +4,7 @@ import { describe, it, vi, expect } from 'vitest'
 import { inventory } from './inventory.js'
 import { defaults } from '@commit-fit/domain'
 import { analyze } from './analyze-commit.js'
+import { touched } from './complexity.fixtures.js'
 
 describe('inventory.ts', () => {
   describe('inventory', () => {
@@ -64,12 +65,7 @@ describe('inventory.ts', () => {
           subject: '',
           message: '',
           diff: '',
-          files: files.map((path) => ({
-            path,
-            added: 1,
-            deleted: 0,
-            binary: false,
-          })),
+          files: touched(files),
         })
         Object.freeze(c)
         for (const file of c.files) Object.freeze(file)
@@ -183,12 +179,7 @@ describe('inventory.ts', () => {
           subject: '',
           message: '',
           parents: ['parent'],
-          files: ['web/src/a.ts', 'other/b.ts'].map((path) => ({
-            path,
-            added: 1,
-            deleted: 0,
-            binary: false,
-          })),
+          files: touched(['web/src/a.ts', 'other/b.ts']),
           diff: '',
         })
         const run = inventory(reader, defaults.analysis.discovery)

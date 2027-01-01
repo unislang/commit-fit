@@ -1,8 +1,7 @@
 /** @file Exercise the outcome comparisons with linked synthetic trials and keyboard navigation. */
 
 import { expect, test } from 'playwright/test'
-import { pathToFileURL } from 'node:url'
-import { resolve } from 'node:path'
+import { demo } from './page.fixtures.js'
 
 test.describe('outcome-view.ts', () => {
   test.describe('outcomeView', () => {
@@ -11,9 +10,7 @@ test.describe('outcome-view.ts', () => {
     test('should attribute costs to all attempts and link directly to the selected task', async ({
       page,
     }) => {
-      await page.goto(
-        pathToFileURL(resolve('examples/demo.html')).href + '#reports/6',
-      )
+      await page.goto(demo + '#reports/6')
       const panel = page.locator('.outcomes')
       await expect(panel).toContainText('4/5 baseline passes')
       const tokens = panel

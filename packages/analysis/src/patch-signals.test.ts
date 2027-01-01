@@ -3,7 +3,7 @@
 import { describe, it, vi, expect } from 'vitest'
 import { defaults, type SourcePair } from '@commit-fit/domain'
 import { analyze } from './analyze-commit.js'
-import { dialectOf, dialectPlugins, patchSignals } from './patch-signals.js'
+import { dialectOf, parseModule, patchSignals } from './patch-signals.js'
 
 describe('patch-signals.ts', () => {
   /**
@@ -60,14 +60,23 @@ describe('patch-signals.ts', () => {
     ).findings
   }
 
-  describe('dialectPlugins', () => {
+  describe('parseModule', () => {
     it.each([
-      ['js', []],
-      ['jsx', ['jsx']],
-      ['ts', ['typescript']],
-      ['tsx', ['typescript', 'jsx']],
-    ] as const)('should parse %s with %j', (syntax, expected) => {
-      expect(dialectPlugins[syntax]).toEqual(expected)
+      ['js', 'return 1'],
+      ['jsx', 'const a = <b />'],
+      ['ts', 'const a: number = 1'],
+      ['tsx', 'const a: unknown = <b />'],
+    ] as const)('should parse %s source %j', (syntax, source) => {
+      expect(parseModule(source, syntax).program.body).toHaveLength(1)
+    })
+
+    it.each([
+      ['js', 'const a: number = 1'],
+      ['js', 'const a = <b />'],
+      ['jsx', 'const a: number = 1'],
+      ['ts', 'const a = <b />'],
+    ] as const)('should reject %s source %j', (syntax, source) => {
+      expect(() => parseModule(source, syntax)).toThrow(SyntaxError)
     })
   })
 

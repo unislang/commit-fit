@@ -49,6 +49,10 @@ describe('concern-measures.ts', () => {
     type: 'fix',
     findings: [finding('src/a.ts')],
   })
+  const flaggedBaseline = commit([source], {
+    baseline: { findings: [] },
+    findings: [finding('src/a.ts')],
+  })
   const test = file('src/a.test.ts', { role: 'test' })
 
   describe('isCorrective', () => {
@@ -157,10 +161,7 @@ describe('concern-measures.ts', () => {
     })
 
     it('should keep a baseline level without counting change', () => {
-      const row = commit([source], {
-        baseline: { findings: [] },
-        findings: [finding('src/a.ts')],
-      })
+      const row = flaggedBaseline
       const measured = {
         ...source,
         complexity: { before: 0, after: 9, delta: 9, functions: [] },
@@ -224,13 +225,9 @@ describe('concern-measures.ts', () => {
     it('should leave a quiet or baseline revision out of the evidence', () => {
       const pulse = emptyPulse()
       const quiet = commit([test], { added: 0, deleted: 0 })
-      const baseline = commit([source], {
-        baseline: { findings: [] },
-        findings: [finding('src/a.ts')],
-      })
 
       tally(pulse, quiet, commitFacts(quiet))
-      tally(pulse, baseline, commitFacts(baseline))
+      tally(pulse, flaggedBaseline, commitFacts(flaggedBaseline))
 
       expect(pulse).toEqual(emptyPulse())
     })

@@ -1,21 +1,13 @@
 /** @file Compare the workspace's implementation files with the coverage provider's actual output. */
 import { resolve } from 'node:path'
 import { z } from 'zod'
+import { isObject } from './is-object.js'
 
 const extension = /\.(?:[cm]?[jt]s|[jt]sx)$/
 const entries = new Set([
   resolve('vitest.config.ts'),
   resolve('scripts/unit.setup.ts'),
 ])
-
-/**
- * Tell an object from null and from primitive values.
- * @param value - Candidate value.
- * @returns Whether the value can carry properties.
- */
-function isObject(value: unknown): value is object {
-  return typeof value === 'object' && value !== null
-}
 
 /**
  * Tell whether an object offers the method that lists instrumented files.

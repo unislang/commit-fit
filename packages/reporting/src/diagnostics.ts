@@ -285,22 +285,30 @@ function measuredChecks(event: Evidence) {
 }
 
 /**
+ * Select quality events whose status counts as an accepted measurement.
+ * @param events - Linked evidence in recorded order.
+ * @param statuses - Eligible measurement statuses for the configured producer, compared without regard to case.
+ * @returns Accepted quality events in recorded order.
+ */
+export function acceptedQuality(
+  events: readonly Evidence[],
+  statuses: readonly string[] = acceptedQualityStatuses,
+) {
+  const accepted = new Set(statuses.map((s) => s.toLowerCase()))
+  return events.filter(
+    (event) =>
+      event.kind === 'quality' && accepted.has(event.status.toLowerCase()),
+  )
+}
+
+/**
  * Interpret independent CI and review measurements only when both readings exist.
  * @param events - Linked measurements from the selected scope.
  * @param statuses - Eligible measurement statuses for the configured producer.
  * @returns Diagnostics retaining the source and revision.
  */
-function externalChecks(
-  events: Evidence[],
-  statuses: readonly string[] = acceptedQualityStatuses,
-) {
-  const accepted = new Set(statuses.map((s) => s.toLowerCase()))
-  return events
-    .filter(
-      (event) =>
-        event.kind === 'quality' && accepted.has(event.status.toLowerCase()),
-    )
-    .flatMap(measuredChecks)
+function externalChecks(events: Evidence[], statuses?: readonly string[]) {
+  return acceptedQuality(events, statuses).flatMap(measuredChecks)
 }
 
 /**
