@@ -5,7 +5,7 @@ describe('vitest.replay.config.ts', () => {
   describe('configuration', () => {
     it('should run only the replay suite with an extended timeout', () => {
       expect(config.test).toMatchObject({
-        include: ['apps/cli/src/commands/replay.e2e.test.ts'],
+        include: ['apps/cli/src/commands/replay/command.e2e.test.ts'],
         testTimeout: 90000,
       })
     })

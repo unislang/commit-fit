@@ -8,13 +8,14 @@ import { presets, inferenceDefaults } from '@commit-fit/domain'
 import { Command } from 'commander'
 import { logger, LogLevel } from './logger.js'
 import { output } from './output.js'
-import { registerScan } from './commands/scan.js'
-import { registerPortfolio } from './commands/portfolio.js'
-import { registerImpact } from './commands/impact.js'
-import { registerQuery } from './commands/query.js'
-import { registerRewrite } from './commands/rewrite.js'
-import { registerReplay } from './commands/replay.js'
-import { registerVerify } from './commands/verify.js'
+import { registerScan } from './commands/scan/index.js'
+import { registerPortfolio } from './commands/portfolio/index.js'
+import { registerGithub } from './commands/github/index.js'
+import { registerImpact } from './commands/impact/index.js'
+import { registerQuery } from './commands/query/index.js'
+import { registerRewrite } from './commands/rewrite/index.js'
+import { registerReplay } from './commands/replay/index.js'
+import { registerVerify } from './commands/verify/index.js'
 const metadata = z
   .object({ version: z.string(), description: z.string() })
   .parse(
@@ -90,6 +91,7 @@ cli
   })
 registerScan(cli)
 registerPortfolio(cli)
+registerGithub(cli)
 registerReplay(cli)
 registerQuery(cli)
 registerImpact(cli)

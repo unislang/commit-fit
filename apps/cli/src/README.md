@@ -12,7 +12,7 @@ Coordinate local and remote input, optional inference, report generation and che
 | Display results           | [Presentation](presentation.ts) · [stdout](output.ts) · [diagnostics](logger.ts)                                                                                                                        |
 | Read history              | [scan](repository-scan.ts) · [per revision](scan-history.ts) · [cache](cache/README.md) · [keys](fingerprint.ts)                                                                                        |
 | Enrich and publish        | [evidence](evidence.ts) · [JSON input](json-file.ts) · [health](repository-health.ts) · [snapshots](health-snapshot.ts) · [store](report-store.ts) · [grade exports](../../../docs/repository-grade.md) |
-| Scan several repositories | [runner](portfolio-runner.ts) · [GitHub](github.ts) · [metadata](github-metadata.ts)                                                                                                                    |
+| Scan several repositories | [commands](commands/github/README.md) · [runner](portfolio-runner.ts) · [GitHub](github.ts) · [metadata](github-metadata.ts)                                                                            |
 | Fix transport             | [credential scope](github-environment.ts) · [REST quotas](github-rest.ts) · [clone pacing](github-clone.ts)                                                                                             |
 
 ## Expectations

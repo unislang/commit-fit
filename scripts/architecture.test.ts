@@ -1,7 +1,7 @@
-/** @file Enforce workspace imports, application layering and an acyclic module graph including type imports. */
+/** @file Enforce workspace imports, application layering, the command folder layout and an acyclic module graph including type imports. */
 
 import { describe, it, expect } from 'vitest'
-import { globSync, readFileSync } from 'node:fs'
+import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 import ts from 'typescript'
 import { cyclicComponents } from '@commit-fit/analysis'
@@ -329,6 +329,121 @@ describe('architecture.ts', () => {
     },
   ]
 
+  const commandRoot = 'apps/cli/src/commands'
+
+  /**
+   * List every folder beneath the CLI command root, at any depth.
+   * @returns Folder paths with forward slashes.
+   * @throws If the command root cannot be read.
+   */
+  function commandFolders() {
+    return readdirSync(commandRoot, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) =>
+        posix.join(entry.parentPath.replaceAll('\\', '/'), entry.name),
+      )
+  }
+
+  /**
+   * Name the registration module and barrel that a command folder lacks.
+   * @param folder - Command folder path.
+   * @param exists - Lookup that tells whether a path is present.
+   * @returns Paths of the missing modules.
+   */
+  function missingModules(folder: string, exists: (path: string) => boolean) {
+    return ['command.ts', 'index.ts']
+      .map((name) => folder + '/' + name)
+      .filter((path) => !exists(path))
+  }
+
+  /**
+   * Tell a re-export of the sibling command module from any other statement.
+   * @param statement - Top-level barrel statement.
+   * @returns Whether the statement re-exports from the command module.
+   */
+  function exportsCommand(statement: ts.Statement) {
+    return (
+      ts.isExportDeclaration(statement) &&
+      literal(statement.moduleSpecifier).includes('./command.js')
+    )
+  }
+
+  /**
+   * List what a command barrel holds besides re-exports of its command module.
+   * @param path - Barrel path.
+   * @param text - Barrel source text.
+   * @returns Stray statements with their path, or a note for an empty barrel.
+   */
+  function barrelStrays(path: string, text: string) {
+    const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true)
+    if (!file.statements.length) return [path + ' · no re-export']
+    return file.statements
+      .filter((statement) => !exportsCommand(statement))
+      .map((statement) => path + ' · ' + statement.getText(file))
+  }
+
+  describe('commandFolders', () => {
+    it('should find top-level commands and nested subcommands', () => {
+      const folders = commandFolders()
+      expect(folders).toContain(commandRoot + '/scan')
+      expect(folders).toContain(commandRoot + '/github/scan')
+      expect(folders.filter((folder) => folder.includes('\\'))).toEqual([])
+    })
+  })
+
+  describe('missingModules', () => {
+    it('should find a registration module and a barrel in every command folder', () => {
+      expect(
+        commandFolders().flatMap((folder) =>
+          missingModules(folder, existsSync),
+        ),
+      ).toEqual([])
+    })
+    it.each([
+      [['command.ts'], ['commands/new/index.ts']],
+      [['index.ts'], ['commands/new/command.ts']],
+      [[], ['commands/new/command.ts', 'commands/new/index.ts']],
+      [['command.ts', 'index.ts'], []],
+    ])('should report a folder holding %j', (present, expected) => {
+      const paths = new Set(present.map((name) => 'commands/new/' + name))
+      expect(missingModules('commands/new', (path) => paths.has(path))).toEqual(
+        expected,
+      )
+    })
+  })
+
+  describe('barrelStrays', () => {
+    it('should find only re-exports of the command module in every command barrel', () => {
+      const barrels = commandFolders().map((folder) => folder + '/index.ts')
+      expect(barrels.length).toBeGreaterThan(0)
+      expect(
+        barrels.flatMap((path) =>
+          barrelStrays(path, readFileSync(path, 'utf8')),
+        ),
+      ).toEqual([])
+    })
+    it('should accept value and type re-exports of the command module', () => {
+      expect(
+        barrelStrays(
+          'index.ts',
+          "export { registerScan } from './command.js'\nexport type { Options } from './command.js'",
+        ),
+      ).toEqual([])
+    })
+    it.each([
+      ['', 'no re-export'],
+      [
+        "export { limits } from '../scan-limits.js'",
+        "export { limits } from '../scan-limits.js'",
+      ],
+      ["import { a } from './command.js'", "import { a } from './command.js'"],
+      ['export const registered = 1', 'export const registered = 1'],
+      ['export {}', 'export {}'],
+    ])('should report the barrel %j', (text, stray) => {
+      expect(barrelStrays('index.ts', text)).toEqual(['index.ts · ' + stray])
+    })
+  })
+
   describe('cyclicComponents', () => {
     it('should reject circular and forbidden runtime and type dependencies', () => {
       const graph = new Map<string, Set<string>>()
@@ -359,7 +474,7 @@ describe('architecture.ts', () => {
 
   describe('resolveImport', () => {
     it.each([
-      ['config', './commands/scan.js'],
+      ['config', './commands/scan/index.js'],
       ['options', './index.js'],
       ['presentation', './logger.js'],
     ])('should reject a reversed %s dependency', (source, target) => {

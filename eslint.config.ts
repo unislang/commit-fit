@@ -132,9 +132,11 @@ export default defineConfig(
   },
   {
     files: [
-      'apps/cli/src/commands/impact.ts',
+      'apps/cli/src/commands/impact/command.ts',
       'packages/dashboard/src/browser/{contribution-panel,explorer,activity-view,activity-grid}.ts',
-      'apps/cli/src/commands/{query,rewrite}.ts',
+      'apps/cli/src/commands/{query,rewrite}/command.ts',
+      'apps/cli/src/commands/{github,portfolio}/**/*.ts',
+      'apps/cli/src/commands/scan-limits.ts',
       'apps/cli/src/repository-scan.ts',
       'apps/cli/src/{logger,output,presentation}.ts',
       'apps/cli/src/impact-view.ts',
