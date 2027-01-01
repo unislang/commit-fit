@@ -8,19 +8,15 @@
     "score": 84
   },
   {
-    "key": "apps/cli/src/commands/portfolio.ts · export function registerPortfolio(cli: Command) { · max-lines-per-function",
-    "score": 157
-  },
-  {
-    "key": "apps/cli/src/commands/replay.ts · ) => { · max-lines-per-function",
+    "key": "apps/cli/src/commands/replay/command.ts · ) => { · max-lines-per-function",
     "score": 49
   },
   {
-    "key": "apps/cli/src/commands/replay.ts · export function registerReplay(cli: Command) { · max-lines-per-function",
+    "key": "apps/cli/src/commands/replay/command.ts · export function registerReplay(cli: Command) { · max-lines-per-function",
     "score": 70
   },
   {
-    "key": "apps/cli/src/commands/scan.ts · export function registerScan(cli: Command) { · max-lines-per-function",
+    "key": "apps/cli/src/commands/scan/command.ts · export function registerScan(cli: Command) { · max-lines-per-function",
     "score": 38
   },
   {

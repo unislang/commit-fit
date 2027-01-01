@@ -19,6 +19,10 @@
 
 pnpm links internal packages with `workspace:*`. Each package exports its compiled public API. Build one package and its dependencies with `pnpm --filter @commit-fit/dashboard... build`. The CLI bundles workspace code and ships its dashboard template alongside the executable. The build leaves the AI integrations as optional dependencies.
 
+## Command layout
+
+Each CLI command owns a folder under [apps/cli/src/commands](../apps/cli/src/commands/README.md) named for the command, so the tree mirrors what `--help` prints. `command.ts` registers the command and `index.ts` re-exports it. A subcommand nests as a subfolder of its group, as in `commands/github/scan`. Supporting modules sit beside the command that owns them. The [architecture test](../scripts/architecture.test.ts) requires both files in every command folder and keeps each barrel to re-exports of `./command.js`.
+
 ## Mastra conventions
 
 Use [Mastra's documentation index](https://mastra.ai/llms.txt) and check the installed `@mastra/core` declarations when changing framework calls. Commit Fit uses the following layout for each [workflow step](https://mastra.ai/reference/workflows/step) under `src/mastra/workflows/<workflow>/steps/<step>/`. See [compare-reference](../packages/replay/src/mastra/workflows/pr-replay/steps/compare-reference) and [score-acceptance](../packages/replay/src/mastra/workflows/pr-replay/steps/score-acceptance).

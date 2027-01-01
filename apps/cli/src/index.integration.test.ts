@@ -27,6 +27,108 @@ describe('index.ts', () => {
     return item
   }
 
+  /**
+   * Launch the built CLI inside a fixture directory.
+   * @param cwd - Fixture repository.
+   * @param args - Command arguments.
+   * @returns Child process result.
+   */
+  function launch(cwd: string, args: readonly string[]) {
+    return spawnSync(
+      process.execPath,
+      [resolve('apps/cli/dist/index.js'), ...args],
+      { cwd, encoding: 'utf8' },
+    )
+  }
+
+  /**
+   * Bind successful CLI invocations to a fixture directory.
+   * @param cwd - Fixture repository.
+   * @returns Runner that returns standard output and throws when the command fails.
+   */
+  function cliIn(cwd: string) {
+    return (...args: string[]) => {
+      const result = launch(cwd, args)
+      assert.equal(result.status, 0, result.stderr)
+      return result.stdout
+    }
+  }
+
+  /**
+   * Bind generated report files to a fixture directory.
+   * @param cwd - Fixture repository.
+   * @returns Reader of a file in the default output folder, throwing when it is missing.
+   */
+  function outputIn(cwd: string) {
+    return (file: string) =>
+      readFileSync(join(cwd, '.commit-fit', file), 'utf8')
+  }
+
+  /**
+   * Create a history with a side branch, a merge, a revert and a conventional tip.
+   * @param cwd - Empty directory that becomes the repository.
+   * @returns Git runner with the root, side and tip revision IDs.
+   * @throws On write or Git failure.
+   */
+  function branching(cwd: string) {
+    const git = gitIn(cwd)
+    /**
+     * Record one change in the fixture history.
+     * @param path - File to add.
+     * @param subject - Commit subject.
+     * @param body - Message body, empty for none.
+     * @returns Created revision ID.
+     * @throws On write or Git failure.
+     */
+    function commit(path: string, subject: string, body = '') {
+      writeFileSync(join(cwd, path), 'const x = eval(input)\n')
+      git('add', path)
+      git('commit', '-qm', subject, '-m', body)
+      return git('rev-parse', 'HEAD')
+    }
+    git('init', '-q', '-b', 'main')
+    git('config', 'user.email', 'test@example.com')
+    git('config', 'user.name', 'Test Author')
+    git('config', 'commit.gpgsign', 'false')
+    git('config', 'core.autocrlf', 'false')
+    const root = commit(
+      'my file.js',
+      'Add </script> widget',
+      'Body\n\nSigned-off-by: Example',
+    )
+    git('switch', '-qc', 'side')
+    const other = commit('other.js', 'Add other')
+    git('switch', '-q', 'main')
+    commit('third.js', 'Fix widget', 'Fixes: ' + root)
+    git('merge', '-q', '--no-ff', 'side', '-m', 'Merge side')
+    commit('fourth.js', 'Revert other', 'This reverts commit ' + other + '.')
+    const tip = commit('last.js', 'fix(core)!: handle Unicode 🦋')
+    return { git, root, tip }
+  }
+
+  /**
+   * Read the tree, parents, subject, body and identities of every revision in one Git call.
+   * @param git - Runner bound to the fixture repository.
+   * @returns Revision facts by ID.
+   * @throws On Git failure.
+   */
+  function revisions(git: (...args: string[]) => string) {
+    const format =
+      ['%H', '%T', '%P', '%s', '%b', '%an %ae %at %cn %ce %ct'].join('%x1f') +
+      '%x1e'
+    const rows = git('log', '--all', '--format=' + format)
+      .split('\x1e')
+      .map((row) => row.trim())
+      .filter(Boolean)
+      .map((row) => row.split('\x1f'))
+    return new Map(
+      rows.map(([id = '', tree, parents, subject, body = '', who]) => [
+        id,
+        { tree, parents, subject, body: body.trim(), who },
+      ]),
+    )
+  }
+
   describe('scan', () => {
     it('should review a bare local clone via a configured Mastra profile without a GitHub session', async (t) => {
       const cwd = mkdtempSync(join(tmpdir(), 'fit-local-'))
@@ -262,68 +364,11 @@ describe('index.ts', () => {
       assert.equal(summary.skipped, 1)
       assert.deepEqual(summary.panels.coupling, [])
     })
-  })
-
-  describe('rewrite', () => {
-    it('should preserve the commit graph through scan, query and rewrite', (t) => {
-      const cwd = scratch(t, 'fit-test-')
-      const git = gitIn(cwd)
-      /**
-       * Launch the built CLI inside the fixture directory.
-       * @param args - Command arguments.
-       * @returns Child process result.
-       */
-      const run = (...args: string[]) =>
-        spawnSync(
-          process.execPath,
-          [resolve('apps/cli/dist/index.js'), ...args],
-          {
-            cwd,
-            encoding: 'utf8',
-          },
-        )
-      /**
-       * Require a successful CLI invocation.
-       * @param args - Command arguments.
-       * @returns Captured standard output.
-       * @throws If the command failed.
-       */
-      function cli(...args: string[]) {
-        const r = run(...args)
-        assert.equal(r.status, 0, r.stderr)
-        return r.stdout
-      }
-      git('init', '-q', '-b', 'main')
-      git('config', 'user.email', 'test@example.com')
-      git('config', 'user.name', 'Test Author')
-      git('config', 'commit.gpgsign', 'false')
-      git('config', 'core.autocrlf', 'false')
-      /**
-       * Record one change in the fixture history.
-       * @param path - File to add.
-       * @param subject - Commit subject.
-       * @param body - Optional message body.
-       * @returns Created revision ID.
-       * @throws On write or Git failure.
-       */
-      function commit(path: string, subject: string, body?: string) {
-        writeFileSync(join(cwd, path), 'const x = eval(input)\n')
-        git('add', path)
-        git('commit', '-qm', subject, ...(body ? ['-m', body] : []))
-        return git('rev-parse', 'HEAD')
-      }
-      const root = commit(
-        'my file.js',
-        'Add </script> widget',
-        'Body\n\nSigned-off-by: Example',
-      )
-      git('switch', '-qc', 'side')
-      const other = commit('other.js', 'Add other')
-      git('switch', '-q', 'main')
-      commit('third.js', 'Fix widget', 'Fixes: ' + root)
-      git('merge', '-q', '--no-ff', 'side', '-m', 'Merge side')
-      commit('fourth.js', 'Revert other', 'This reverts commit ' + other + '.')
-      const tip = commit('last.js', 'fix(core)!: handle Unicode 🦋')
+    it('should apply configuration, failure thresholds and queries to a branching history', (t) => {
+      const cwd = scratch(t, 'fit-scan-')
+      branching(cwd)
+      const cli = cliIn(cwd)
+      const read = outputIn(cwd)
       writeFileSync(
         join(cwd, 'custom.json'),
         JSON.stringify({
@@ -375,18 +420,8 @@ describe('index.ts', () => {
         tipCommit.findings.some((f) => f.rule === 'Dynamic execution'),
         false,
       )
-      cli('scan', '--limit', '2')
-      assert.equal(run('rewrite', '--branch', 'partial').status, 1)
-      const result = run('scan', '--fail-on', 'high')
+      const result = launch(cwd, ['scan', '--fail-on', 'high'])
       assert.equal(result.status, 2, result.stderr)
-      /**
-       * Load generated fixture output.
-       * @param file - Report filename.
-       * @returns Contents of the generated file.
-       * @throws If the file cannot be read.
-       */
-      const read = (file: string) =>
-        readFileSync(join(cwd, '.commit-fit', file), 'utf8')
       const report = reportSchema.parse(JSON.parse(read('knowledge.json')))
       const profile = first(report.profiles)
       assert.equal(profile.review, true)
@@ -405,39 +440,38 @@ describe('index.ts', () => {
       )
       assert.equal([...read('index.html').matchAll(/<\/script>/g)].length, 2)
       assert.match(cli('query', 'widget', '--alerts'), /Dynamic execution/)
+    })
+  })
+
+  describe('rewrite', () => {
+    it('should refuse a partial scan, preview by default and preserve the commit graph on a new branch', (t) => {
+      const cwd = scratch(t, 'fit-rewrite-')
+      const { git, tip } = branching(cwd)
+      const cli = cliIn(cwd)
+      const read = outputIn(cwd)
+      cli('scan', '--limit', '2')
+      assert.equal(launch(cwd, ['rewrite', '--branch', 'partial']).status, 1)
+      cli('scan')
+      const report = reportSchema.parse(JSON.parse(read('knowledge.json')))
+      assert.equal(report.commits.length, 6)
       assert.match(cli('rewrite'), /Preview only/)
       cli('rewrite', '--branch', 'review')
       assert.equal(git('rev-parse', 'HEAD'), tip)
       const map = z
         .record(z.string(), z.string())
         .parse(JSON.parse(read('mapping.json')))
-      /**
-       * Read revision metadata with a custom Git format.
-       * @param id - Revision ID.
-       * @param f - Format expression.
-       * @returns Formatted Git output.
-       * @throws On Git failure.
-       */
-      const show = (id: string, f: string) =>
-        git('show', '-s', '--format=' + f, id)
-      /**
-       * Compare a rewritten revision with its original apart from the title.
-       * @param id - Original revision ID.
-       * @param next - Rewritten revision ID.
-       * @throws If the tree, body or identities differ.
-       */
-      function assertPreserved(id: string, next: string) {
-        for (const f of ['%T', '%b', '%an %ae %at %cn %ce %ct'])
-          assert.equal(show(next, f), show(id, f))
-      }
-      for (const c of report.commits) {
-        const next = map[c.id]
-        assert.ok(next)
-        assert.equal(show(next, '%s'), c.title)
-        assert.equal(show(next, '%P'), c.parents.map((x) => map[x]).join(' '))
-        assertPreserved(c.id, next)
-      }
-      assert.equal(run('rewrite', '--branch', 'review').status, 1)
+      const log = revisions(git)
+      const ids = report.commits.map((c) => c.id)
+      expect(Object.keys(map).sort()).toEqual([...ids].sort())
+      const rewritten = ids.map((id) => log.get(String(map[id])))
+      const expected = report.commits.map((c) => ({
+        ...log.get(c.id),
+        subject: c.title,
+        parents: c.parents.map((parent) => map[parent]).join(' '),
+      }))
+      expect(expected.map((entry) => entry.tree)).not.toContain(undefined)
+      expect(rewritten).toEqual(expected)
+      assert.equal(launch(cwd, ['rewrite', '--branch', 'review']).status, 1)
       assert.equal(git('rev-parse', 'review'), map[tip])
     })
   })
