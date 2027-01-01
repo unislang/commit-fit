@@ -3,7 +3,7 @@
 import { structure, growth, type Measurement } from './structure.js'
 import { babelAdapter, functionLabel } from './babel-binding.js'
 import { addPath, functionNames } from './function-names.js'
-import { parseModule } from './patch-signals.js'
+import { parseModule } from './parse-module.js'
 import { measureSelected, type Comparer } from './complexity-measure.js'
 import * as ast from '@babel/types'
 import { Minimatch } from 'minimatch'

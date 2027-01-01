@@ -1,6 +1,6 @@
 /** @file Verify candidate patch signals against added executable syntax before assigning severity. */
 
-import { parse } from '@babel/parser'
+import { parseModule } from './parse-module.js'
 import * as ast from '@babel/types'
 import {
   isScriptSyntax,
@@ -29,30 +29,6 @@ const directCalls = new Map<string, Kind>([
   ['execSync', 'call'],
 ])
 const memberCalls = new Map<string, Kind>([...directCalls, ['skip', 'skip']])
-
-/** Babel parser plugins that each script dialect needs. */
-const dialectPlugins: Record<ScriptSyntax, readonly ('typescript' | 'jsx')[]> =
-  {
-    js: [],
-    jsx: ['jsx'],
-    ts: ['typescript'],
-    tsx: ['typescript', 'jsx'],
-  }
-
-/**
- * Parse one module using the repository's configured dialect.
- * @param source - Committed source text.
- * @param syntax - JS or TS dialect with optional JSX support.
- * @returns Babel syntax tree for structural, import and patch analysis.
- * @throws If the source is invalid for this dialect.
- */
-export function parseModule(source: string, syntax: ScriptSyntax) {
-  return parse(source, {
-    sourceType: 'unambiguous',
-    allowReturnOutsideFunction: true,
-    plugins: [...dialectPlugins[syntax]],
-  })
-}
 
 /**
  * Keep the first location recorded for a check.

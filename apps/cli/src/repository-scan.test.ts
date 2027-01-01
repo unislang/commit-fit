@@ -6,18 +6,22 @@ import { analyze } from '@commit-fit/analysis'
 import { fixedDashboard, silentStore } from './publication.fixtures.js'
 
 describe('repository-scan.ts', async () => {
-  const empty = {
+  /**
+   * Build a report with no profiles or commits, fresh for each caller.
+   * @returns Empty offline report.
+   */
+  const empty = () => ({
     repo: 'service',
     generated: '2026-01-01',
     head: 'abc',
     provider: 'offline',
     profiles: [],
     commits: [],
-  }
+  })
 
   vi.doMock('./scan-history.js', () => ({
     scanHistory: vi.fn().mockResolvedValue({
-      ...empty,
+      ...empty(),
       automation: { workflows: [], dependabot: [] },
     }),
   }))
@@ -119,7 +123,7 @@ describe('repository-scan.ts', async () => {
         files: [],
       })
       const fixture = {
-        ...empty,
+        ...empty(),
         commits: [{ ...c, diffUnavailable: 'shallow' as const }],
       }
       vi.mocked(scanHistory).mockResolvedValueOnce(fixture)

@@ -1,7 +1,7 @@
 /** @file Collect literal runtime module requests from one parsed source without loading it. */
 import * as ast from '@babel/types'
 import type { ScriptSyntax } from '@commit-fit/domain'
-import { parseModule } from './patch-signals.js'
+import { parseModule } from './parse-module.js'
 
 /** Module loading mechanism at a call site. */
 export enum RequestKind {
