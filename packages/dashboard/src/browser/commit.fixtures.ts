@@ -1,6 +1,6 @@
 /** @file Share commit history fixtures across dashboard tests. */
 
-import type { ChangedFile, Commit } from '@commit-fit/domain'
+import type { ChangedFile, Commit, Patch, PatchFile } from '@commit-fit/domain'
 
 /** Fields a test states about a changed path; only the path is required. */
 type FileFields = Partial<ChangedFile> & Pick<ChangedFile, 'path'>
@@ -56,5 +56,35 @@ export const datedCommit = (fields: CommitFields): Commit => ({
   feature: '',
   added: 0,
   deleted: 0,
+  ...fields,
+})
+
+/**
+ * Describe one added line in a text file, as Git reports it before analysis.
+ * @param path - Repository-relative path.
+ * @returns Patch file fixture.
+ */
+export const addedFile = (path: string): PatchFile => ({
+  path,
+  binary: false,
+  added: 1,
+  deleted: 0,
+})
+
+/**
+ * Create an unanalyzed root revision `a`, blank unless the fields say otherwise.
+ * @param fields - Any field the scenario depends on.
+ * @returns Patch fixture ready for analysis.
+ */
+export const rawCommit = (fields: Partial<Patch> = {}): Patch => ({
+  id: 'a',
+  parents: [],
+  name: '',
+  email: '',
+  date: '',
+  subject: '',
+  message: '',
+  diff: '',
+  files: [],
   ...fields,
 })

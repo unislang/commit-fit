@@ -5,6 +5,7 @@ import { analyze } from '@commit-fit/analysis'
 import { encodeSnapshot, readHistory, packed, fileReader } from './history.js'
 import { reportSchema, type Report } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
+import { emptyReport } from './report.fixtures.js'
 
 describe('history.ts', () => {
   const delimiter = '</script><script type="application/json" data-history>'
@@ -21,14 +22,7 @@ describe('history.ts', () => {
     files: [{ path: 'a.ts', added: 1, deleted: 2, binary: false }],
   })
 
-  const base = {
-    repo: 'example',
-    head: 'a',
-    provider: 'offline',
-    generated: 'now',
-    profiles: [],
-    commits: [row],
-  }
+  const base = emptyReport({ commits: [row] })
 
   /**
    * Require the first file of the first revision.

@@ -1,21 +1,11 @@
 /** @file Validate links between external evidence and scanned commits. */
 
-import { readFileSync } from 'node:fs'
+import { readJson } from './json-file.js'
 import {
   evidenceSchema,
   experimentSchema,
   type Report,
 } from '@commit-fit/domain'
-
-/**
- * Decode JSON with an optional UTF-8 byte order mark.
- * @param file - Path supplied by the operator.
- * @returns Unvalidated JSON data.
- * @throws On file access or syntax errors.
- */
-function read(file: string): unknown {
-  return JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
-}
 
 /**
  * Load external evidence whose every item names a scanned commit.
@@ -25,7 +15,7 @@ function read(file: string): unknown {
  * @throws If the file is invalid or references a commit outside the scan.
  */
 function loadEvidence(file: string | undefined, ids: ReadonlySet<string>) {
-  const evidence = file ? evidenceSchema.parse(read(file)) : []
+  const evidence = file ? evidenceSchema.parse(readJson(file)) : []
   const stray = evidence.find((item) => !ids.has(item.commit))
   if (stray)
     throw Error(
@@ -42,7 +32,9 @@ function loadEvidence(file: string | undefined, ids: ReadonlySet<string>) {
  * @throws If a file is invalid or a task does not overlap the scan.
  */
 function loadExperiments(files: readonly string[], ids: ReadonlySet<string>) {
-  const experiments = files.map((file) => experimentSchema.parse(read(file)))
+  const experiments = files.map((file) =>
+    experimentSchema.parse(readJson(file)),
+  )
   const orphan = experiments
     .flatMap((experiment) => experiment.results)
     .find((task) => !task.commits.some((id) => ids.has(id)))

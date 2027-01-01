@@ -16,6 +16,7 @@ import {
   type SbomPackage,
 } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
+import { cellText } from './page.fixtures.js'
 
 test.describe('main.ts', () => {
   const directory = process.env.COMMIT_FIT_REPORT_DIR
@@ -110,13 +111,7 @@ test.describe('main.ts', () => {
    * @returns Rows of visible cell text.
    */
   async function tableRows(table: Locator) {
-    return table
-      .locator('tbody tr')
-      .evaluateAll((rows) =>
-        rows.map((row) =>
-          Array.from(row.querySelectorAll('th,td'), (cell) => cell.textContent),
-        ),
-      )
+    return table.locator('tbody tr').evaluateAll(cellText, 'th,td')
   }
 
   /**

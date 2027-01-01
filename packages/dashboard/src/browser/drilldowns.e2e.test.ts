@@ -1,16 +1,14 @@
 /** @file Verify card, evidence, project and timeline navigation against the offline report. */
 
 import { test, expect } from 'playwright/test'
-import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { writeFileSync } from 'node:fs'
 import { dashboard } from '../index.js'
 import type { Report } from '@commit-fit/domain'
 import { ok as assertFixture } from 'node:assert/strict'
+import { demo } from './page.fixtures.js'
 
 test.describe('main.ts', () => {
-  const demo = pathToFileURL(resolve('examples/demo.html')).href
-
   test.describe('languagePicker', () => {
     // Exercise the standalone file in Spanish. Captions change while stable filters and the flagged log keep the same records.
     test('should preserve the active route and bind translated controls to the original metrics', async ({

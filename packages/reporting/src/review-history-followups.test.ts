@@ -101,17 +101,18 @@ describe('review-history-followups.ts', () => {
       ])
     })
 
-    it('should ignore increases, removals, mismatched scores and anonymous functions', () => {
+    it.each([
+      ['an increase', 11, 13],
+      ['a removal', 11, 0],
+      ['a mismatched score', 10, 3],
+    ] as const)('should ignore %s after a rise', (_case, before, after) => {
       const first = revision('a', ['root'], measured(5, 11))
       expect(
-        followups([first, revision('b', ['a'], measured(11, 13))]).size,
+        followups([first, revision('b', ['a'], measured(before, after))]).size,
       ).toBe(0)
-      expect(
-        followups([first, revision('b', ['a'], measured(11, 0))]).size,
-      ).toBe(0)
-      expect(
-        followups([first, revision('b', ['a'], measured(10, 3))]).size,
-      ).toBe(0)
+    })
+
+    it('should ignore anonymous functions and functions that were removed in between', () => {
       expect(
         followups([
           revision('a', ['root'], measured(5, 11, '(anonymous)')),

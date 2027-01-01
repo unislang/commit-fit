@@ -3,7 +3,7 @@
 import { describe, it, vi, expect } from 'vitest'
 import { defaults, type SourcePair } from '@commit-fit/domain'
 import { analyze } from './analyze-commit.js'
-import { dialectOf, dialectPlugins, patchSignals } from './patch-signals.js'
+import { dialectOf, patchSignals } from './patch-signals.js'
 
 describe('patch-signals.ts', () => {
   /**
@@ -59,17 +59,6 @@ describe('patch-signals.ts', () => {
       { load: reader(source, path, read) },
     ).findings
   }
-
-  describe('dialectPlugins', () => {
-    it.each([
-      ['js', []],
-      ['jsx', ['jsx']],
-      ['ts', ['typescript']],
-      ['tsx', ['typescript', 'jsx']],
-    ] as const)('should parse %s with %j', (syntax, expected) => {
-      expect(dialectPlugins[syntax]).toEqual(expected)
-    })
-  })
 
   describe('dialectOf', () => {
     const languages = [

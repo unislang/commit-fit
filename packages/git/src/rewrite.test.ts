@@ -34,6 +34,16 @@ describe('rewrite.ts', () => {
     message: Buffer.from('original\r\n\r\nbody\n'),
   }
 
+  /**
+   * Plan a rewrite of the report's commit from a changed raw revision.
+   * @param change - Header or message that replaces the fixture's.
+   * @returns Rewrite plan.
+   * @throws When the changed revision cannot be rewritten.
+   */
+  function planWith(change: Partial<typeof revision>) {
+    return planRewrite(report, [id], () => ({ ...revision, ...change }))
+  }
+
   describe('validateTitle', () => {
     it('should reject invalid and deceptive titles', () => {
       for (const bad of [
@@ -54,11 +64,7 @@ describe('rewrite.ts', () => {
   describe('planRewrite', () => {
     it('should reject signed changes and collisions before object writes', () => {
       assert.throws(
-        () =>
-          planRewrite(report, [id], () => ({
-            ...revision,
-            header: revision.header + '\ngpgsig signature',
-          })),
+        () => planWith({ header: revision.header + '\ngpgsig signature' }),
         /signed/,
       )
       const other = 'b'.repeat(40)
@@ -94,26 +100,9 @@ describe('rewrite.ts', () => {
         () => planRewrite({ ...report, head: 'other' }, [id], read),
         /HEAD/,
       )
-      assert.throws(
-        () =>
-          planRewrite(report, [id], () => ({
-            ...revision,
-            header: 'parent missing',
-          })),
-        /ancestor/,
-      )
-      assert.throws(
-        () =>
-          planRewrite(report, [id], () => ({
-            ...revision,
-            message: Buffer.from([255]),
-          })),
-        /UTF-8/,
-      )
-      const kept = planRewrite(report, [id], () => ({
-        ...revision,
-        message: Buffer.from(entry.title),
-      }))
+      assert.throws(() => planWith({ header: 'parent missing' }), /ancestor/)
+      assert.throws(() => planWith({ message: Buffer.from([255]) }), /UTF-8/)
+      const kept = planWith({ message: Buffer.from(entry.title) })
       assert.equal(kept.tip, id)
       const other = 'b'.repeat(64)
       const updated = planRewrite(

@@ -1,8 +1,7 @@
 /** @file Trace grade evidence through the offline demo on small screens. */
 
 import { test, expect } from 'playwright/test'
-import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { demo, fitsWidth } from './page.fixtures.js'
 
 test.describe('grade.ts', () => {
   test.describe('showGrade', () => {
@@ -12,7 +11,7 @@ test.describe('grade.ts', () => {
       page,
     }) => {
       await page.setViewportSize({ width: 360, height: 844 })
-      await page.goto(pathToFileURL(resolve('examples/demo.html')).href)
+      await page.goto(demo)
       const grade = page.getByRole('region', { name: 'Repository grade' })
       await expect(grade.locator('summary')).toContainText('Improved from D')
       await expect(grade.locator('.grade-letter')).toHaveText('C')
@@ -27,11 +26,7 @@ test.describe('grade.ts', () => {
       await expect(
         grade.getByRole('button', { name: 'Change safety unmeasured (3)' }),
       ).toBeVisible()
-      expect(
-        await page.evaluate(
-          () => document.body.scrollWidth <= window.innerWidth,
-        ),
-      ).toBe(true)
+      expect(await page.evaluate(fitsWidth)).toBe(true)
       await grade
         .getByRole('button', { name: 'Verification concerns (2)' })
         .press('Enter')

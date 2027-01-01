@@ -3,9 +3,8 @@
 import { structure, growth, type Measurement } from './structure.js'
 import { babelAdapter, functionLabel } from './babel-binding.js'
 import { addPath, functionNames } from './function-names.js'
-import { dialectPlugins } from './patch-signals.js'
+import { parseModule } from './parse-module.js'
 import { measureSelected, type Comparer } from './complexity-measure.js'
-import { parse } from '@babel/parser'
 import * as ast from '@babel/types'
 import { Minimatch } from 'minimatch'
 import {
@@ -38,21 +37,6 @@ const decisions = new Set<string>([
   'LogicalExpression',
   'AssignmentPattern',
 ])
-
-/**
- * Parse one module using the repository's configured dialect.
- * @param source - Committed source text.
- * @param syntax - JS or TS dialect with optional JSX support.
- * @returns Babel syntax tree for structural and import analysis.
- * @throws If the source is invalid for this dialect.
- */
-export function parseModule(source: string, syntax: ScriptSyntax) {
-  return parse(source, {
-    sourceType: 'unambiguous',
-    allowReturnOutsideFunction: true,
-    plugins: [...dialectPlugins[syntax]],
-  })
-}
 
 const shortCircuits = new Set(['&&=', '||=', '??='])
 

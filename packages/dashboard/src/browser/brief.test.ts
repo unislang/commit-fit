@@ -6,7 +6,9 @@ import { brief, projects } from './brief.js'
 import { defaults, type Report } from '@commit-fit/domain'
 import { analyze } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
+import { addedFile, rawCommit } from './commit.fixtures.js'
 import { requiredWithin as found } from './element.js'
+import { bareProject } from '../report.fixtures.js'
 
 describe('brief.ts', () => {
   describe('brief', () => {
@@ -123,43 +125,26 @@ describe('brief.ts', () => {
         },
       ]
       const changes = Array.from({ length: 8 }, (_, i) =>
-        analyze({
-          id: String(i),
-          parents: [],
-          date: '',
-          name: '',
-          email: '',
-          subject: '',
-          message: '',
-          diff: '',
-          files: Array.from({ length: 5 }, (_, j) => ({
-            path: String((i + j) % 8),
-            binary: false,
-            added: 1,
-            deleted: 0,
-          })),
-        }),
+        analyze(
+          rawCommit({
+            id: String(i),
+            files: Array.from({ length: 5 }, (_, j) =>
+              addedFile(String((i + j) % 8)),
+            ),
+          }),
+        ),
       )
       const paths = ['team, one', 'team, two'].map(
         (name) => 'apps/' + name + '/' + 'nested/'.repeat(67) + 'index.ts',
       )
       paths.push('index.ts')
-      const example = analyze({
-        id: 'example',
-        parents: ['p'],
-        name: '',
-        email: '',
-        subject: '',
-        date: '',
-        message: '',
-        diff: '',
-        files: paths.map((path) => ({
-          path,
-          binary: false,
-          added: 1,
-          deleted: 0,
-        })),
-      })
+      const example = analyze(
+        rawCommit({
+          id: 'example',
+          parents: ['p'],
+          files: paths.map(addedFile),
+        }),
+      )
       for (const f of example.files)
         f.complexity = {
           before: 1,
@@ -206,32 +191,12 @@ describe('brief.ts', () => {
       )
       limited(changes, 4)
       expect(root.textContent).toContain('7 older commits omitted')
-      const p = {
-        root: '.',
-        ecosystems: [],
-        managers: [],
-        tools: [],
-        libraries: [],
-        unparsed: [],
-        manifests: [],
-      }
+      const p = bareProject('.')
       projects(
         root,
         {
           ...report,
-          commits: [
-            analyze({
-              id: 'a',
-              name: 'a',
-              email: '',
-              subject: '',
-              date: '',
-              parents: [],
-              message: '',
-              diff: '',
-              files: [],
-            }),
-          ].map((c) => ({
+          commits: [analyze(rawCommit({ name: 'a' }))].map((c) => ({
             ...c,
             files: ['src', 'src', ''].map((path) => ({
               area: 'a',

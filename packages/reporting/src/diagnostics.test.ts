@@ -7,7 +7,7 @@ import {
   type Commit,
   type TaskResult,
 } from '@commit-fit/domain'
-import { diagnostics, type Diagnostic } from './diagnostics.js'
+import { acceptedQuality, diagnostics, type Diagnostic } from './diagnostics.js'
 import { replayOutcomes } from './replay-outcomes.js'
 
 describe('diagnostics.ts', () => {
@@ -114,6 +114,29 @@ describe('diagnostics.ts', () => {
       .filter((row) => row.family === family)
       .map((row) => row.evidence)
   }
+
+  describe('acceptedQuality', () => {
+    it('should keep quality events with a default accepted status in recorded order', () => {
+      const passed = { ...evidence, status: 'PASSED' }
+      const failed = { ...evidence, status: 'failed' }
+      const deployment = { ...evidence, kind: 'deployment' as const }
+
+      expect(acceptedQuality([evidence, failed, deployment, passed])).toEqual([
+        evidence,
+        passed,
+      ])
+    })
+
+    it('should compare configured statuses without regard to case', () => {
+      const green = { ...evidence, status: 'green' }
+
+      expect(acceptedQuality([evidence, green], ['Green'])).toEqual([green])
+    })
+
+    it('should return nothing without events', () => {
+      expect(acceptedQuality([])).toEqual([])
+    })
+  })
 
   describe('diagnostics', () => {
     it('should retain independent evidence and a verification criterion for each family', () => {

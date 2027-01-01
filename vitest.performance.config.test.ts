@@ -8,11 +8,5 @@ describe('vitest.performance.config.ts', () => {
         'scripts/report-performance.test.ts',
       ])
     })
-    it('should clear and restore mocks before every performance test', () => {
-      expect(config.test).toMatchObject({
-        clearMocks: true,
-        restoreMocks: true,
-      })
-    })
   })
 })

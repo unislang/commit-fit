@@ -1,6 +1,6 @@
 /** @file Verify candidate patch signals against added executable syntax before assigning severity. */
 
-import { parse } from '@babel/parser'
+import { parseModule } from './parse-module.js'
 import * as ast from '@babel/types'
 import {
   isScriptSyntax,
@@ -29,17 +29,6 @@ const directCalls = new Map<string, Kind>([
   ['execSync', 'call'],
 ])
 const memberCalls = new Map<string, Kind>([...directCalls, ['skip', 'skip']])
-
-/** Babel parser plugins that each script dialect needs. */
-export const dialectPlugins: Record<
-  ScriptSyntax,
-  readonly ('typescript' | 'jsx')[]
-> = {
-  js: [],
-  jsx: ['jsx'],
-  ts: ['typescript'],
-  tsx: ['typescript', 'jsx'],
-}
 
 /**
  * Keep the first location recorded for a check.
@@ -202,12 +191,7 @@ function unparsable(error: unknown) {
  */
 function executable(source: string, syntax: ScriptSyntax, file: ChangedFile) {
   try {
-    const tree = parse(source, {
-      sourceType: 'unambiguous',
-      allowReturnOutsideFunction: true,
-      plugins: [...dialectPlugins[syntax]],
-    })
-    return confirmed(tree, file)
+    return confirmed(parseModule(source, syntax), file)
   } catch (error) {
     if (unparsable(error)) return undefined
     throw error

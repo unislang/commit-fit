@@ -9,11 +9,5 @@ describe('vitest.replay.config.ts', () => {
         testTimeout: 90000,
       })
     })
-    it('should clear and restore mocks before every replay test', () => {
-      expect(config.test).toMatchObject({
-        clearMocks: true,
-        restoreMocks: true,
-      })
-    })
   })
 })

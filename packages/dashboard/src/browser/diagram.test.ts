@@ -4,6 +4,7 @@
 import { afterAll, describe, it, vi, expect } from 'vitest'
 import { analyze, measureComplexity } from '@commit-fit/analysis'
 import { ok as assertFixture } from 'node:assert/strict'
+import { addedFile, rawCommit } from './commit.fixtures.js'
 import { requiredWithin as found } from './element.js'
 
 describe('diagram.ts', async () => {
@@ -22,22 +23,12 @@ describe('diagram.ts', async () => {
 
   describe('diagram', () => {
     it('should diagram quote hostile input, page large commits and handle failed or stale draws', async () => {
-      let c = analyze({
-        id: 'a',
-        parents: [],
-        name: '',
-        email: '',
-        date: '',
-        subject: 'a',
-        message: '',
-        diff: '',
-        files: ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts'].map((path) => ({
-          path,
-          binary: false,
-          added: 1,
-          deleted: 0,
-        })),
-      })
+      let c = analyze(
+        rawCommit({
+          subject: 'a',
+          files: ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts'].map(addedFile),
+        }),
+      )
       c.summary = 'x"]\nclick A "javascript:bad" %%{evil}%%'
       c = measureComplexity(
         c,

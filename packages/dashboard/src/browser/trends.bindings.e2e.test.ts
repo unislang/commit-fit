@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { test, expect, type Page } from 'playwright/test'
 import { reportSchema, type Commit, type ReviewDepth } from '@commit-fit/domain'
 import { dashboard } from '../index.js'
+import { cellText } from './page.fixtures.js'
 
 test.describe('main.ts', () => {
   /**
@@ -158,14 +159,7 @@ test.describe('main.ts', () => {
      * Read the data underlying visible chart periods.
      * @returns Displayed table cell values.
      */
-    const values = () =>
-      table
-        .locator('tbody tr')
-        .evaluateAll((rows) =>
-          rows.map((row) =>
-            Array.from(row.querySelectorAll('td'), (cell) => cell.textContent),
-          ),
-        )
+    const values = () => table.locator('tbody tr').evaluateAll(cellText, 'td')
     return { root, period, slider, button, table, values }
   }
 

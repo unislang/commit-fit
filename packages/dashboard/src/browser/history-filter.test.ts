@@ -3,7 +3,7 @@
 
 import { describe, it, vi, expect } from 'vitest'
 import { analyze } from '@commit-fit/analysis'
-import { numbered } from './commit.fixtures.js'
+import { numbered, rawCommit } from './commit.fixtures.js'
 import { filterHistory } from './history-filter.js'
 
 describe('history-filter.ts', () => {
@@ -13,17 +13,7 @@ describe('history-filter.ts', () => {
       t.onTestFinished(() => {
         vi.useRealTimers()
       })
-      const base = analyze({
-        id: 'a',
-        name: '',
-        email: '',
-        date: '',
-        parents: [],
-        subject: '',
-        message: '',
-        diff: '',
-        files: [],
-      })
+      const base = analyze(rawCommit())
       const rows = numbered(base, 4101)
       const publish = vi.fn()
       const match = vi.fn(() => true)

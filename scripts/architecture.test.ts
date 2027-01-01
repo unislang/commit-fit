@@ -5,6 +5,7 @@ import { globSync, readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 import ts from 'typescript'
 import { cyclicComponents } from '@commit-fit/analysis'
+import { isObject } from './is-object.js'
 
 describe('architecture.ts', () => {
   const dependencies: Record<string, readonly string[]> = {
@@ -106,15 +107,6 @@ describe('architecture.ts', () => {
   function callReference(node: ts.Node, file: ts.SourceFile): Reference[] {
     if (!ts.isCallExpression(node) || !loads(node, file)) return []
     return literal(node.arguments[0]).map((name) => ({ name, types: false }))
-  }
-
-  /**
-   * Tell an object from null and from primitive values.
-   * @param value - Candidate value.
-   * @returns Whether the value can carry properties.
-   */
-  function isObject(value: unknown): value is object {
-    return typeof value === 'object' && value !== null
   }
 
   /**

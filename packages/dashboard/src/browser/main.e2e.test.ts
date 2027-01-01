@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ok as assertFixture } from 'node:assert/strict'
+import { cellText, fitsWidth } from './page.fixtures.js'
 
 test.describe('main.ts', () => {
   /**
@@ -95,11 +96,7 @@ test.describe('main.ts', () => {
       await page.locator('#chart-toggle').click()
       const byMonth = await page
         .locator('#chart-data tbody tr')
-        .evaluateAll((rows) =>
-          rows.map((row) =>
-            Array.from(row.querySelectorAll('td'), (cell) => cell.textContent),
-          ),
-        )
+        .evaluateAll(cellText, 'td')
       assert.equal(byMonth.length, 14)
       await page.locator('#chart-toggle').click()
       await page.locator('#chart svg path[fill="#00725f"]').first().click()
@@ -165,9 +162,7 @@ test.describe('main.ts', () => {
           return svg && svg.getBoundingClientRect().width <= plot.clientWidth
         }),
       )
-      assert.ok(
-        await page.evaluate(() => document.body.scrollWidth <= innerWidth),
-      )
+      assert.ok(await page.evaluate(fitsWidth))
       await page.locator('#areas button').press('Enter')
       assert.equal(await count(), '1')
       assert.ok(
@@ -180,13 +175,9 @@ test.describe('main.ts', () => {
       await page.locator('#changes').waitFor()
       await page.locator('#log summary').first().press('Enter')
       await page.locator('#log .range').first().waitFor()
-      assert.ok(
-        await page.evaluate(() => document.body.scrollWidth <= innerWidth),
-      )
+      assert.ok(await page.evaluate(fitsWidth))
       await page.locator('.diagram img').waitFor()
-      assert.ok(
-        await page.evaluate(() => document.body.scrollWidth <= innerWidth),
-      )
+      assert.ok(await page.evaluate(fitsWidth))
       await page.locator('#reportsLink').click()
       await page.locator('#reports').waitFor()
       for (const value of await page
@@ -197,9 +188,7 @@ test.describe('main.ts', () => {
         assertFixture(value, 'Missing persona')
         await page.selectOption('#persona', value)
         await page.locator('#reportsLink[href="' + value + '"]').waitFor()
-        assert.ok(
-          await page.evaluate(() => document.body.scrollWidth <= innerWidth),
-        )
+        assert.ok(await page.evaluate(fitsWidth))
       }
       await page.locator('#changesLink').click()
       await page.locator('#reset').click()
@@ -217,9 +206,7 @@ test.describe('main.ts', () => {
       assert.equal(await page.locator('.fileChange').count(), 1)
       await page.locator('.fileChange .link').click()
       await page.locator('.fileChange img').waitFor()
-      assert.ok(
-        await page.evaluate(() => document.body.scrollWidth <= innerWidth),
-      )
+      assert.ok(await page.evaluate(fitsWidth))
       assert.deepEqual(await page.pageErrors(), [])
     })
   })

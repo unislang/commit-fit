@@ -3,26 +3,25 @@
 import { build } from 'esbuild'
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { notices } from '../../../scripts/notices.js'
-const worker = await build({
-  entryPoints: ['src/browser/role-entry.ts'],
+/** Bundle settings the worker and the page share, so both target the same browsers. */
+const browser = {
   bundle: true,
   write: false,
   metafile: true,
   platform: 'browser',
   target: 'es2022',
   minify: true,
+} as const
+const worker = await build({
+  ...browser,
+  entryPoints: ['src/browser/role-entry.ts'],
 })
 const source = worker.outputFiles[0]?.text
 if (!source || /<\/script/i.test(source)) throw Error('Invalid worker bundle')
 const result = await build({
+  ...browser,
   define: { __ROLE_WORKER__: JSON.stringify(source) },
   entryPoints: ['src/browser/main.ts'],
-  bundle: true,
-  write: false,
-  metafile: true,
-  platform: 'browser',
-  target: 'es2022',
-  minify: true,
   legalComments: 'inline',
 })
 const script = result.outputFiles[0]?.text

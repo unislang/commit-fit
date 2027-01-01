@@ -7,6 +7,7 @@ import type { Linter, Rule } from 'eslint'
 import { defineConfig } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 import zeroTolerance from '@coderrob/eslint-plugin-zero-tolerance'
+import { isObject } from './scripts/is-object.js'
 
 // Enforce the strict limit by default. The integration gate also checks every
 // individual legacy function, so a file ceiling cannot be reused by another function.
@@ -25,15 +26,6 @@ for (const { key, score } of limits) {
   const path = key.slice(0, key.indexOf(' · '))
   ceilings.set(path, Math.max(ceilings.get(path) ?? 35, score))
 }
-/**
- * Tell an object from null and from primitive values.
- * @param value - Candidate value.
- * @returns Whether the value can carry properties.
- */
-function isObject(value: unknown): value is object {
-  return typeof value === 'object' && value !== null
-}
-
 /**
  * Tell an ESLint rule module from other plugin exports.
  * @param value - Candidate rule.

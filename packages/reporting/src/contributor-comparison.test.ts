@@ -8,6 +8,7 @@ import {
   comparisonNote,
 } from './contributor-comparison.js'
 import { measures } from './contributor-evidence.js'
+import { revision } from './commit.fixtures.js'
 import { ok as assertFixture } from 'node:assert/strict'
 
 describe('contributor-comparison.ts', () => {
@@ -30,29 +31,16 @@ describe('contributor-comparison.ts', () => {
    * @returns Synthetic selected history.
    */
   function group(author: string, count: number, hits: number): Commit[] {
-    return Array.from({ length: count }, (_, index) => ({
-      id: author + String(index),
-      author,
-      name: 'Same',
-      parents: ['parent'],
-      date: '2025-01-01',
-      type: 'feat',
-      subject: '',
-      title: '',
-      email: '',
-      scope: '',
-      feature: '',
-      summary: '',
-      links: [],
-      findings: [],
-      reviewed: 'rules',
-      added: 3,
-      deleted: 0,
-      files:
+    return Array.from({ length: count }, (_, index) =>
+      revision(
+        author + String(index),
+        '2025-01-01',
         index < hits
           ? [file, { ...file, role: 'test', path: 'spec.ts' }]
           : [file],
-    }))
+        { author, name: 'Same', parents: ['parent'], added: 3 },
+      ),
+    )
   }
 
   const rows = [
